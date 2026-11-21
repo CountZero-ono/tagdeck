@@ -1,0 +1,540 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:tagdeck/state/inspector_model.dart';
+import 'package:tagdeck/state/tagdeck_backend.dart';
+
+enum LibraryViewSource {
+  allTracks,
+  staging,
+  playlist,
+}
+
+String browserDimensionLabel(BrowserDimensionDto dim) {
+  return switch (dim) {
+    BrowserDimensionDto.genre => 'Genre',
+    BrowserDimensionDto.artist => 'Artist',
+    BrowserDimensionDto.albumArtist => 'Album Artist',
+    BrowserDimensionDto.composer => 'Composer',
+    BrowserDimensionDto.conductor => 'Conductor',
+    BrowserDimensionDto.album => 'Album',
+    BrowserDimensionDto.discSubtitle => 'Disc Subtitle',
+    BrowserDimensionDto.grouping => 'Grouping',
+    BrowserDimensionDto.year => 'Year',
+    BrowserDimensionDto.format => 'Format',
+    BrowserDimensionDto.label => 'Label',
+  };
+}
+
+class LibraryController extends ChangeNotifier {
+  LibraryController({
+    required this.backend,
+    String Function()? dbPathResolver,
+  }) : _dbPathResolver = dbPathResolver ?? resolveLocalDbPath {
+    _resetPanes(<BrowserDimensionDto>[
+      BrowserDimensionDto.genre,
+      BrowserDimensionDto.artist,
+      BrowserDimensionDto.album,
+    ]);
+  }
+
+  final TagDeckBackend backend;
+  final String Function() _dbPathResolver;
+
+  Timer? _searchDebounce;
+  int _refreshNonce = 0;
+
+  LibraryStatusDto? status;
+  ScanReportDto? lastScanReport;
+  bool isScanning = false;
+  bool isLoading = false;
+  String? errorMessage;
+  String? statusBanner;
+
+  // Sidebar navigation
+  LibraryViewSource viewSource = LibraryViewSource.allTracks;
+  int? activePlaylistId;
+  List<PlaylistDto> playlists = const <PlaylistDto>[];
+
+  // Column Browser state
+  bool showBrowser = true;
+  bool browserOnSide = false;
+  List<BrowserDimensionDto> browserDimensions = <BrowserDimensionDto>[];
+  List<Set<String>> paneSelections = <Set<String>>[];
+  List<List<BrowserBucketDto>> paneBuckets = <List<BrowserBucketDto>>[];
+
+  // Inspector & Journal state
+  bool showInspector = true;
+  String? lastCommittedBatchId;
+  List<JournalBatchSummaryDto> recentBatches = const <JournalBatchSummaryDto>[];
+
+  // Search & Sort
+  String _searchQuery = '';
+  String get searchQuery => _searchQuery;
+  TrackSortFieldDto sortBy = TrackSortFieldDto.relPath;
+  SortDirectionDto sortDir = SortDirectionDto.asc;
+
+  // Track rows & selection
+  int totalTrackCount = 0;
+  List<TrackRowDto> tracks = const <TrackRowDto>[];
+  List<TrackRowDto> selectedTracks = const <TrackRowDto>[];
+  int? focusedTrackIndex;
+  late InspectorDraft inspectorDraft = InspectorDraft(const <TrackRowDto>[]);
+
+  bool get hasOpenLibrary => status != null;
+
+  TrackRowDto? get primarySelectedTrack =>
+      selectedTracks.isNotEmpty ? selectedTracks.first : null;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
+
+  void _resetPanes(List<BrowserDimensionDto> dims) {
+    browserDimensions = List<BrowserDimensionDto>.from(dims);
+    paneSelections = List<Set<String>>.generate(
+      browserDimensions.length,
+      (_) => <String>{},
+    );
+    paneBuckets = List<List<BrowserBucketDto>>.generate(
+      browserDimensions.length,
+      (_) => const <BrowserBucketDto>[],
+    );
+  }
+
+  Future<void> openAndScanLibrary(
+    String localLibraryRoot, {
+    String? serverLibraryRoot,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    statusBanner = 'Opening library...';
+    notifyListeners();
+
+    try {
+      final dbPath = _dbPathResolver();
+      status = await backend.openLibrary(
+        localLibraryRoot: localLibraryRoot,
+        dbPath: dbPath,
+        serverLibraryRoot: serverLibraryRoot,
+      );
+      playlists = await backend.listPlaylists();
+      recentBatches = await backend.listJournalBatches(limit: 10);
+      await refreshAll(fromPane: 0);
+      await rescanLibrary();
+    } catch (e) {
+      errorMessage = e.toString();
+      statusBanner = null;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> rescanLibrary() async {
+    if (status == null || isScanning) return;
+    isScanning = true;
+    errorMessage = null;
+    statusBanner = 'Scanning ${status!.localLibraryRoot}...';
+    notifyListeners();
+
+    try {
+      final report = await backend.scanLibraryIncremental(includeStaging: true);
+      lastScanReport = report;
+      status = await backend.getLibraryStatus();
+      statusBanner =
+          'Scan: +${report.added} added, ${report.updated} updated, '
+          '${report.unchanged} unchanged (${report.filesOpened} opened in ${report.elapsedMs}ms)';
+      await refreshAll(fromPane: 0);
+    } catch (e) {
+      errorMessage = e.toString();
+    } finally {
+      isScanning = false;
+      notifyListeners();
+    }
+  }
+
+  void toggleBrowser() {
+    showBrowser = !showBrowser;
+    notifyListeners();
+  }
+
+  void toggleBrowserLayout() {
+    browserOnSide = !browserOnSide;
+    notifyListeners();
+  }
+
+  void toggleInspector() {
+    showInspector = !showInspector;
+    notifyListeners();
+  }
+
+  Future<void> setViewSource(
+    LibraryViewSource source, {
+    int? playlistId,
+  }) async {
+    viewSource = source;
+    activePlaylistId = source == LibraryViewSource.playlist ? playlistId : null;
+    for (final s in paneSelections) {
+      s.clear();
+    }
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> createNewPlaylist(String name) async {
+    if (status == null) return;
+    try {
+      await backend.createPlaylist(name: name, isStaging: false);
+      playlists = await backend.listPlaylists();
+      notifyListeners();
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> deletePlaylistById(int playlistId) async {
+    if (status == null) return;
+    try {
+      await backend.deletePlaylist(playlistId: playlistId);
+      playlists = await backend.listPlaylists();
+      if (viewSource == LibraryViewSource.playlist &&
+          activePlaylistId == playlistId) {
+        await setViewSource(LibraryViewSource.allTracks);
+      } else {
+        notifyListeners();
+      }
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  void setSearchQuery(String query) {
+    _searchQuery = query;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      refreshAll(fromPane: 0);
+    });
+  }
+
+  Future<void> setSort(TrackSortFieldDto field) async {
+    if (sortBy == field) {
+      sortDir = sortDir == SortDirectionDto.asc
+          ? SortDirectionDto.desc
+          : SortDirectionDto.asc;
+    } else {
+      sortBy = field;
+      sortDir = SortDirectionDto.asc;
+    }
+    await _refreshTracksOnly();
+  }
+
+  Future<void> selectPaneBucket(
+    int paneIndex,
+    String? bucketValue, {
+    bool additive = false,
+  }) async {
+    if (paneIndex < 0 || paneIndex >= paneSelections.length) return;
+
+    final sel = paneSelections[paneIndex];
+    if (bucketValue == null) {
+      sel.clear();
+    } else if (additive) {
+      if (!sel.remove(bucketValue)) {
+        sel.add(bucketValue);
+      }
+    } else {
+      if (sel.length == 1 && sel.contains(bucketValue)) {
+        sel.clear();
+      } else {
+        sel
+          ..clear()
+          ..add(bucketValue);
+      }
+    }
+
+    for (var j = paneIndex + 1; j < paneSelections.length; j++) {
+      paneSelections[j].clear();
+    }
+    await refreshAll(fromPane: paneIndex + 1);
+  }
+
+  Future<void> clearAllBrowserFilters() async {
+    for (final sel in paneSelections) {
+      sel.clear();
+    }
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> applyStandardPreset() async {
+    _resetPanes(<BrowserDimensionDto>[
+      BrowserDimensionDto.genre,
+      BrowserDimensionDto.artist,
+      BrowserDimensionDto.album,
+    ]);
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> applyClassicalPreset() async {
+    _resetPanes(<BrowserDimensionDto>[
+      BrowserDimensionDto.genre,
+      BrowserDimensionDto.composer,
+      BrowserDimensionDto.album,
+      BrowserDimensionDto.discSubtitle,
+    ]);
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> changeBrowserDimension(
+    int paneIndex,
+    BrowserDimensionDto newDimension,
+  ) async {
+    if (paneIndex < 0 || paneIndex >= browserDimensions.length) return;
+    browserDimensions[paneIndex] = newDimension;
+    for (var j = paneIndex; j < paneSelections.length; j++) {
+      paneSelections[j].clear();
+    }
+    await refreshAll(fromPane: paneIndex);
+  }
+
+  Future<void> addBrowserPane(BrowserDimensionDto dimension) async {
+    if (browserDimensions.length >= 6) return;
+    browserDimensions.add(dimension);
+    paneSelections.add(<String>{});
+    paneBuckets.add(const <BrowserBucketDto>[]);
+    await refreshAll(fromPane: browserDimensions.length - 1);
+  }
+
+  Future<void> removeBrowserPane(int paneIndex) async {
+    if (browserDimensions.length <= 1) return;
+    if (paneIndex < 0 || paneIndex >= browserDimensions.length) return;
+    browserDimensions.removeAt(paneIndex);
+    paneSelections.removeAt(paneIndex);
+    paneBuckets.removeAt(paneIndex);
+    await refreshAll(fromPane: paneIndex.clamp(0, browserDimensions.length - 1));
+  }
+
+  Future<void> moveBrowserPane(int oldIndex, int newIndex) async {
+    if (oldIndex < 0 ||
+        oldIndex >= browserDimensions.length ||
+        newIndex < 0 ||
+        newIndex >= browserDimensions.length ||
+        oldIndex == newIndex) {
+      return;
+    }
+    final dim = browserDimensions.removeAt(oldIndex);
+    browserDimensions.insert(newIndex, dim);
+    for (final s in paneSelections) {
+      s.clear();
+    }
+    await refreshAll(fromPane: 0);
+  }
+
+  void updateSelectionByIndices(List<int> indices, int? focusedIndex) {
+    focusedTrackIndex = focusedIndex;
+    final picked = <TrackRowDto>[];
+    for (final idx in indices) {
+      if (idx >= 0 && idx < tracks.length) {
+        picked.add(tracks[idx]);
+      }
+    }
+    selectedTracks = picked;
+    inspectorDraft = InspectorDraft(picked);
+    notifyListeners();
+  }
+
+  Future<void> refreshAll({required int fromPane}) async {
+    if (status == null) {
+      notifyListeners();
+      return;
+    }
+
+    final nonce = ++_refreshNonce;
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      final includeStaging = viewSource != LibraryViewSource.allTracks;
+      final playlistId =
+          viewSource == LibraryViewSource.playlist ? activePlaylistId : null;
+      final trimmedSearch =
+          _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+
+      for (var i = fromPane; i < browserDimensions.length; i++) {
+        final upstream = _filtersUpTo(i);
+        final buckets = await backend.queryBrowserPane(
+          target: browserDimensions[i],
+          upstreamFilters: upstream,
+          searchFts: trimmedSearch,
+          playlistId: playlistId,
+          includeStaging: includeStaging,
+        );
+        if (nonce != _refreshNonce) return;
+        paneBuckets[i] = buckets;
+      }
+
+      await _loadTracksInternal(nonce);
+    } catch (e) {
+      if (nonce == _refreshNonce) {
+        errorMessage = e.toString();
+      }
+    } finally {
+      if (nonce == _refreshNonce) {
+        isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _refreshTracksOnly() async {
+    if (status == null) return;
+    final nonce = ++_refreshNonce;
+    isLoading = true;
+    notifyListeners();
+    try {
+      await _loadTracksInternal(nonce);
+    } catch (e) {
+      if (nonce == _refreshNonce) {
+        errorMessage = e.toString();
+      }
+    } finally {
+      if (nonce == _refreshNonce) {
+        isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _loadTracksInternal(int nonce) async {
+    final trimmedSearch =
+        _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+    final query = TrackQueryDto(
+      filters: _filtersUpTo(browserDimensions.length),
+      searchFts: trimmedSearch,
+      playlistId:
+          viewSource == LibraryViewSource.playlist ? activePlaylistId : null,
+      includeStaging: viewSource != LibraryViewSource.allTracks,
+      stagingOnly: viewSource == LibraryViewSource.staging,
+      sortBy: sortBy,
+      sortDir: sortDir,
+      limit: 100000,
+      offset: 0,
+    );
+
+    final page = await backend.queryTracksPage(query: query);
+    if (nonce != _refreshNonce) return;
+
+    final prevFocusedId =
+        (focusedTrackIndex != null &&
+                focusedTrackIndex! >= 0 &&
+                focusedTrackIndex! < tracks.length)
+            ? tracks[focusedTrackIndex!].id
+            : null;
+
+    totalTrackCount = page.totalCount.toInt();
+    tracks = page.tracks;
+
+    final selectedIdSet = selectedTracks.map((t) => t.id).toSet();
+    final updatedSelected =
+        tracks.where((t) => selectedIdSet.contains(t.id)).toList();
+    selectedTracks = updatedSelected;
+    if (prevFocusedId != null) {
+      final newFocus = tracks.indexWhere((t) => t.id == prevFocusedId);
+      focusedTrackIndex = newFocus >= 0 ? newFocus : null;
+    } else {
+      focusedTrackIndex = null;
+    }
+    inspectorDraft = InspectorDraft(updatedSelected);
+  }
+
+  List<BrowserFilterDto> _filtersUpTo(int endExclusive) {
+    final filters = <BrowserFilterDto>[];
+    for (var i = 0; i < endExclusive; i++) {
+      final sel = paneSelections[i];
+      if (sel.isNotEmpty) {
+        filters.add(
+          BrowserFilterDto(
+            dimension: browserDimensions[i],
+            values: sel.toList(),
+          ),
+        );
+      }
+    }
+    return filters;
+  }
+
+  Future<BatchPlanPreviewDto?> previewInspectorChanges() async {
+    if (!inspectorDraft.hasSelection ||
+        !inspectorDraft.isDirty ||
+        inspectorDraft.hasValidationErrors) {
+      return null;
+    }
+
+    errorMessage = null;
+    final ids = selectedTracks.map((t) => t.id).toList();
+    final patch = inspectorDraft.toTagPatchDto();
+    final desc = ids.length == 1
+        ? 'Edit tags on ${selectedTracks.first.title ?? selectedTracks.first.relPath}'
+        : 'Bulk edit tags on ${ids.length} tracks';
+
+    try {
+      return await backend.previewTagBatch(
+        trackIds: ids,
+        patch: patch,
+        description: desc,
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<BatchCommitReportDto?> commitPlan(String planId) async {
+    errorMessage = null;
+    try {
+      final report = await backend.commitTagBatch(planId: planId);
+      lastCommittedBatchId = report.batchId;
+      recentBatches = await backend.listJournalBatches(limit: 10);
+      statusBanner =
+          'Committed ${report.applied} track(s) '
+          '(${report.inPlaceFlacWrites} FLAC in-place)'
+          '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
+      await refreshAll(fromPane: 0);
+      return report;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> discardPlan(String planId) async {
+    try {
+      await backend.discardTagPlan(planId: planId);
+    } catch (_) {}
+  }
+
+  Future<BatchRollbackReportDto?> rollbackBatch(String batchId) async {
+    errorMessage = null;
+    try {
+      final report = await backend.rollbackJournalBatch(batchId: batchId);
+      if (lastCommittedBatchId == batchId) {
+        lastCommittedBatchId = null;
+      }
+      recentBatches = await backend.listJournalBatches(limit: 10);
+      statusBanner =
+          'Rolled back ${report.rolledBack} change(s)'
+          '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
+      await refreshAll(fromPane: 0);
+      return report;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+}

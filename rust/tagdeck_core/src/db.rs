@@ -21,6 +21,14 @@ pub struct ScanIndexEntry {
     pub in_staging: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PlaylistRecord {
+    pub id: i64,
+    pub name: String,
+    pub is_staging: bool,
+    pub track_count: u64,
+}
+
 #[derive(Debug, Clone)]
 pub struct UpsertTrackInput {
     pub rel_path: String,
@@ -681,6 +689,55 @@ impl LibraryDb {
         self.conn
             .execute("DELETE FROM playlists WHERE id = ?1", params![playlist_id])?;
         Ok(())
+    }
+
+    pub fn list_playlists(&self) -> Result<Vec<PlaylistRecord>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT p.id, p.name, p.is_staging, COUNT(pt.track_id) AS cnt \
+             FROM playlists p \
+             LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id \
+             GROUP BY p.id \
+             ORDER BY p.is_staging DESC, p.created_at ASC, p.id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(PlaylistRecord {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                is_staging: row.get::<_, i64>(2)? != 0,
+                track_count: row.get::<_, i64>(3)? as u64,
+            })
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    pub fn get_tracks_by_ids(&self, track_ids: &[i64]) -> Result<Vec<TrackRecord>> {
+        if track_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut placeholders = Vec::with_capacity(track_ids.len());
+        let mut bind_values = Vec::with_capacity(track_ids.len());
+        for (idx, tid) in track_ids.iter().enumerate() {
+            bind_values.push(Value::Integer(*tid));
+            placeholders.push(format!("?{}", idx + 1));
+        }
+        let sql = format!(
+            "{SELECT_TRACK_COLUMNS} FROM tracks t WHERE t.id IN ({}) ORDER BY t.id ASC",
+            placeholders.join(", ")
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(
+            rusqlite::params_from_iter(bind_values.iter()),
+            row_to_track_record,
+        )?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
     }
 }
 

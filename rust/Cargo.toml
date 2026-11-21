@@ -13,5 +13,8 @@ crate-type = ["cdylib", "staticlib"]
 flutter_rust_bridge = "=2.13.0"
 tagdeck_core = { path = "tagdeck_core" }
 
+[dev-dependencies]
+tempfile = "3"
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

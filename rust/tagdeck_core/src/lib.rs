@@ -6,7 +6,7 @@ pub mod path_engine;
 pub mod scanner;
 pub mod tagging;
 
-pub use db::{LibraryDb, ScanIndexEntry, UpsertTrackInput};
+pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use journal::{
     commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch, rollback_batch,

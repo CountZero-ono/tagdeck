@@ -6,9 +6,9 @@ import 'package:tagdeck/src/rust/frb_generated.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async => await RustLib.init());
-  testWidgets('Can call rust spike FFI', (WidgetTester tester) async {
-    await tester.pumpWidget(const TagDeckSpikeApp());
+  testWidgets('App boots with initialized RustLib', (WidgetTester tester) async {
+    await tester.pumpWidget(const TagDeckApp());
     await tester.pumpAndSettle();
-    expect(find.textContaining('tagdeck_core Rust FFI online'), findsOneWidget);
+    expect(find.text('Open a Music Folder to Begin'), findsOneWidget);
   });
 }

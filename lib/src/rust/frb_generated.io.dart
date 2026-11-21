@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/library.dart';
 import 'api/simple.dart';
 import 'api/spike.dart';
 
@@ -26,13 +27,147 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  BatchCommitReportDto dco_decode_batch_commit_report_dto(dynamic raw);
+
+  @protected
+  BatchPlanPreviewDto dco_decode_batch_plan_preview_dto(dynamic raw);
+
+  @protected
+  BatchRollbackReportDto dco_decode_batch_rollback_report_dto(dynamic raw);
+
+  @protected
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  TagPatchDto dco_decode_box_autoadd_tag_patch_dto(dynamic raw);
+
+  @protected
+  TrackQueryDto dco_decode_box_autoadd_track_query_dto(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_8(dynamic raw);
+
+  @protected
+  BrowserBucketDto dco_decode_browser_bucket_dto(dynamic raw);
+
+  @protected
+  BrowserDimensionDto dco_decode_browser_dimension_dto(dynamic raw);
+
+  @protected
+  BrowserFilterDto dco_decode_browser_filter_dto(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  IntPatchDto dco_decode_int_patch_dto(dynamic raw);
+
+  @protected
+  JournalBatchSummaryDto dco_decode_journal_batch_summary_dto(dynamic raw);
+
+  @protected
+  LibraryStatusDto dco_decode_library_status_dto(dynamic raw);
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<BrowserBucketDto> dco_decode_list_browser_bucket_dto(dynamic raw);
+
+  @protected
+  List<BrowserFilterDto> dco_decode_list_browser_filter_dto(dynamic raw);
+
+  @protected
+  List<JournalBatchSummaryDto> dco_decode_list_journal_batch_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<PlannedTrackDiffDto> dco_decode_list_planned_track_diff_dto(dynamic raw);
+
+  @protected
+  List<PlaylistDto> dco_decode_list_playlist_dto(dynamic raw);
+
+  @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
   List<SpikeTrack> dco_decode_list_spike_track(dynamic raw);
 
   @protected
+  List<TagFieldDiffDto> dco_decode_list_tag_field_diff_dto(dynamic raw);
+
+  @protected
+  List<TrackRowDto> dco_decode_list_track_row_dto(dynamic raw);
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
+
+  @protected
+  PatchKindDto dco_decode_patch_kind_dto(dynamic raw);
+
+  @protected
+  PlannedTrackDiffDto dco_decode_planned_track_diff_dto(dynamic raw);
+
+  @protected
+  PlaylistDto dco_decode_playlist_dto(dynamic raw);
+
+  @protected
+  ScanReportDto dco_decode_scan_report_dto(dynamic raw);
+
+  @protected
+  SortDirectionDto dco_decode_sort_direction_dto(dynamic raw);
+
+  @protected
   SpikeTrack dco_decode_spike_track(dynamic raw);
+
+  @protected
+  StringPatchDto dco_decode_string_patch_dto(dynamic raw);
+
+  @protected
+  TagFieldDiffDto dco_decode_tag_field_diff_dto(dynamic raw);
+
+  @protected
+  TagPatchDto dco_decode_tag_patch_dto(dynamic raw);
+
+  @protected
+  TrackPageDto dco_decode_track_page_dto(dynamic raw);
+
+  @protected
+  TrackQueryDto dco_decode_track_query_dto(dynamic raw);
+
+  @protected
+  TrackRowDto dco_decode_track_row_dto(dynamic raw);
+
+  @protected
+  TrackSortFieldDto dco_decode_track_sort_field_dto(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -41,7 +176,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
+
+  @protected
+  UintPatchDto dco_decode_uint_patch_dto(dynamic raw);
 
   @protected
   void dco_decode_unit(dynamic raw);
@@ -50,13 +191,173 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  BatchCommitReportDto sse_decode_batch_commit_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BatchPlanPreviewDto sse_decode_batch_plan_preview_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BatchRollbackReportDto sse_decode_batch_rollback_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  TagPatchDto sse_decode_box_autoadd_tag_patch_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TrackQueryDto sse_decode_box_autoadd_track_query_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
+  BrowserBucketDto sse_decode_browser_bucket_dto(SseDeserializer deserializer);
+
+  @protected
+  BrowserDimensionDto sse_decode_browser_dimension_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BrowserFilterDto sse_decode_browser_filter_dto(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  IntPatchDto sse_decode_int_patch_dto(SseDeserializer deserializer);
+
+  @protected
+  JournalBatchSummaryDto sse_decode_journal_batch_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LibraryStatusDto sse_decode_library_status_dto(SseDeserializer deserializer);
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<BrowserBucketDto> sse_decode_list_browser_bucket_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<BrowserFilterDto> sse_decode_list_browser_filter_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<JournalBatchSummaryDto> sse_decode_list_journal_batch_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PlannedTrackDiffDto> sse_decode_list_planned_track_diff_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PlaylistDto> sse_decode_list_playlist_dto(SseDeserializer deserializer);
+
+  @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
   List<SpikeTrack> sse_decode_list_spike_track(SseDeserializer deserializer);
 
   @protected
+  List<TagFieldDiffDto> sse_decode_list_tag_field_diff_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<TrackRowDto> sse_decode_list_track_row_dto(SseDeserializer deserializer);
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
+  PatchKindDto sse_decode_patch_kind_dto(SseDeserializer deserializer);
+
+  @protected
+  PlannedTrackDiffDto sse_decode_planned_track_diff_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlaylistDto sse_decode_playlist_dto(SseDeserializer deserializer);
+
+  @protected
+  ScanReportDto sse_decode_scan_report_dto(SseDeserializer deserializer);
+
+  @protected
+  SortDirectionDto sse_decode_sort_direction_dto(SseDeserializer deserializer);
+
+  @protected
   SpikeTrack sse_decode_spike_track(SseDeserializer deserializer);
+
+  @protected
+  StringPatchDto sse_decode_string_patch_dto(SseDeserializer deserializer);
+
+  @protected
+  TagFieldDiffDto sse_decode_tag_field_diff_dto(SseDeserializer deserializer);
+
+  @protected
+  TagPatchDto sse_decode_tag_patch_dto(SseDeserializer deserializer);
+
+  @protected
+  TrackPageDto sse_decode_track_page_dto(SseDeserializer deserializer);
+
+  @protected
+  TrackQueryDto sse_decode_track_query_dto(SseDeserializer deserializer);
+
+  @protected
+  TrackRowDto sse_decode_track_row_dto(SseDeserializer deserializer);
+
+  @protected
+  TrackSortFieldDto sse_decode_track_sort_field_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -65,19 +366,145 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
+
+  @protected
+  UintPatchDto sse_decode_uint_patch_dto(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_batch_commit_report_dto(
+    BatchCommitReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_batch_plan_preview_dto(
+    BatchPlanPreviewDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_batch_rollback_report_dto(
+    BatchRollbackReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_tag_patch_dto(
+    TagPatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_track_query_dto(
+    TrackQueryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_browser_bucket_dto(
+    BrowserBucketDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browser_dimension_dto(
+    BrowserDimensionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_browser_filter_dto(
+    BrowserFilterDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_int_patch_dto(IntPatchDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_journal_batch_summary_dto(
+    JournalBatchSummaryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_library_status_dto(
+    LibraryStatusDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_browser_bucket_dto(
+    List<BrowserBucketDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_browser_filter_dto(
+    List<BrowserFilterDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_journal_batch_summary_dto(
+    List<JournalBatchSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_planned_track_diff_dto(
+    List<PlannedTrackDiffDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_playlist_dto(
+    List<PlaylistDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_strict(
@@ -92,7 +519,88 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_tag_field_diff_dto(
+    List<TagFieldDiffDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_track_row_dto(
+    List<TrackRowDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_patch_kind_dto(PatchKindDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_planned_track_diff_dto(
+    PlannedTrackDiffDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_playlist_dto(PlaylistDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_scan_report_dto(ScanReportDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sort_direction_dto(
+    SortDirectionDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_spike_track(SpikeTrack self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_string_patch_dto(
+    StringPatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_tag_field_diff_dto(
+    TagFieldDiffDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_tag_patch_dto(TagPatchDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_page_dto(TrackPageDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_query_dto(TrackQueryDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_row_dto(TrackRowDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_sort_field_dto(
+    TrackSortFieldDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
@@ -101,16 +609,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_uint_patch_dto(UintPatchDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class
