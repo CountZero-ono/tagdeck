@@ -1,0 +1,30 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Rust
+target/
+**/*.rs.bk
+*.pdb
+# Local SQLite / runtime artifacts
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.swp
+*~
