@@ -57,7 +57,7 @@ Build a native, GPU-accelerated, audio-free music library organizer and bulk tag
 
 # Actionable Tasks
 - [x] **Phase 0:** Execute 30-minute Wayland DnD + 100k-row virtualized table spike and lock Go/No-Go (**GO — 2026-11-21**).
-- [ ] **Phase 1 (Rust Core):** Build `tagdeck_core` crate (`lofty` multi-format reader/writer with FLAC padding preservation, `rusqlite` FTS5 schema, incremental scanner, path/NFC/Windows-safe filename engine, dry-run + rollback journal) with `cargo test` corpus of dummy FLAC/MP3/M4A files.
+- [x] **Phase 1 (Rust Core):** Build `tagdeck_core` crate (`lofty` multi-format reader/writer with custom RFC 9639 in-place FLAC padding preservation, `rusqlite` FTS5 schema, incremental scanner, path/NFC/Windows-safe filename engine, dry-run + rollback journal) with `cargo test` corpus of dummy FLAC/MP3/M4A/Opus files (**DONE — 2026-11-22**, 16/16 tests + Muse audit fixes).
 - [ ] **Phase 2 (Core UI):** Wire `flutter_rust_bridge`, 3-pane cascading Column Browser, virtualized 100k-row Track Table, and Multi-Track `<Keep Various>` Inspector.
 - [ ] **Phase 3 (Ingest & Box Sets):** Implement drag-to-playlist + watch-folder staging buffer, atomic auto-filer with dry-run diff modal, and Classical/Box Set Wizard.
 - [ ] **Phase 4 (Cloud & LMS):** Implement MusicBrainz/Discogs/AcoustID smart diff-and-merge modal, `front.jpg` art fetcher, and configurable LMS JSON-RPC + mapped `.m3u8` exporter.

@@ -1,0 +1,26 @@
+pub mod db;
+pub mod error;
+pub mod journal;
+pub mod model;
+pub mod path_engine;
+pub mod scanner;
+pub mod tagging;
+
+pub use db::{LibraryDb, ScanIndexEntry, UpsertTrackInput};
+pub use error::{Result, TagDeckError};
+pub use journal::{
+    commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch, rollback_batch,
+    BatchCommitReport, BatchOperation, BatchPlan, BatchRollbackReport, BatchStatus,
+    JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
+};
+pub use model::{
+    AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, FieldPatch,
+    SortDirection, TagPatch, TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
+};
+pub use path_engine::{
+    is_case_only_rename, normalize_nfc, render_auto_file_rel_path, safe_rename,
+    sanitize_component, to_server_m3u8_path, CollisionPolicy, LibraryConfig, RenameOutcome,
+    SanitizeOptions, DEFAULT_STAGING_DIR,
+};
+pub use scanner::{scan_library, ScanError, ScanOptions, ScanProgress, ScanReport};
+pub use tagging::{is_supported_audio_extension, read_track, write_track_patch, TagWriteOptions, TagWriteOutcome};

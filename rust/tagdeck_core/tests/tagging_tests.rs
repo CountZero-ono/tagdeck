@@ -1,0 +1,236 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use lofty::file::TaggedFileExt;
+use tempfile::TempDir;
+
+use tagdeck_core::model::{AudioFormat, FieldPatch, TagPatch};
+use tagdeck_core::tagging::flac_inplace::inspect_flac_layout;
+use tagdeck_core::tagging::{read_track, write_track_patch, TagWriteOptions};
+
+fn fixture_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+fn copy_fixture(dir: &TempDir, fixture_name: &str, dest_name: &str) -> PathBuf {
+    let dst = dir.path().join(dest_name);
+    fs::copy(fixture_path(fixture_name), &dst).expect("copy fixture");
+    dst
+}
+
+#[test]
+fn flac_in_place_preserves_file_size_audio_offset_and_audio_bytes() {
+    let dir = TempDir::new().unwrap();
+    let flac_path = copy_fixture(&dir, "padded.flac", "vivaldi.flac");
+
+    let before_bytes = fs::read(&flac_path).unwrap();
+    let before_layout = inspect_flac_layout(&flac_path).unwrap();
+    assert!(before_layout.padding_bytes >= 4096);
+    let before_audio = &before_bytes[before_layout.audio_offset as usize..];
+
+    let mut extra_set = BTreeMap::new();
+    extra_set.insert(
+        "MUSICBRAINZ_WORKID".to_string(),
+        vec!["abc-123".to_string()],
+    );
+
+    let patch = TagPatch {
+        title: FieldPatch::Set("Vivaldi: The Four Seasons — Spring: I. Allegro".to_string()),
+        artist: FieldPatch::Set("Il Giardino Armonico".to_string()),
+        album_artist: FieldPatch::Set("Giovanni Antonini".to_string()),
+        album: FieldPatch::Set("Vivaldi: Il Cimento".to_string()),
+        genre: FieldPatch::Set("Classical".to_string()),
+        year: FieldPatch::Set(1994),
+        track_number: FieldPatch::Set(1),
+        total_tracks: FieldPatch::Set(12),
+        disc_number: FieldPatch::Set(1),
+        total_discs: FieldPatch::Set(2),
+        composer: FieldPatch::Set("Antonio Vivaldi".to_string()),
+        conductor: FieldPatch::Set("Giovanni Antonini".to_string()),
+        orchestra: FieldPatch::Set("Il Giardino Armonico".to_string()),
+        work: FieldPatch::Set("The Four Seasons, Op. 8".to_string()),
+        movement: FieldPatch::Set("I. Allegro".to_string()),
+        disc_subtitle: FieldPatch::Set("Concertos Nos. 1–6".to_string()),
+        grouping: FieldPatch::Set("Baroque Box".to_string()),
+        label: FieldPatch::Set("Teldec".to_string()),
+        catalog_number: FieldPatch::Set("4509-96158-2".to_string()),
+        extra_set,
+        ..TagPatch::default()
+    };
+
+    let outcome = write_track_patch(&flac_path, &patch, &TagWriteOptions::default()).unwrap();
+    assert!(outcome.in_place, "expected in-place FLAC write");
+    assert_eq!(outcome.audio_offset, Some(before_layout.audio_offset));
+    assert!(outcome.padding_remaining.unwrap() > 0);
+
+    let after_bytes = fs::read(&flac_path).unwrap();
+    let after_layout = inspect_flac_layout(&flac_path).unwrap();
+    assert_eq!(after_bytes.len(), before_bytes.len());
+    assert_eq!(after_layout.audio_offset, before_layout.audio_offset);
+    assert_eq!(
+        &after_bytes[after_layout.audio_offset as usize..],
+        before_audio,
+        "audio payload bytes must be bit-for-bit identical"
+    );
+
+    let (meta, props) = read_track(&flac_path).unwrap();
+    assert_eq!(props.format, AudioFormat::Flac);
+    assert_eq!(
+        meta.title.as_deref(),
+        Some("Vivaldi: The Four Seasons — Spring: I. Allegro")
+    );
+    assert_eq!(meta.composer.as_deref(), Some("Antonio Vivaldi"));
+    assert_eq!(meta.conductor.as_deref(), Some("Giovanni Antonini"));
+    assert_eq!(meta.orchestra.as_deref(), Some("Il Giardino Armonico"));
+    assert_eq!(meta.disc_subtitle.as_deref(), Some("Concertos Nos. 1–6"));
+    assert_eq!(meta.grouping.as_deref(), Some("Baroque Box"));
+    assert_eq!(meta.label.as_deref(), Some("Teldec"));
+    assert_eq!(meta.catalog_number.as_deref(), Some("4509-96158-2"));
+    assert_eq!(meta.work.as_deref(), Some("The Four Seasons, Op. 8"));
+    assert_eq!(meta.movement.as_deref(), Some("I. Allegro"));
+    assert_eq!(meta.year, Some(1994));
+    assert_eq!(meta.track_number, Some(1));
+    assert_eq!(meta.total_tracks, Some(12));
+    assert_eq!(meta.disc_number, Some(1));
+    assert_eq!(meta.total_discs, Some(2));
+    assert_eq!(
+        meta.extra_tags.get("MUSICBRAINZ_WORKID"),
+        Some(&vec!["abc-123".to_string()])
+    );
+
+    // Cross-check with lofty parser
+    let lofty_file = lofty::read_from_path(&flac_path).unwrap();
+    assert!(lofty_file.primary_tag().is_some());
+
+    // Cross-check with external metaflac CLI if installed on host
+    if let Ok(output) = std::process::Command::new("metaflac")
+        .arg("--list")
+        .arg(&flac_path)
+        .output()
+    {
+        assert!(output.status.success(), "metaflac --list failed");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("type: 1 (PADDING)"), "missing PADDING block");
+        assert!(
+            stdout.contains("COMPOSER=Antonio Vivaldi"),
+            "missing COMPOSER in metaflac output"
+        );
+    }
+}
+
+#[test]
+fn flac_overflow_falls_back_atomically_and_adds_padding_for_next_edit() {
+    let dir = TempDir::new().unwrap();
+    let flac_path = copy_fixture(&dir, "unpadded.flac", "unpadded.flac");
+
+    let before_bytes = fs::read(&flac_path).unwrap();
+    let before_layout = inspect_flac_layout(&flac_path).unwrap();
+    assert_eq!(before_layout.padding_bytes, 0);
+    let before_audio = before_bytes[before_layout.audio_offset as usize..].to_vec();
+
+    let patch1 = TagPatch {
+        title: FieldPatch::Set("A Very Long Classical Movement Title Exceeding Initial Block".to_string()),
+        composer: FieldPatch::Set("Gustav Mahler".to_string()),
+        conductor: FieldPatch::Set("Claudio Abbado".to_string()),
+        disc_subtitle: FieldPatch::Set("Symphony No. 9 in D Major".to_string()),
+        ..TagPatch::default()
+    };
+
+    let outcome1 = write_track_patch(&flac_path, &patch1, &TagWriteOptions::default()).unwrap();
+    assert!(!outcome1.in_place);
+    assert_eq!(outcome1.padding_remaining, Some(4096));
+
+    let after_bytes = fs::read(&flac_path).unwrap();
+    let after_layout = inspect_flac_layout(&flac_path).unwrap();
+    assert_eq!(after_layout.padding_bytes, 4096);
+    assert_eq!(
+        &after_bytes[after_layout.audio_offset as usize..],
+        &before_audio[..],
+        "audio payload must remain identical across atomic rewrite"
+    );
+
+    // Second edit must now fit in-place
+    let patch2 = TagPatch {
+        grouping: FieldPatch::Set("Abbado Complete".to_string()),
+        ..TagPatch::default()
+    };
+    let outcome2 = write_track_patch(&flac_path, &patch2, &TagWriteOptions::default()).unwrap();
+    assert!(outcome2.in_place);
+
+    let (meta, _) = read_track(&flac_path).unwrap();
+    assert_eq!(meta.composer.as_deref(), Some("Gustav Mahler"));
+    assert_eq!(meta.grouping.as_deref(), Some("Abbado Complete"));
+}
+
+#[test]
+fn multi_format_round_trip_and_keep_various_preservation() {
+    let dir = TempDir::new().unwrap();
+    let cases = [
+        ("sample.mp3", "track.mp3", AudioFormat::Mp3),
+        ("sample.m4a", "track.m4a", AudioFormat::Alac),
+        ("sample.opus", "track.opus", AudioFormat::Opus),
+    ];
+
+    for (fixture, dest, expected_fmt) in cases {
+        let path = copy_fixture(&dir, fixture, dest);
+
+        let mut extra_set = BTreeMap::new();
+        extra_set.insert("CUSTOM_TAG".to_string(), vec!["preserve-me".to_string()]);
+
+        let patch1 = TagPatch {
+            title: FieldPatch::Set("Goldberg Variations: Aria".to_string()),
+            artist: FieldPatch::Set("Glenn Gould".to_string()),
+            album_artist: FieldPatch::Set("Glenn Gould".to_string()),
+            album: FieldPatch::Set("Bach: Goldberg Variations".to_string()),
+            genre: FieldPatch::Set("Classical".to_string()),
+            year: FieldPatch::Set(1981),
+            track_number: FieldPatch::Set(1),
+            total_tracks: FieldPatch::Set(32),
+            disc_number: FieldPatch::Set(1),
+            total_discs: FieldPatch::Set(2),
+            composer: FieldPatch::Set("Johann Sebastian Bach".to_string()),
+            conductor: FieldPatch::Set("None".to_string()),
+            disc_subtitle: FieldPatch::Set("1981 Studio Recording".to_string()),
+            grouping: FieldPatch::Set("Sony Classical".to_string()),
+            label: FieldPatch::Set("CBS Masterworks".to_string()),
+            extra_set,
+            ..TagPatch::default()
+        };
+
+        write_track_patch(&path, &patch1, &TagWriteOptions::default()).unwrap();
+
+        let (meta1, props1) = read_track(&path).unwrap();
+        assert_eq!(props1.format, expected_fmt, "format mismatch for {dest}");
+        assert_eq!(meta1.title.as_deref(), Some("Goldberg Variations: Aria"));
+        assert_eq!(meta1.composer.as_deref(), Some("Johann Sebastian Bach"));
+        assert_eq!(meta1.conductor.as_deref(), Some("None"));
+        assert_eq!(meta1.disc_subtitle.as_deref(), Some("1981 Studio Recording"));
+        assert_eq!(meta1.grouping.as_deref(), Some("Sony Classical"));
+        assert_eq!(meta1.label.as_deref(), Some("CBS Masterworks"));
+        assert_eq!(meta1.track_number, Some(1));
+        assert_eq!(meta1.total_tracks, Some(32));
+        assert_eq!(
+            meta1.extra_tags.get("CUSTOM_TAG"),
+            Some(&vec!["preserve-me".to_string()])
+        );
+
+        // Partial patch: FieldPatch::Keep must preserve untouched fields and extra_tags
+        let patch2 = TagPatch {
+            genre: FieldPatch::Set("Classical / Keyboard".to_string()),
+            ..TagPatch::default()
+        };
+        write_track_patch(&path, &patch2, &TagWriteOptions::default()).unwrap();
+
+        let (meta2, _) = read_track(&path).unwrap();
+        assert_eq!(meta2.genre.as_deref(), Some("Classical / Keyboard"));
+        assert_eq!(meta2.composer.as_deref(), Some("Johann Sebastian Bach"));
+        assert_eq!(meta2.disc_subtitle.as_deref(), Some("1981 Studio Recording"));
+        assert_eq!(
+            meta2.extra_tags.get("CUSTOM_TAG"),
+            Some(&vec!["preserve-me".to_string()])
+        );
+    }
+}
