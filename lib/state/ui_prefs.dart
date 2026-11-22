@@ -75,11 +75,15 @@ class UiPrefs {
     };
 
     final dims = <BrowserDimensionDto>[];
+    final seenDims = <BrowserDimensionDto>{};
     final rawDims = json['browserDimensions'];
     if (rawDims is List) {
-      for (final entry in rawDims.take(8)) {
+      for (final entry in rawDims) {
+        if (dims.length >= 8) break;
         final d = dimByName[entry?.toString()];
-        if (d != null) dims.add(d);
+        if (d != null && seenDims.add(d)) {
+          dims.add(d);
+        }
       }
     }
     if (dims.isEmpty) {
@@ -173,6 +177,8 @@ void saveUiPrefsSync(String path, UiPrefs prefs) {
   try {
     final file = File(path);
     file.parent.createSync(recursive: true);
-    file.writeAsStringSync(jsonEncode(prefs.toJson()));
+    final tmp = File('$path.tmp');
+    tmp.writeAsStringSync(jsonEncode(prefs.toJson()));
+    tmp.renameSync(path);
   } catch (_) {}
 }

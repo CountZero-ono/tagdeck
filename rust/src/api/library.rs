@@ -640,6 +640,17 @@ pub fn get_scan_progress() -> ScanProgressDto {
         .unwrap_or_default()
 }
 
+struct ScanActiveGuard;
+
+impl Drop for ScanActiveGuard {
+    fn drop(&mut self) {
+        if let Ok(mut p) = scan_progress_mutex().lock() {
+            p.active = false;
+            p.phase = "done".to_string();
+        }
+    }
+}
+
 pub fn scan_library_incremental(include_staging: bool) -> Result<ScanReportDto, String> {
     if let Ok(mut p) = scan_progress_mutex().lock() {
         *p = ScanProgressDto {
@@ -648,8 +659,9 @@ pub fn scan_library_incremental(include_staging: bool) -> Result<ScanReportDto, 
             ..ScanProgressDto::default()
         };
     }
+    let _active_guard = ScanActiveGuard;
 
-    let result = with_session(|session| {
+    with_session(|session| {
         let opts = ScanOptions {
             include_staging,
             ..ScanOptions::default()
@@ -689,14 +701,7 @@ pub fn scan_library_incremental(include_staging: bool) -> Result<ScanReportDto, 
                 .collect(),
             elapsed_ms: report.elapsed_ms,
         })
-    });
-
-    if let Ok(mut p) = scan_progress_mutex().lock() {
-        p.active = false;
-        p.phase = "done".to_string();
-    }
-
-    result
+    })
 }
 
 pub fn query_browser_pane(

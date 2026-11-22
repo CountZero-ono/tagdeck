@@ -257,4 +257,34 @@ fn clean_whitespace_batch_collapses_double_spaces_and_rolls_back() {
     let restored = read_track(&dir.path().join("dbl.flac")).unwrap().0;
     assert_eq!(restored.title.as_deref(), Some("  I Like  It   Like That "));
     assert_eq!(restored.artist.as_deref(), Some("Pete  Rodriguez"));
+
+    // Verify missing file is skipped as a warning instead of aborting the batch
+    fs::copy(fixture_path("padded.flac"), dir.path().join("vanished.flac")).unwrap();
+    write_track_patch(
+        &dir.path().join("vanished.flac"),
+        &TagPatch {
+            artist: FieldPatch::Set(" Ghost".to_string()),
+            ..TagPatch::default()
+        },
+        &TagWriteOptions::default(),
+    )
+    .unwrap();
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let dbl_track = db.get_track_by_rel_path("dbl.flac").unwrap().unwrap();
+    let vanished_track = db.get_track_by_rel_path("vanished.flac").unwrap().unwrap();
+    fs::remove_file(dir.path().join("vanished.flac")).unwrap();
+
+    let partial_plan = plan_clean_whitespace_batch(
+        &db,
+        &cfg,
+        &[vanished_track.id, dbl_track.id],
+        true,
+        "Partial missing file tolerance",
+    )
+    .unwrap();
+    assert_eq!(partial_plan.operations.len(), 1);
+    assert!(partial_plan
+        .warnings
+        .iter()
+        .any(|w| w.contains("vanished.flac")));
 }

@@ -94,7 +94,8 @@ class InspectorDraft {
   static String cleanWhitespace(String raw) =>
       raw.trim().replaceAll(RegExp(r' {2,}'), ' ');
 
-  InspectorDraft(this.tracks) {
+  InspectorDraft(this.tracks)
+      : tracksWithWhitespaceIssues = _countTracksWithWhitespaceIssues(tracks) {
     for (final key in TagFieldKey.values) {
       _initial[key] = _computeTriState(tracks, key);
       _edits[key] = const _FieldEdit.untouched();
@@ -102,14 +103,15 @@ class InspectorDraft {
   }
 
   final List<TrackRowDto> tracks;
+  final int tracksWithWhitespaceIssues;
   final Map<TagFieldKey, TriStateField> _initial = {};
   final Map<TagFieldKey, _FieldEdit> _edits = {};
 
   bool get hasSelection => tracks.isNotEmpty;
 
-  int get tracksWithWhitespaceIssues {
+  static int _countTracksWithWhitespaceIssues(List<TrackRowDto> rows) {
     var count = 0;
-    for (final row in tracks) {
+    for (final row in rows) {
       final dirty = whitespaceHygieneFields.any(
         (key) => hasWhitespaceIssue(readFieldFromRow(row, key)),
       );

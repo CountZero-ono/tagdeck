@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/state/ui_prefs.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/track_table.dart';
 
@@ -208,5 +209,27 @@ void main() {
     expect(multi.tracksWithWhitespaceIssues, 1);
     // Multi-selection shows <Keep Various>, so per-field inline Fix stays false until edited
     expect(multi.fieldHasWhitespaceIssue(TagFieldKey.artist), isFalse);
+  });
+
+  test('UiPrefs.fromJson deduplicates browserDimensions and caps at 8', () {
+    final prefs = UiPrefs.fromJson(<String, dynamic>{
+      'browserDimensions': <String>[
+        'genre',
+        'artist',
+        'genre',
+        'album',
+        'artist',
+        'composer',
+        'conductor',
+        'orchestra',
+        'work',
+        'label',
+        'year',
+      ],
+    });
+    expect(prefs.browserDimensions.length, 8);
+    expect(prefs.browserDimensions.toSet().length, 8);
+    expect(prefs.browserDimensions.first, BrowserDimensionDto.genre);
+    expect(prefs.browserDimensions.last, BrowserDimensionDto.label);
   });
 }

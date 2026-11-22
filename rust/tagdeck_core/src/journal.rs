@@ -225,10 +225,8 @@ pub fn plan_clean_whitespace_batch(
 
         let abs_path = config.resolve_rel_path(&track.rel_path)?;
         if !abs_path.exists() {
-            return Err(TagDeckError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("Track file missing on disk: {}", abs_path.display()),
-            )));
+            warnings.push(format!("Skipped missing file '{}'", track.rel_path));
+            continue;
         }
 
         let m = &track.metadata;

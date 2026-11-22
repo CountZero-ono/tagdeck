@@ -113,6 +113,13 @@ pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperti
         0
     };
 
+    if flac_offset.saturating_add(4) > file_size {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Truncated FLAC header past end of file".to_string(),
+        });
+    }
+
     reader.seek(SeekFrom::Start(flac_offset))?;
     let mut magic = [0u8; 4];
     reader.read_exact(&mut magic)?;
@@ -123,6 +130,7 @@ pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperti
         });
     }
 
+    let mut pos = flac_offset + 4;
     let mut is_last = false;
     let mut sample_rate_hz: Option<u32> = None;
     let mut channels: Option<u8> = None;
@@ -134,9 +142,17 @@ pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperti
     while !is_last {
         let mut hdr = [0u8; 4];
         reader.read_exact(&mut hdr)?;
+        pos = pos.saturating_add(4);
         is_last = (hdr[0] & 0x80) != 0;
         let block_type = hdr[0] & 0x7F;
         let len = ((hdr[1] as usize) << 16) | ((hdr[2] as usize) << 8) | (hdr[3] as usize);
+
+        if (len as u64) > file_size.saturating_sub(pos) {
+            return Err(TagDeckError::AudioRead {
+                path: path.to_path_buf(),
+                message: format!("FLAC metadata block length ({len}) exceeds remaining file size"),
+            });
+        }
 
         match block_type {
             BLOCK_STREAMINFO if len == 34 => {
@@ -155,6 +171,12 @@ pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperti
                 bit_depth = Some(bps);
                 total_samples = ts;
             }
+            BLOCK_STREAMINFO => {
+                return Err(TagDeckError::AudioRead {
+                    path: path.to_path_buf(),
+                    message: format!("Invalid FLAC STREAMINFO block length: {len}"),
+                });
+            }
             BLOCK_VORBIS_COMMENT => {
                 let mut buf = vec![0u8; len];
                 reader.read_exact(&mut buf)?;
@@ -169,6 +191,7 @@ pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperti
                 reader.seek(SeekFrom::Current(len as i64))?;
             }
         }
+        pos = pos.saturating_add(len as u64);
     }
 
     let metadata_end = reader.stream_position()?;
@@ -429,6 +452,7 @@ pub fn write_flac_patch_inplace(
 }
 
 fn read_flac_blocks(file: &mut File, path: &Path) -> Result<(u64, Vec<FlacBlock>, u64)> {
+    let file_size = file.metadata()?.len();
     file.seek(SeekFrom::Start(0))?;
     let mut probe = [0u8; 10];
     file.read_exact(&mut probe)?;
@@ -441,6 +465,13 @@ fn read_flac_blocks(file: &mut File, path: &Path) -> Result<(u64, Vec<FlacBlock>
         0
     };
 
+    if flac_offset.saturating_add(4) > file_size {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Truncated FLAC header past end of file".to_string(),
+        });
+    }
+
     file.seek(SeekFrom::Start(flac_offset))?;
     let mut magic = [0u8; 4];
     file.read_exact(&mut magic)?;
@@ -452,18 +483,28 @@ fn read_flac_blocks(file: &mut File, path: &Path) -> Result<(u64, Vec<FlacBlock>
     }
 
     let metadata_start = flac_offset + 4;
+    let mut pos = metadata_start;
     let mut blocks = Vec::new();
     let mut is_last = false;
 
     while !is_last {
         let mut hdr = [0u8; 4];
         file.read_exact(&mut hdr)?;
+        pos = pos.saturating_add(4);
         is_last = (hdr[0] & 0x80) != 0;
         let block_type = hdr[0] & 0x7F;
         let len = ((hdr[1] as usize) << 16) | ((hdr[2] as usize) << 8) | (hdr[3] as usize);
 
+        if (len as u64) > file_size.saturating_sub(pos) {
+            return Err(TagDeckError::AudioRead {
+                path: path.to_path_buf(),
+                message: format!("FLAC metadata block length ({len}) exceeds remaining file size"),
+            });
+        }
+
         let mut data = vec![0u8; len];
         file.read_exact(&mut data)?;
+        pos = pos.saturating_add(len as u64);
         blocks.push(FlacBlock { block_type, data });
     }
 
@@ -501,6 +542,12 @@ fn parse_vorbis_comment_block(
     pos += vendor_len;
 
     let count = read_le_u32(data, &mut pos, path)? as usize;
+    if count > (data.len() - pos) / 4 {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: format!("Invalid VORBIS_COMMENT count ({count}) exceeds block payload"),
+        });
+    }
     let mut comments = Vec::with_capacity(count.min(4096));
 
     for _ in 0..count {

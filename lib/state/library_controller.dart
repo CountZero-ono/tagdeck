@@ -125,6 +125,7 @@ class LibraryController extends ChangeNotifier {
 
   Timer? _searchDebounce;
   int _refreshNonce = 0;
+  bool _disposed = false;
 
   LibraryStatusDto? status;
   ScanReportDto? lastScanReport;
@@ -179,7 +180,15 @@ class LibraryController extends ChangeNotifier {
       selectedTracks.isNotEmpty ? selectedTracks.first : null;
 
   @override
+  void notifyListeners() {
+    if (!_disposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
   void dispose() {
+    _disposed = true;
     _searchDebounce?.cancel();
     super.dispose();
   }

@@ -248,3 +248,30 @@ fn fast_flac_reader_extracts_streaminfo_properties_without_reading_padding_or_ar
     assert!(props.duration_ms >= 90, "duration_ms was {}", props.duration_ms);
     assert_eq!(meta.title.as_deref(), Some("Sample Track"));
 }
+
+#[test]
+fn fast_flac_reader_rejects_corrupt_oversized_block_and_bad_streaminfo() {
+    let dir = TempDir::new().unwrap();
+
+    // 1. Truncated FLAC claiming a 16MB VORBIS_COMMENT block (OOM / EOF guard)
+    let oom_path = dir.path().join("corrupt_oom.flac");
+    let mut oom_bytes = Vec::new();
+    oom_bytes.extend_from_slice(b"fLaC");
+    // Last=0, type=0 (STREAMINFO), len=34
+    oom_bytes.extend_from_slice(&[0x00, 0x00, 0x00, 34]);
+    oom_bytes.extend_from_slice(&[0u8; 34]);
+    // Last=1, type=4 (VORBIS_COMMENT), len=0xFFFFFF (16MB) on a 50-byte file
+    oom_bytes.extend_from_slice(&[0x84, 0xFF, 0xFF, 0xFF]);
+    fs::write(&oom_path, &oom_bytes).unwrap();
+    assert!(read_flac_track_fast(&oom_path).is_err());
+
+    // 2. Malformed STREAMINFO with len != 34
+    let bad_si_path = dir.path().join("bad_streaminfo.flac");
+    let mut bad_si_bytes = Vec::new();
+    bad_si_bytes.extend_from_slice(b"fLaC");
+    // Last=1, type=0 (STREAMINFO), len=10
+    bad_si_bytes.extend_from_slice(&[0x80, 0x00, 0x00, 10]);
+    bad_si_bytes.extend_from_slice(&[0u8; 10]);
+    fs::write(&bad_si_path, &bad_si_bytes).unwrap();
+    assert!(read_flac_track_fast(&bad_si_path).is_err());
+}
