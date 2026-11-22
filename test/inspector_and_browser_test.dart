@@ -162,6 +162,19 @@ class FakeTagDeckBackend implements TagDeckBackend {
   }
 
   @override
+  ScanProgressDto getScanProgress() => ScanProgressDto(
+        active: false,
+        phase: 'done',
+        discovered: BigInt.from(_tracks.length),
+        totalToRead: BigInt.zero,
+        processed: BigInt.zero,
+        unchanged: BigInt.from(_tracks.length),
+        added: BigInt.zero,
+        updated: BigInt.zero,
+        elapsedMs: BigInt.zero,
+      );
+
+  @override
   Future<List<BrowserBucketDto>> queryBrowserPane({
     required BrowserDimensionDto target,
     required List<BrowserFilterDto> upstreamFilters,

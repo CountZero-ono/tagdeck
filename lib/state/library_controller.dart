@@ -46,6 +46,7 @@ class LibraryController extends ChangeNotifier {
 
   LibraryStatusDto? status;
   ScanReportDto? lastScanReport;
+  ScanProgressDto? liveScanProgress;
   bool isScanning = false;
   bool isLoading = false;
   String? errorMessage;
@@ -122,7 +123,9 @@ class LibraryController extends ChangeNotifier {
       );
       playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
-      await refreshAll(fromPane: 0);
+      if (status!.totalTracks > BigInt.zero) {
+        await refreshAll(fromPane: 0);
+      }
       await rescanLibrary();
     } catch (e) {
       errorMessage = e.toString();
@@ -137,8 +140,31 @@ class LibraryController extends ChangeNotifier {
     if (status == null || isScanning) return;
     isScanning = true;
     errorMessage = null;
-    statusBanner = 'Scanning ${status!.localLibraryRoot}...';
+    liveScanProgress = null;
+    statusBanner = 'Walking ${status!.localLibraryRoot}...';
     notifyListeners();
+
+    final progressTimer = Timer.periodic(
+      const Duration(milliseconds: 300),
+      (_) {
+        final prog = backend.getScanProgress();
+        if (!prog.active) return;
+        liveScanProgress = prog;
+        if (prog.phase == 'walking') {
+          statusBanner =
+              'Walking folders... ${prog.discovered} audio files found (${prog.unchanged} unchanged)';
+        } else if (prog.phase == 'scanning') {
+          final secs = prog.elapsedMs.toDouble() / 1000.0;
+          final rate = secs > 0.1 ? (prog.processed.toInt() / secs).round() : 0;
+          statusBanner =
+              'Scanning: ${prog.processed} / ${prog.totalToRead} • '
+              '+${prog.added} added, ${prog.updated} updated ($rate/s)';
+        } else {
+          statusBanner = 'Finalizing scan...';
+        }
+        notifyListeners();
+      },
+    );
 
     try {
       final report = await backend.scanLibraryIncremental(includeStaging: true);
@@ -151,6 +177,8 @@ class LibraryController extends ChangeNotifier {
     } catch (e) {
       errorMessage = e.toString();
     } finally {
+      progressTimer.cancel();
+      liveScanProgress = null;
       isScanning = false;
       notifyListeners();
     }

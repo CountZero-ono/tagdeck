@@ -142,6 +142,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlaylistDto dco_decode_playlist_dto(dynamic raw);
 
   @protected
+  ScanProgressDto dco_decode_scan_progress_dto(dynamic raw);
+
+  @protected
   ScanReportDto dco_decode_scan_report_dto(dynamic raw);
 
   @protected
@@ -328,6 +331,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlaylistDto sse_decode_playlist_dto(SseDeserializer deserializer);
+
+  @protected
+  ScanProgressDto sse_decode_scan_progress_dto(SseDeserializer deserializer);
 
   @protected
   ScanReportDto sse_decode_scan_report_dto(SseDeserializer deserializer);
@@ -561,6 +567,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_playlist_dto(PlaylistDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_scan_progress_dto(
+    ScanProgressDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_scan_report_dto(ScanReportDto self, SseSerializer serializer);

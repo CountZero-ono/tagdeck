@@ -17,6 +17,7 @@ export 'package:tagdeck/src/rust/api/library.dart'
         PatchKindDto,
         PlannedTrackDiffDto,
         PlaylistDto,
+        ScanProgressDto,
         ScanReportDto,
         SortDirectionDto,
         StringPatchDto,
@@ -40,6 +41,8 @@ abstract class TagDeckBackend {
   Future<frb.ScanReportDto> scanLibraryIncremental({
     required bool includeStaging,
   });
+
+  frb.ScanProgressDto getScanProgress();
 
   Future<List<frb.BrowserBucketDto>> queryBrowserPane({
     required frb.BrowserDimensionDto target,
@@ -114,6 +117,9 @@ class FrbTagDeckBackend implements TagDeckBackend {
     required bool includeStaging,
   }) =>
       frb.scanLibraryIncremental(includeStaging: includeStaging);
+
+  @override
+  frb.ScanProgressDto getScanProgress() => frb.getScanProgress();
 
   @override
   Future<List<frb.BrowserBucketDto>> queryBrowserPane({

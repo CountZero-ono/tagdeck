@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use uuid::Uuid;
 
 use crate::error::{Result, TagDeckError};
-use crate::model::{parse_year_prefix, FieldPatch, TagPatch, TrackMetadata};
+use crate::model::{
+    parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata,
+};
 use crate::tagging::{parse_slash_pair, TagWriteOptions, TagWriteOutcome};
 
 const BLOCK_STREAMINFO: u8 = 0;
@@ -85,13 +87,126 @@ pub fn inspect_flac_layout(path: &Path) -> Result<FlacLayout> {
 
 pub fn read_flac_metadata(path: &Path) -> Result<TrackMetadata> {
     let layout = inspect_flac_layout(path)?;
+    Ok(vorbis_comments_to_metadata(
+        layout.vorbis_comments,
+        layout.picture_count,
+    ))
+}
+
+/// Single-open, zero-artwork FLAC reader tuned for high-latency SMB shares.
+/// Reads `STREAMINFO` (34 bytes) and `VORBIS_COMMENT` while `seek`-skipping
+/// `PICTURE`, `PADDING`, and other metadata blocks without pulling cover art
+/// payloads across the network.
+pub fn read_flac_track_fast(path: &Path) -> Result<(TrackMetadata, AudioProperties)> {
+    let file = File::open(path)?;
+    let file_size = file.metadata()?.len();
+    let mut reader = BufReader::with_capacity(8192, file);
+
+    let mut probe = [0u8; 10];
+    reader.read_exact(&mut probe)?;
+
+    let flac_offset = if &probe[0..3] == b"ID3" {
+        let size = syncsafe_u32(&probe[6..10]) as u64;
+        let has_footer = (probe[5] & 0x10) != 0;
+        10 + size + if has_footer { 10 } else { 0 }
+    } else {
+        0
+    };
+
+    reader.seek(SeekFrom::Start(flac_offset))?;
+    let mut magic = [0u8; 4];
+    reader.read_exact(&mut magic)?;
+    if &magic != b"fLaC" {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Missing fLaC stream marker".to_string(),
+        });
+    }
+
+    let mut is_last = false;
+    let mut sample_rate_hz: Option<u32> = None;
+    let mut channels: Option<u8> = None;
+    let mut bit_depth: Option<u8> = None;
+    let mut total_samples: u64 = 0;
+    let mut comments: Vec<(String, String)> = Vec::new();
+    let mut picture_count: u32 = 0;
+
+    while !is_last {
+        let mut hdr = [0u8; 4];
+        reader.read_exact(&mut hdr)?;
+        is_last = (hdr[0] & 0x80) != 0;
+        let block_type = hdr[0] & 0x7F;
+        let len = ((hdr[1] as usize) << 16) | ((hdr[2] as usize) << 8) | (hdr[3] as usize);
+
+        match block_type {
+            BLOCK_STREAMINFO if len == 34 => {
+                let mut d = [0u8; 34];
+                reader.read_exact(&mut d)?;
+                let sr = ((d[10] as u32) << 12) | ((d[11] as u32) << 4) | ((d[12] as u32) >> 4);
+                let ch = ((d[12] >> 1) & 0x07) + 1;
+                let bps = (((d[12] & 0x01) << 4) | (d[13] >> 4)) + 1;
+                let ts = (((d[13] & 0x0F) as u64) << 32)
+                    | ((d[14] as u64) << 24)
+                    | ((d[15] as u64) << 16)
+                    | ((d[16] as u64) << 8)
+                    | (d[17] as u64);
+                sample_rate_hz = (sr > 0).then_some(sr);
+                channels = Some(ch);
+                bit_depth = Some(bps);
+                total_samples = ts;
+            }
+            BLOCK_VORBIS_COMMENT => {
+                let mut buf = vec![0u8; len];
+                reader.read_exact(&mut buf)?;
+                let (_, parsed) = parse_vorbis_comment_block(&buf, path)?;
+                comments = parsed;
+            }
+            BLOCK_PICTURE => {
+                picture_count = picture_count.saturating_add(1);
+                reader.seek(SeekFrom::Current(len as i64))?;
+            }
+            _ => {
+                reader.seek(SeekFrom::Current(len as i64))?;
+            }
+        }
+    }
+
+    let metadata_end = reader.stream_position()?;
+    let duration_ms = match sample_rate_hz {
+        Some(sr) if sr > 0 && total_samples > 0 => {
+            total_samples.saturating_mul(1000) / u64::from(sr)
+        }
+        _ => 0,
+    };
+    let bitrate_kbps = if duration_ms > 0 && file_size > metadata_end {
+        Some((((file_size - metadata_end) * 8) / duration_ms) as u32)
+    } else {
+        None
+    };
+
+    let meta = vorbis_comments_to_metadata(comments, picture_count);
+    let props = AudioProperties {
+        duration_ms,
+        bitrate_kbps,
+        sample_rate_hz,
+        bit_depth,
+        channels,
+        format: AudioFormat::Flac,
+    };
+    Ok((meta, props))
+}
+
+fn vorbis_comments_to_metadata(
+    comments: Vec<(String, String)>,
+    picture_count: u32,
+) -> TrackMetadata {
     let mut meta = TrackMetadata {
-        has_artwork: layout.picture_count > 0,
-        artwork_count: layout.picture_count,
+        has_artwork: picture_count > 0,
+        artwork_count: picture_count,
         ..TrackMetadata::default()
     };
 
-    for (key_raw, val) in layout.vorbis_comments {
+    for (key_raw, val) in comments {
         let key = key_raw.to_ascii_uppercase();
         match key.as_str() {
             "TITLE" => meta.title = Some(val),
@@ -136,7 +251,7 @@ pub fn read_flac_metadata(path: &Path) -> Result<TrackMetadata> {
         }
     }
 
-    Ok(meta)
+    meta
 }
 
 pub fn write_flac_patch_inplace(

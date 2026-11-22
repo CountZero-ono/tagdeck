@@ -20,6 +20,24 @@ struct AppSession {
 }
 
 static SESSION: OnceLock<Mutex<Option<AppSession>>> = OnceLock::new();
+static SCAN_PROGRESS: OnceLock<Mutex<ScanProgressDto>> = OnceLock::new();
+
+#[derive(Debug, Clone, Default)]
+pub struct ScanProgressDto {
+    pub active: bool,
+    pub phase: String,
+    pub discovered: u64,
+    pub total_to_read: u64,
+    pub processed: u64,
+    pub unchanged: u64,
+    pub added: u64,
+    pub updated: u64,
+    pub elapsed_ms: u64,
+}
+
+fn scan_progress_mutex() -> &'static Mutex<ScanProgressDto> {
+    SCAN_PROGRESS.get_or_init(|| Mutex::new(ScanProgressDto::default()))
+}
 
 fn session_mutex() -> &'static Mutex<Option<AppSession>> {
     SESSION.get_or_init(|| Mutex::new(None))
@@ -545,14 +563,47 @@ pub fn get_library_status() -> Result<LibraryStatusDto, String> {
     with_session(|session| build_library_status(session))
 }
 
+#[flutter_rust_bridge::frb(sync)]
+pub fn get_scan_progress() -> ScanProgressDto {
+    scan_progress_mutex()
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default()
+}
+
 pub fn scan_library_incremental(include_staging: bool) -> Result<ScanReportDto, String> {
-    with_session(|session| {
+    if let Ok(mut p) = scan_progress_mutex().lock() {
+        *p = ScanProgressDto {
+            active: true,
+            phase: "walking".to_string(),
+            ..ScanProgressDto::default()
+        };
+    }
+
+    let result = with_session(|session| {
         let opts = ScanOptions {
             include_staging,
             ..ScanOptions::default()
         };
-        let report = scan_library(&mut session.db, &session.config, &opts, None::<fn(ScanProgress)>)
-            .map_err(|e| e.to_string())?;
+        let report = scan_library(
+            &mut session.db,
+            &session.config,
+            &opts,
+            Some(|prog: ScanProgress| {
+                if let Ok(mut p) = scan_progress_mutex().lock() {
+                    p.active = true;
+                    p.phase = prog.phase;
+                    p.discovered = prog.discovered as u64;
+                    p.total_to_read = prog.total_to_read as u64;
+                    p.processed = prog.processed as u64;
+                    p.unchanged = prog.unchanged as u64;
+                    p.added = prog.added as u64;
+                    p.updated = prog.updated as u64;
+                    p.elapsed_ms = prog.elapsed_ms;
+                }
+            }),
+        )
+        .map_err(|e| e.to_string())?;
         Ok(ScanReportDto {
             scanned_files: report.scanned_files as u64,
             added: report.added as u64,
@@ -569,7 +620,14 @@ pub fn scan_library_incremental(include_staging: bool) -> Result<ScanReportDto, 
                 .collect(),
             elapsed_ms: report.elapsed_ms,
         })
-    })
+    });
+
+    if let Ok(mut p) = scan_progress_mutex().lock() {
+        p.active = false;
+        p.phase = "done".to_string();
+    }
+
+    result
 }
 
 pub fn query_browser_pane(

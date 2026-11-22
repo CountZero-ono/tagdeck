@@ -17,14 +17,23 @@ use lofty::TextEncoding;
 
 use crate::error::{Result, TagDeckError};
 use crate::model::{parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata};
-use crate::tagging::flac_inplace::read_flac_metadata;
+use crate::tagging::flac_inplace::read_flac_track_fast;
 use crate::tagging::{parse_slash_pair, TagWriteOptions, TagWriteOutcome};
 
 const ITUNES_MEAN: &str = "com.apple.iTunes";
 
 pub fn read_track(path: &Path) -> Result<(TrackMetadata, AudioProperties)> {
+    if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("flac"))
+    {
+        return read_flac_track_fast(path);
+    }
+
     let parse_opts = ParseOptions::new()
         .read_properties(true)
+        .read_cover_art(false)
         .parsing_mode(ParsingMode::Relaxed);
 
     let probe = Probe::open(path)
@@ -41,18 +50,7 @@ pub fn read_track(path: &Path) -> Result<(TrackMetadata, AudioProperties)> {
     let file_type = probe.file_type();
 
     match file_type {
-        Some(FileType::Flac) => {
-            let tagged = probe
-                .options(parse_opts)
-                .read()
-                .map_err(|e| TagDeckError::AudioRead {
-                    path: path.to_path_buf(),
-                    message: e.to_string(),
-                })?;
-            let meta = read_flac_metadata(path)?;
-            let props = extract_properties(tagged.properties(), AudioFormat::Flac);
-            Ok((meta, props))
-        }
+        Some(FileType::Flac) => read_flac_track_fast(path),
         Some(FileType::Mp4) => {
             let mut file = File::open(path)?;
             let mp4 = Mp4File::read_from(&mut file, parse_opts).map_err(|e| TagDeckError::AudioRead {

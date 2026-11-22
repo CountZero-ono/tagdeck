@@ -6,7 +6,7 @@ use lofty::file::TaggedFileExt;
 use tempfile::TempDir;
 
 use tagdeck_core::model::{AudioFormat, FieldPatch, TagPatch};
-use tagdeck_core::tagging::flac_inplace::inspect_flac_layout;
+use tagdeck_core::tagging::flac_inplace::{inspect_flac_layout, read_flac_track_fast};
 use tagdeck_core::tagging::{read_track, write_track_patch, TagWriteOptions};
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -233,4 +233,18 @@ fn multi_format_round_trip_and_keep_various_preservation() {
             Some(&vec!["preserve-me".to_string()])
         );
     }
+}
+
+#[test]
+fn fast_flac_reader_extracts_streaminfo_properties_without_reading_padding_or_artwork() {
+    let dir = TempDir::new().unwrap();
+    let flac_path = copy_fixture(&dir, "padded.flac", "fast.flac");
+
+    let (meta, props) = read_flac_track_fast(&flac_path).unwrap();
+    assert_eq!(props.format, AudioFormat::Flac);
+    assert_eq!(props.sample_rate_hz, Some(44100));
+    assert_eq!(props.channels, Some(2));
+    assert_eq!(props.bit_depth, Some(16));
+    assert!(props.duration_ms >= 90, "duration_ms was {}", props.duration_ms);
+    assert_eq!(meta.title.as_deref(), Some("Sample Track"));
 }

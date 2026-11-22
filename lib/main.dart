@@ -238,6 +238,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             body: Column(
               children: [
                 _buildTopToolbar(c),
+                if (c.isScanning) _buildScanProgressBar(c),
                 if (c.errorMessage != null) _buildErrorBanner(c),
                 Expanded(
                   child: Row(
@@ -402,6 +403,23 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildScanProgressBar(LibraryController c) {
+    final prog = c.liveScanProgress;
+    double? value;
+    if (prog != null &&
+        prog.phase == 'scanning' &&
+        prog.totalToRead > BigInt.zero) {
+      value = (prog.processed.toDouble() / prog.totalToRead.toDouble())
+          .clamp(0.0, 1.0);
+    }
+    return LinearProgressIndicator(
+      value: value,
+      minHeight: 2,
+      backgroundColor: const Color(0xFF1B2028),
+      color: const Color(0xFF58A6FF),
     );
   }
 

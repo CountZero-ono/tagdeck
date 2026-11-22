@@ -15,6 +15,7 @@ use crate::tagging::{is_supported_audio_extension, read_track};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanOptions {
     pub concurrency: usize,
+    pub commit_batch_size: usize,
     pub follow_symlinks: bool,
     pub include_staging: bool,
 }
@@ -22,7 +23,8 @@ pub struct ScanOptions {
 impl Default for ScanOptions {
     fn default() -> Self {
         Self {
-            concurrency: 4,
+            concurrency: 16,
+            commit_batch_size: 500,
             follow_symlinks: false,
             include_staging: true,
         }
@@ -31,11 +33,14 @@ impl Default for ScanOptions {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanProgress {
+    pub phase: String,
     pub discovered: usize,
+    pub total_to_read: usize,
     pub processed: usize,
     pub unchanged: usize,
     pub added: usize,
     pub updated: usize,
+    pub elapsed_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,17 +145,17 @@ where
                     && prev.in_staging == in_staging
                 {
                     unchanged += 1;
-                    continue;
+                } else {
+                    pending.push(PendingScanFile {
+                        abs_path: path.to_path_buf(),
+                        rel_path,
+                        file_size,
+                        mtime_secs,
+                        mtime_nanos,
+                        in_staging,
+                        is_update: true,
+                    });
                 }
-                pending.push(PendingScanFile {
-                    abs_path: path.to_path_buf(),
-                    rel_path,
-                    file_size,
-                    mtime_secs,
-                    mtime_nanos,
-                    in_staging,
-                    is_update: true,
-                });
             } else {
                 pending.push(PendingScanFile {
                     abs_path: path.to_path_buf(),
@@ -162,84 +167,132 @@ where
                     is_update: false,
                 });
             }
+
+            if scanned_files.is_multiple_of(250) {
+                if let Some(ref cb) = on_progress {
+                    cb(ScanProgress {
+                        phase: "walking".to_string(),
+                        discovered: scanned_files,
+                        total_to_read: pending.len(),
+                        processed: 0,
+                        unchanged,
+                        added: 0,
+                        updated: 0,
+                        elapsed_ms: started.elapsed().as_millis() as u64,
+                    });
+                }
+            }
         }
     }
 
     let discovered = scanned_files;
+    let total_to_read = pending.len();
+    let files_opened = total_to_read;
     let processed_ctr = AtomicUsize::new(0);
     let added_ctr = AtomicUsize::new(0);
     let updated_ctr = AtomicUsize::new(0);
 
+    if let Some(ref cb) = on_progress {
+        cb(ScanProgress {
+            phase: if total_to_read > 0 {
+                "scanning".to_string()
+            } else {
+                "pruning".to_string()
+            },
+            discovered,
+            total_to_read,
+            processed: 0,
+            unchanged,
+            added: 0,
+            updated: 0,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+        });
+    }
+
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(opts.concurrency.max(1))
         .build()
-        .map_err(|e| crate::error::TagDeckError::InvalidConfig(format!("Thread pool error: {e}")))?;
+        .map_err(|e| {
+            crate::error::TagDeckError::InvalidConfig(format!("Thread pool error: {e}"))
+        })?;
 
-    let results: Vec<std::result::Result<(UpsertTrackInput, bool), ScanError>> = pool.install(|| {
-        pending
-            .into_par_iter()
-            .map(|item| {
-                let res = read_track(&item.abs_path).map(|(metadata, properties)| {
-                    (
-                        UpsertTrackInput {
-                            rel_path: item.rel_path.clone(),
-                            file_size: item.file_size,
-                            mtime_secs: item.mtime_secs,
-                            mtime_nanos: item.mtime_nanos,
-                            in_staging: item.in_staging,
-                            metadata,
-                            properties,
-                        },
-                        item.is_update,
-                    )
-                });
-
-                let done = processed_ctr.fetch_add(1, Ordering::Relaxed) + 1;
-                match &res {
-                    Ok((_, true)) => {
-                        updated_ctr.fetch_add(1, Ordering::Relaxed);
-                    }
-                    Ok((_, false)) => {
-                        added_ctr.fetch_add(1, Ordering::Relaxed);
-                    }
-                    Err(_) => {}
-                }
-
-                if let Some(ref cb) = on_progress {
-                    cb(ScanProgress {
-                        discovered,
-                        processed: done,
-                        unchanged,
-                        added: added_ctr.load(Ordering::Relaxed),
-                        updated: updated_ctr.load(Ordering::Relaxed),
-                    });
-                }
-
-                res.map_err(|e| ScanError {
-                    rel_path: item.rel_path,
-                    message: e.to_string(),
-                })
-            })
-            .collect()
-    });
-
-    let files_opened = results.len();
-    let mut upserts = Vec::new();
-    let mut errors = Vec::new();
+    let chunk_size = opts.commit_batch_size.max(1);
     let mut added = 0usize;
     let mut updated = 0usize;
+    let mut errors = Vec::new();
 
-    for r in results {
-        match r {
-            Ok((input, is_update)) => {
-                if is_update {
-                    updated += 1;
-                } else {
-                    added += 1;
+    for chunk in pending.chunks(chunk_size) {
+        let chunk_results: Vec<std::result::Result<(UpsertTrackInput, bool), ScanError>> = pool
+            .install(|| {
+                chunk
+                    .par_iter()
+                    .map(|item| {
+                        let res = read_track(&item.abs_path).map(|(metadata, properties)| {
+                            (
+                                UpsertTrackInput {
+                                    rel_path: item.rel_path.clone(),
+                                    file_size: item.file_size,
+                                    mtime_secs: item.mtime_secs,
+                                    mtime_nanos: item.mtime_nanos,
+                                    in_staging: item.in_staging,
+                                    metadata,
+                                    properties,
+                                },
+                                item.is_update,
+                            )
+                        });
+
+                        let done = processed_ctr.fetch_add(1, Ordering::Relaxed) + 1;
+                        match &res {
+                            Ok((_, true)) => {
+                                updated_ctr.fetch_add(1, Ordering::Relaxed);
+                            }
+                            Ok((_, false)) => {
+                                added_ctr.fetch_add(1, Ordering::Relaxed);
+                            }
+                            Err(_) => {}
+                        }
+
+                        if done.is_multiple_of(25) || done == total_to_read {
+                            if let Some(ref cb) = on_progress {
+                                cb(ScanProgress {
+                                    phase: "scanning".to_string(),
+                                    discovered,
+                                    total_to_read,
+                                    processed: done,
+                                    unchanged,
+                                    added: added_ctr.load(Ordering::Relaxed),
+                                    updated: updated_ctr.load(Ordering::Relaxed),
+                                    elapsed_ms: started.elapsed().as_millis() as u64,
+                                });
+                            }
+                        }
+
+                        res.map_err(|e| ScanError {
+                            rel_path: item.rel_path.clone(),
+                            message: e.to_string(),
+                        })
+                    })
+                    .collect()
+            });
+
+        let mut chunk_upserts = Vec::with_capacity(chunk_results.len());
+        for r in chunk_results {
+            match r {
+                Ok((input, is_update)) => {
+                    if is_update {
+                        updated += 1;
+                    } else {
+                        added += 1;
+                    }
+                    chunk_upserts.push(input);
                 }
-                upserts.push(input);
+                Err(err) => errors.push(err),
             }
-            Err(err) => errors.push(err),
+        }
+
+        if !chunk_upserts.is_empty() {
+            db.apply_scan_delta(&chunk_upserts, &[])?;
         }
     }
 
@@ -250,7 +303,22 @@ where
         .collect();
     let removed = removed_rel_paths.len();
 
-    db.apply_scan_delta(&upserts, &removed_rel_paths)?;
+    if !removed_rel_paths.is_empty() {
+        db.apply_scan_delta(&[], &removed_rel_paths)?;
+    }
+
+    if let Some(ref cb) = on_progress {
+        cb(ScanProgress {
+            phase: "done".to_string(),
+            discovered,
+            total_to_read,
+            processed: total_to_read,
+            unchanged,
+            added,
+            updated,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+        });
+    }
 
     Ok(ScanReport {
         scanned_files,

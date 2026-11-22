@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_library_status`, `compute_metadata_diff`, `push_diff`, `session_mutex`, `with_session`
+// These functions are ignored because they are not marked as `pub`: `build_library_status`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<LibraryStatusDto> openLibrary({
   required String localLibraryRoot,
@@ -23,6 +23,9 @@ Future<LibraryStatusDto> openLibrary({
 
 Future<LibraryStatusDto> getLibraryStatus() =>
     RustLib.instance.api.crateApiLibraryGetLibraryStatus();
+
+ScanProgressDto getScanProgress() =>
+    RustLib.instance.api.crateApiLibraryGetScanProgress();
 
 Future<ScanReportDto> scanLibraryIncremental({required bool includeStaging}) =>
     RustLib.instance.api.crateApiLibraryScanLibraryIncremental(
@@ -386,6 +389,60 @@ class PlaylistDto {
           name == other.name &&
           isStaging == other.isStaging &&
           trackCount == other.trackCount;
+}
+
+class ScanProgressDto {
+  final bool active;
+  final String phase;
+  final BigInt discovered;
+  final BigInt totalToRead;
+  final BigInt processed;
+  final BigInt unchanged;
+  final BigInt added;
+  final BigInt updated;
+  final BigInt elapsedMs;
+
+  const ScanProgressDto({
+    required this.active,
+    required this.phase,
+    required this.discovered,
+    required this.totalToRead,
+    required this.processed,
+    required this.unchanged,
+    required this.added,
+    required this.updated,
+    required this.elapsedMs,
+  });
+
+  static Future<ScanProgressDto> default_() =>
+      RustLib.instance.api.crateApiLibraryScanProgressDtoDefault();
+
+  @override
+  int get hashCode =>
+      active.hashCode ^
+      phase.hashCode ^
+      discovered.hashCode ^
+      totalToRead.hashCode ^
+      processed.hashCode ^
+      unchanged.hashCode ^
+      added.hashCode ^
+      updated.hashCode ^
+      elapsedMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ScanProgressDto &&
+          runtimeType == other.runtimeType &&
+          active == other.active &&
+          phase == other.phase &&
+          discovered == other.discovered &&
+          totalToRead == other.totalToRead &&
+          processed == other.processed &&
+          unchanged == other.unchanged &&
+          added == other.added &&
+          updated == other.updated &&
+          elapsedMs == other.elapsedMs;
 }
 
 class ScanReportDto {
