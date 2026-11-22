@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1125770205;
+  int get rustContentHash => -1491663503;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -136,11 +136,21 @@ abstract class RustLibApi extends BaseApi {
     required String description,
   });
 
+  Future<BatchPlanPreviewDto> crateApiLibraryPreviewTrimWhitespaceBatch({
+    Int64List? trackIds,
+    required String description,
+  });
+
   Future<List<BrowserBucketDto>> crateApiLibraryQueryBrowserPane({
     required BrowserDimensionDto target,
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     PlatformInt64? playlistId,
+    required bool includeStaging,
+    HygieneIssueKindDto? hygieneFilter,
+  });
+
+  Future<HygieneSummaryDto> crateApiLibraryQueryHygieneSummary({
     required bool includeStaging,
   });
 
@@ -645,12 +655,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<BatchPlanPreviewDto> crateApiLibraryPreviewTrimWhitespaceBatch({
+    Int64List? trackIds,
+    required String description,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_list_prim_i_64_strict(trackIds, serializer);
+          sse_encode_String(description, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_batch_plan_preview_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryPreviewTrimWhitespaceBatchConstMeta,
+        argValues: [trackIds, description],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryPreviewTrimWhitespaceBatchConstMeta =>
+      const TaskConstMeta(
+        debugName: "preview_trim_whitespace_batch",
+        argNames: ["trackIds", "description"],
+      );
+
+  @override
   Future<List<BrowserBucketDto>> crateApiLibraryQueryBrowserPane({
     required BrowserDimensionDto target,
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     PlatformInt64? playlistId,
     required bool includeStaging,
+    HygieneIssueKindDto? hygieneFilter,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -661,10 +707,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(searchFts, serializer);
           sse_encode_opt_box_autoadd_i_64(playlistId, serializer);
           sse_encode_bool(includeStaging, serializer);
+          sse_encode_opt_box_autoadd_hygiene_issue_kind_dto(
+            hygieneFilter,
+            serializer,
+          );
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 18,
             port: port_,
           );
         },
@@ -679,6 +729,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           searchFts,
           playlistId,
           includeStaging,
+          hygieneFilter,
         ],
         apiImpl: this,
       ),
@@ -694,7 +745,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "searchFts",
           "playlistId",
           "includeStaging",
+          "hygieneFilter",
         ],
+      );
+
+  @override
+  Future<HygieneSummaryDto> crateApiLibraryQueryHygieneSummary({
+    required bool includeStaging,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(includeStaging, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_hygiene_summary_dto,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiLibraryQueryHygieneSummaryConstMeta,
+        argValues: [includeStaging],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiLibraryQueryHygieneSummaryConstMeta =>
+      const TaskConstMeta(
+        debugName: "query_hygiene_summary",
+        argNames: ["includeStaging"],
       );
 
   @override
@@ -709,7 +794,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 20,
             port: port_,
           );
         },
@@ -739,7 +824,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 21,
             port: port_,
           );
         },
@@ -772,7 +857,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 22,
             port: port_,
           );
         },
@@ -802,7 +887,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 23,
             port: port_,
           );
         },
@@ -878,6 +963,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HygieneIssueKindDto dco_decode_box_autoadd_hygiene_issue_kind_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_hygiene_issue_kind_dto(raw);
+  }
+
+  @protected
   int dco_decode_box_autoadd_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -940,6 +1033,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return BrowserFilterDto(
       dimension: dco_decode_browser_dimension_dto(arr[0]),
       values: dco_decode_list_String(arr[1]),
+    );
+  }
+
+  @protected
+  HygieneIssueKindDto dco_decode_hygiene_issue_kind_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return HygieneIssueKindDto.values[raw as int];
+  }
+
+  @protected
+  HygieneSummaryDto dco_decode_hygiene_summary_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return HygieneSummaryDto(
+      leadingTrailingWhitespace: dco_decode_u_64(arr[0]),
+      doubleSpaces: dco_decode_u_64(arr[1]),
+      duplicateArtistVariants: dco_decode_u_64(arr[2]),
+      missingTitle: dco_decode_u_64(arr[3]),
+      missingArtist: dco_decode_u_64(arr[4]),
+      missingGenre: dco_decode_u_64(arr[5]),
+      missingTrackNumber: dco_decode_u_64(arr[6]),
+      missingYear: dco_decode_u_64(arr[7]),
     );
   }
 
@@ -1079,6 +1196,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HygieneIssueKindDto? dco_decode_opt_box_autoadd_hygiene_issue_kind_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_hygiene_issue_kind_dto(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_i_32(raw);
@@ -1100,6 +1227,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int? dco_decode_opt_box_autoadd_u_8(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_8(raw);
+  }
+
+  @protected
+  Int64List? dco_decode_opt_list_prim_i_64_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_prim_i_64_strict(raw);
   }
 
   @protected
@@ -1271,18 +1404,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TrackQueryDto dco_decode_track_query_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return TrackQueryDto(
       filters: dco_decode_list_browser_filter_dto(arr[0]),
       searchFts: dco_decode_opt_String(arr[1]),
       playlistId: dco_decode_opt_box_autoadd_i_64(arr[2]),
       includeStaging: dco_decode_bool(arr[3]),
       stagingOnly: dco_decode_bool(arr[4]),
-      sortBy: dco_decode_track_sort_field_dto(arr[5]),
-      sortDir: dco_decode_sort_direction_dto(arr[6]),
-      limit: dco_decode_u_32(arr[7]),
-      offset: dco_decode_u_32(arr[8]),
+      hygieneFilter: dco_decode_opt_box_autoadd_hygiene_issue_kind_dto(arr[5]),
+      sortBy: dco_decode_track_sort_field_dto(arr[6]),
+      sortDir: dco_decode_sort_direction_dto(arr[7]),
+      limit: dco_decode_u_32(arr[8]),
+      offset: dco_decode_u_32(arr[9]),
     );
   }
 
@@ -1449,6 +1583,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HygieneIssueKindDto sse_decode_box_autoadd_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_hygiene_issue_kind_dto(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_i_32(deserializer));
@@ -1511,6 +1653,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_dimension = sse_decode_browser_dimension_dto(deserializer);
     var var_values = sse_decode_list_String(deserializer);
     return BrowserFilterDto(dimension: var_dimension, values: var_values);
+  }
+
+  @protected
+  HygieneIssueKindDto sse_decode_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return HygieneIssueKindDto.values[inner];
+  }
+
+  @protected
+  HygieneSummaryDto sse_decode_hygiene_summary_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_leadingTrailingWhitespace = sse_decode_u_64(deserializer);
+    var var_doubleSpaces = sse_decode_u_64(deserializer);
+    var var_duplicateArtistVariants = sse_decode_u_64(deserializer);
+    var var_missingTitle = sse_decode_u_64(deserializer);
+    var var_missingArtist = sse_decode_u_64(deserializer);
+    var var_missingGenre = sse_decode_u_64(deserializer);
+    var var_missingTrackNumber = sse_decode_u_64(deserializer);
+    var var_missingYear = sse_decode_u_64(deserializer);
+    return HygieneSummaryDto(
+      leadingTrailingWhitespace: var_leadingTrailingWhitespace,
+      doubleSpaces: var_doubleSpaces,
+      duplicateArtistVariants: var_duplicateArtistVariants,
+      missingTitle: var_missingTitle,
+      missingArtist: var_missingArtist,
+      missingGenre: var_missingGenre,
+      missingTrackNumber: var_missingTrackNumber,
+      missingYear: var_missingYear,
+    );
   }
 
   @protected
@@ -1717,6 +1893,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  HygieneIssueKindDto? sse_decode_opt_box_autoadd_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_hygiene_issue_kind_dto(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1755,6 +1944,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_u_8(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Int64List? sse_decode_opt_list_prim_i_64_strict(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_prim_i_64_strict(deserializer));
     } else {
       return null;
     }
@@ -1967,6 +2169,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_playlistId = sse_decode_opt_box_autoadd_i_64(deserializer);
     var var_includeStaging = sse_decode_bool(deserializer);
     var var_stagingOnly = sse_decode_bool(deserializer);
+    var var_hygieneFilter = sse_decode_opt_box_autoadd_hygiene_issue_kind_dto(
+      deserializer,
+    );
     var var_sortBy = sse_decode_track_sort_field_dto(deserializer);
     var var_sortDir = sse_decode_sort_direction_dto(deserializer);
     var var_limit = sse_decode_u_32(deserializer);
@@ -1977,6 +2182,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       playlistId: var_playlistId,
       includeStaging: var_includeStaging,
       stagingOnly: var_stagingOnly,
+      hygieneFilter: var_hygieneFilter,
       sortBy: var_sortBy,
       sortDir: var_sortDir,
       limit: var_limit,
@@ -2157,6 +2363,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_hygiene_issue_kind_dto(
+    HygieneIssueKindDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_hygiene_issue_kind_dto(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self, serializer);
@@ -2228,6 +2443,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_browser_dimension_dto(self.dimension, serializer);
     sse_encode_list_String(self.values, serializer);
+  }
+
+  @protected
+  void sse_encode_hygiene_issue_kind_dto(
+    HygieneIssueKindDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_hygiene_summary_dto(
+    HygieneSummaryDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.leadingTrailingWhitespace, serializer);
+    sse_encode_u_64(self.doubleSpaces, serializer);
+    sse_encode_u_64(self.duplicateArtistVariants, serializer);
+    sse_encode_u_64(self.missingTitle, serializer);
+    sse_encode_u_64(self.missingArtist, serializer);
+    sse_encode_u_64(self.missingGenre, serializer);
+    sse_encode_u_64(self.missingTrackNumber, serializer);
+    sse_encode_u_64(self.missingYear, serializer);
   }
 
   @protected
@@ -2412,6 +2652,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_hygiene_issue_kind_dto(
+    HygieneIssueKindDto? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_hygiene_issue_kind_dto(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2451,6 +2704,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_u_8(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_prim_i_64_strict(
+    Int64List? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_prim_i_64_strict(self, serializer);
     }
   }
 
@@ -2603,6 +2869,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_64(self.playlistId, serializer);
     sse_encode_bool(self.includeStaging, serializer);
     sse_encode_bool(self.stagingOnly, serializer);
+    sse_encode_opt_box_autoadd_hygiene_issue_kind_dto(
+      self.hygieneFilter,
+      serializer,
+    );
     sse_encode_track_sort_field_dto(self.sortBy, serializer);
     sse_encode_sort_direction_dto(self.sortDir, serializer);
     sse_encode_u_32(self.limit, serializer);

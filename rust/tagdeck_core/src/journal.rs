@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::db::{unix_now_secs, LibraryDb};
 use crate::error::{Result, TagDeckError};
-use crate::model::{TagPatch, TrackMetadata};
+use crate::model::{FieldPatch, TagPatch, TrackMetadata};
 use crate::path_engine::{
     is_case_only_rename, is_distinct_existing_target, normalize_rel_path_str, safe_rename,
     CollisionPolicy, LibraryConfig,
@@ -159,6 +159,89 @@ pub fn plan_tag_batch(
             before: track.metadata,
             after,
             patch: patch.clone(),
+        })));
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: description.into(),
+        operations,
+        warnings,
+    })
+}
+
+fn trim_field_patch(opt: &Option<String>) -> FieldPatch<String> {
+    match opt {
+        Some(s) => {
+            let trimmed = s.trim();
+            if trimmed == s {
+                FieldPatch::Keep
+            } else if trimmed.is_empty() {
+                FieldPatch::Clear
+            } else {
+                FieldPatch::Set(trimmed.to_string())
+            }
+        }
+        None => FieldPatch::Keep,
+    }
+}
+
+pub fn plan_trim_whitespace_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+
+    for &track_id in track_ids {
+        let track = db.get_track_by_id(track_id)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+        })?;
+
+        let abs_path = config.resolve_rel_path(&track.rel_path)?;
+        if !abs_path.exists() {
+            return Err(TagDeckError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Track file missing on disk: {}", abs_path.display()),
+            )));
+        }
+
+        let m = &track.metadata;
+        let patch = TagPatch {
+            title: trim_field_patch(&m.title),
+            artist: trim_field_patch(&m.artist),
+            album_artist: trim_field_patch(&m.album_artist),
+            album: trim_field_patch(&m.album),
+            genre: trim_field_patch(&m.genre),
+            composer: trim_field_patch(&m.composer),
+            conductor: trim_field_patch(&m.conductor),
+            performer: trim_field_patch(&m.performer),
+            orchestra: trim_field_patch(&m.orchestra),
+            work: trim_field_patch(&m.work),
+            disc_subtitle: trim_field_patch(&m.disc_subtitle),
+            grouping: trim_field_patch(&m.grouping),
+            label: trim_field_patch(&m.label),
+            catalog_number: trim_field_patch(&m.catalog_number),
+            ..TagPatch::default()
+        };
+
+        let after = patch.apply_to(&track.metadata);
+        if after == track.metadata {
+            warnings.push(format!(
+                "No-op whitespace trim skipped for '{}'",
+                track.rel_path
+            ));
+            continue;
+        }
+
+        operations.push(BatchOperation::Tag(Box::new(PlannedTagOp {
+            track_id,
+            rel_path: track.rel_path,
+            before: track.metadata,
+            after,
+            patch,
         })));
     }
 

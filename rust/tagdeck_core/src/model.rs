@@ -285,12 +285,42 @@ pub enum BrowserDimension {
     AlbumArtist,
     Composer,
     Conductor,
+    Performer,
+    Orchestra,
+    Work,
     Album,
     DiscSubtitle,
     Grouping,
     Year,
     Format,
+    AudioSpec,
     Label,
+    CatalogNumber,
+    TopFolder,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum HygieneIssueKind {
+    LeadingTrailingWhitespace,
+    DoubleSpaces,
+    DuplicateArtistVariants,
+    MissingTitle,
+    MissingArtist,
+    MissingGenre,
+    MissingTrackNumber,
+    MissingYear,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HygieneSummary {
+    pub leading_trailing_whitespace: u64,
+    pub double_spaces: u64,
+    pub duplicate_artist_variants: u64,
+    pub missing_title: u64,
+    pub missing_artist: u64,
+    pub missing_genre: u64,
+    pub missing_track_number: u64,
+    pub missing_year: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -338,6 +368,7 @@ pub struct TrackQuery {
     pub playlist_id: Option<i64>,
     pub include_staging: bool,
     pub staging_only: bool,
+    pub hygiene_filter: Option<HygieneIssueKind>,
     pub sort_by: TrackSortField,
     pub sort_dir: SortDirection,
     pub limit: u32,
@@ -352,6 +383,7 @@ impl Default for TrackQuery {
             playlist_id: None,
             include_staging: true,
             staging_only: false,
+            hygiene_filter: None,
             sort_by: TrackSortField::RelPath,
             sort_dir: SortDirection::Asc,
             limit: 1000,

@@ -3,10 +3,11 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use tagdeck_core::{
-    commit_plan, list_journal_batches as core_list_journal_batches, plan_tag_batch, rollback_batch,
-    scan_library, BatchOperation, BatchPlan, BrowserDimension, BrowserFilter, FieldPatch,
-    LibraryConfig, LibraryDb, ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions,
-    TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
+    commit_plan, list_journal_batches as core_list_journal_batches, plan_tag_batch,
+    plan_trim_whitespace_batch, rollback_batch, scan_library, BatchOperation, BatchPlan,
+    BrowserDimension, BrowserFilter, FieldPatch, HygieneIssueKind, HygieneSummary, LibraryConfig,
+    LibraryDb, ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions, TrackMetadata,
+    TrackQuery, TrackRecord, TrackSortField,
 };
 
 const MAX_CACHED_PLANS: usize = 16;
@@ -63,12 +64,18 @@ pub enum BrowserDimensionDto {
     AlbumArtist,
     Composer,
     Conductor,
+    Performer,
+    Orchestra,
+    Work,
     Album,
     DiscSubtitle,
     Grouping,
     Year,
     Format,
+    AudioSpec,
     Label,
+    CatalogNumber,
+    TopFolder,
 }
 
 impl From<BrowserDimensionDto> for BrowserDimension {
@@ -79,12 +86,72 @@ impl From<BrowserDimensionDto> for BrowserDimension {
             BrowserDimensionDto::AlbumArtist => Self::AlbumArtist,
             BrowserDimensionDto::Composer => Self::Composer,
             BrowserDimensionDto::Conductor => Self::Conductor,
+            BrowserDimensionDto::Performer => Self::Performer,
+            BrowserDimensionDto::Orchestra => Self::Orchestra,
+            BrowserDimensionDto::Work => Self::Work,
             BrowserDimensionDto::Album => Self::Album,
             BrowserDimensionDto::DiscSubtitle => Self::DiscSubtitle,
             BrowserDimensionDto::Grouping => Self::Grouping,
             BrowserDimensionDto::Year => Self::Year,
             BrowserDimensionDto::Format => Self::Format,
+            BrowserDimensionDto::AudioSpec => Self::AudioSpec,
             BrowserDimensionDto::Label => Self::Label,
+            BrowserDimensionDto::CatalogNumber => Self::CatalogNumber,
+            BrowserDimensionDto::TopFolder => Self::TopFolder,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HygieneIssueKindDto {
+    LeadingTrailingWhitespace,
+    DoubleSpaces,
+    DuplicateArtistVariants,
+    MissingTitle,
+    MissingArtist,
+    MissingGenre,
+    MissingTrackNumber,
+    MissingYear,
+}
+
+impl From<HygieneIssueKindDto> for HygieneIssueKind {
+    fn from(value: HygieneIssueKindDto) -> Self {
+        match value {
+            HygieneIssueKindDto::LeadingTrailingWhitespace => Self::LeadingTrailingWhitespace,
+            HygieneIssueKindDto::DoubleSpaces => Self::DoubleSpaces,
+            HygieneIssueKindDto::DuplicateArtistVariants => Self::DuplicateArtistVariants,
+            HygieneIssueKindDto::MissingTitle => Self::MissingTitle,
+            HygieneIssueKindDto::MissingArtist => Self::MissingArtist,
+            HygieneIssueKindDto::MissingGenre => Self::MissingGenre,
+            HygieneIssueKindDto::MissingTrackNumber => Self::MissingTrackNumber,
+            HygieneIssueKindDto::MissingYear => Self::MissingYear,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct HygieneSummaryDto {
+    pub leading_trailing_whitespace: u64,
+    pub double_spaces: u64,
+    pub duplicate_artist_variants: u64,
+    pub missing_title: u64,
+    pub missing_artist: u64,
+    pub missing_genre: u64,
+    pub missing_track_number: u64,
+    pub missing_year: u64,
+}
+
+impl From<HygieneSummary> for HygieneSummaryDto {
+    fn from(s: HygieneSummary) -> Self {
+        Self {
+            leading_trailing_whitespace: s.leading_trailing_whitespace,
+            double_spaces: s.double_spaces,
+            duplicate_artist_variants: s.duplicate_artist_variants,
+            missing_title: s.missing_title,
+            missing_artist: s.missing_artist,
+            missing_genre: s.missing_genre,
+            missing_track_number: s.missing_track_number,
+            missing_year: s.missing_year,
         }
     }
 }
@@ -241,6 +308,7 @@ pub struct TrackQueryDto {
     pub playlist_id: Option<i64>,
     pub include_staging: bool,
     pub staging_only: bool,
+    pub hygiene_filter: Option<HygieneIssueKindDto>,
     pub sort_by: TrackSortFieldDto,
     pub sort_dir: SortDirectionDto,
     pub limit: u32,
@@ -262,6 +330,7 @@ impl From<TrackQueryDto> for TrackQuery {
             playlist_id: q.playlist_id,
             include_staging: q.include_staging,
             staging_only: q.staging_only,
+            hygiene_filter: q.hygiene_filter.map(Into::into),
             sort_by: q.sort_by.into(),
             sort_dir: q.sort_dir.into(),
             limit: q.limit,
@@ -636,6 +705,7 @@ pub fn query_browser_pane(
     search_fts: Option<String>,
     playlist_id: Option<i64>,
     include_staging: bool,
+    hygiene_filter: Option<HygieneIssueKindDto>,
 ) -> Result<Vec<BrowserBucketDto>, String> {
     with_session(|session| {
         let core_filters: Vec<BrowserFilter> = upstream_filters
@@ -653,6 +723,7 @@ pub fn query_browser_pane(
                 search_fts.as_deref(),
                 playlist_id,
                 include_staging,
+                hygiene_filter.map(Into::into),
             )
             .map_err(|e| e.to_string())?;
         Ok(buckets
@@ -662,6 +733,16 @@ pub fn query_browser_pane(
                 track_count: b.track_count,
             })
             .collect())
+    })
+}
+
+pub fn query_hygiene_summary(include_staging: bool) -> Result<HygieneSummaryDto, String> {
+    with_session(|session| {
+        let summary = session
+            .db
+            .query_hygiene_summary(include_staging)
+            .map_err(|e| e.to_string())?;
+        Ok(summary.into())
     })
 }
 
@@ -693,6 +774,39 @@ pub fn get_tracks_by_ids(track_ids: Vec<i64>) -> Result<Vec<TrackRowDto>, String
     })
 }
 
+fn cache_and_build_preview(session: &mut AppSession, plan: BatchPlan) -> BatchPlanPreviewDto {
+    let mut diffs = Vec::with_capacity(plan.operations.len());
+    for op in &plan.operations {
+        if let BatchOperation::Tag(t) = op {
+            diffs.push(PlannedTrackDiffDto {
+                track_id: t.track_id,
+                rel_path: t.rel_path.clone(),
+                changes: compute_metadata_diff(&t.before, &t.after),
+            });
+        }
+    }
+
+    let preview = BatchPlanPreviewDto {
+        plan_id: plan.id.clone(),
+        description: plan.description.clone(),
+        affected_tracks: diffs.len() as u64,
+        diffs,
+        warnings: plan.warnings.clone(),
+    };
+
+    session.plan_order.retain(|id| id != &plan.id);
+    if session.pending_plans.len() >= MAX_CACHED_PLANS
+        && !session.pending_plans.contains_key(&plan.id)
+    {
+        if let Some(oldest_id) = session.plan_order.pop_front() {
+            session.pending_plans.remove(&oldest_id);
+        }
+    }
+    session.plan_order.push_back(plan.id.clone());
+    session.pending_plans.insert(plan.id.clone(), plan);
+    preview
+}
+
 pub fn preview_tag_batch(
     track_ids: Vec<i64>,
     patch: TagPatchDto,
@@ -708,38 +822,30 @@ pub fn preview_tag_batch(
             description,
         )
         .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
 
-        let mut diffs = Vec::with_capacity(plan.operations.len());
-        for op in &plan.operations {
-            if let BatchOperation::Tag(t) = op {
-                diffs.push(PlannedTrackDiffDto {
-                    track_id: t.track_id,
-                    rel_path: t.rel_path.clone(),
-                    changes: compute_metadata_diff(&t.before, &t.after),
-                });
-            }
-        }
-
-        let preview = BatchPlanPreviewDto {
-            plan_id: plan.id.clone(),
-            description: plan.description.clone(),
-            affected_tracks: diffs.len() as u64,
-            diffs,
-            warnings: plan.warnings.clone(),
+pub fn preview_trim_whitespace_batch(
+    track_ids: Option<Vec<i64>>,
+    description: String,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let resolved_ids = match track_ids {
+            Some(ids) if !ids.is_empty() => ids,
+            _ => session
+                .db
+                .list_whitespace_dirty_track_ids(true)
+                .map_err(|e| e.to_string())?,
         };
-
-        session.plan_order.retain(|id| id != &plan.id);
-        if session.pending_plans.len() >= MAX_CACHED_PLANS
-            && !session.pending_plans.contains_key(&plan.id)
-        {
-            if let Some(oldest_id) = session.plan_order.pop_front() {
-                session.pending_plans.remove(&oldest_id);
-            }
-        }
-        session.plan_order.push_back(plan.id.clone());
-        session.pending_plans.insert(plan.id.clone(), plan);
-
-        Ok(preview)
+        let plan = plan_trim_whitespace_batch(
+            &session.db,
+            &session.config,
+            &resolved_ids,
+            description,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
     })
 }
 
@@ -1032,6 +1138,7 @@ mod tests {
             playlist_id: None,
             include_staging: true,
             staging_only: false,
+            hygiene_filter: None,
             sort_by: TrackSortFieldDto::RelPath,
             sort_dir: SortDirectionDto::Asc,
             limit: 100,
@@ -1061,6 +1168,7 @@ mod tests {
             None,
             None,
             true,
+            None,
         )
         .unwrap();
         assert_eq!(composers[0].value, "Antonio Vivaldi");

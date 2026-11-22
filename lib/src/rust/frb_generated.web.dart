@@ -41,6 +41,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  HygieneIssueKindDto dco_decode_box_autoadd_hygiene_issue_kind_dto(
+    dynamic raw,
+  );
+
+  @protected
   int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
@@ -66,6 +71,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowserFilterDto dco_decode_browser_filter_dto(dynamic raw);
+
+  @protected
+  HygieneIssueKindDto dco_decode_hygiene_issue_kind_dto(dynamic raw);
+
+  @protected
+  HygieneSummaryDto dco_decode_hygiene_summary_dto(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -121,6 +132,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  HygieneIssueKindDto? dco_decode_opt_box_autoadd_hygiene_issue_kind_dto(
+    dynamic raw,
+  );
+
+  @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
 
   @protected
@@ -131,6 +147,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
+
+  @protected
+  Int64List? dco_decode_opt_list_prim_i_64_strict(dynamic raw);
 
   @protected
   PatchKindDto dco_decode_patch_kind_dto(dynamic raw);
@@ -214,6 +233,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  HygieneIssueKindDto sse_decode_box_autoadd_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
@@ -245,6 +269,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowserFilterDto sse_decode_browser_filter_dto(SseDeserializer deserializer);
+
+  @protected
+  HygieneIssueKindDto sse_decode_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HygieneSummaryDto sse_decode_hygiene_summary_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -310,6 +344,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  HygieneIssueKindDto? sse_decode_opt_box_autoadd_hygiene_issue_kind_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
@@ -320,6 +359,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
+  Int64List? sse_decode_opt_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
   PatchKindDto sse_decode_patch_kind_dto(SseDeserializer deserializer);
@@ -410,6 +452,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_hygiene_issue_kind_dto(
+    HygieneIssueKindDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
@@ -451,6 +499,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_browser_filter_dto(
     BrowserFilterDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_hygiene_issue_kind_dto(
+    HygieneIssueKindDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_hygiene_summary_dto(
+    HygieneSummaryDto self,
     SseSerializer serializer,
   );
 
@@ -542,6 +602,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_hygiene_issue_kind_dto(
+    HygieneIssueKindDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
 
   @protected
@@ -555,6 +621,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_list_prim_i_64_strict(
+    Int64List? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_patch_kind_dto(PatchKindDto self, SseSerializer serializer);

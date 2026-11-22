@@ -65,7 +65,7 @@ class _TagInspectorState extends State<TagInspector> {
     final count = draft.tracks.length;
 
     return SizedBox(
-      width: 320,
+      width: widget.controller.inspectorWidth,
       child: Container(
         decoration: const BoxDecoration(
           color: Color(0xFF13171E),

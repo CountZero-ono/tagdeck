@@ -6,8 +6,8 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::error::{Result, TagDeckError};
 use crate::model::{
-    AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, SortDirection,
-    TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
+    AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, HygieneIssueKind,
+    HygieneSummary, SortDirection, TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
 };
 
 const CURRENT_SCHEMA_VERSION: i32 = 1;
@@ -547,8 +547,9 @@ impl LibraryDb {
         search_fts: Option<&str>,
         playlist_id: Option<i64>,
         include_staging: bool,
+        hygiene_filter: Option<HygieneIssueKind>,
     ) -> Result<Vec<BrowserBucket>> {
-        let col = dimension_column(target);
+        let expr = dimension_sql_expr(target);
         let mut where_clauses = Vec::new();
         let mut bind_values: Vec<Value> = Vec::new();
 
@@ -561,6 +562,9 @@ impl LibraryDb {
                 "EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id = ?{} AND pt.track_id = t.id)",
                 bind_values.len()
             ));
+        }
+        if let Some(issue) = hygiene_filter {
+            where_clauses.push(hygiene_where_clause(issue, include_staging).to_string());
         }
 
         append_filter_clauses(upstream_filters, &mut where_clauses, &mut bind_values);
@@ -582,10 +586,10 @@ impl LibraryDb {
         };
 
         let sql = format!(
-            "SELECT COALESCE(CAST(t.{col} AS TEXT), '') AS val, COUNT(*) AS cnt \
+            "SELECT {expr} AS val, COUNT(*) AS cnt \
              FROM tracks t {where_sql} \
              GROUP BY val \
-             ORDER BY val COLLATE NOCASE ASC"
+             ORDER BY CASE WHEN val = '' THEN 0 ELSE 1 END, ltrim(val) COLLATE NOCASE ASC, val ASC"
         );
 
         let mut stmt = self.conn.prepare(&sql)?;
@@ -601,6 +605,89 @@ impl LibraryDb {
             buckets.push(item?);
         }
         Ok(buckets)
+    }
+
+    pub fn query_hygiene_summary(&self, include_staging: bool) -> Result<HygieneSummary> {
+        let scope_where = if include_staging {
+            ""
+        } else {
+            "WHERE t.in_staging = 0"
+        };
+        let row_sql = format!(
+            "SELECT \
+                COALESCE(SUM(CASE WHEN {ws} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {ds} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {mt} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {ma} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {mg} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {mtn} THEN 1 ELSE 0 END), 0), \
+                COALESCE(SUM(CASE WHEN {my} THEN 1 ELSE 0 END), 0) \
+             FROM tracks t {scope_where}",
+            ws = hygiene_where_clause(HygieneIssueKind::LeadingTrailingWhitespace, include_staging),
+            ds = hygiene_where_clause(HygieneIssueKind::DoubleSpaces, include_staging),
+            mt = hygiene_where_clause(HygieneIssueKind::MissingTitle, include_staging),
+            ma = hygiene_where_clause(HygieneIssueKind::MissingArtist, include_staging),
+            mg = hygiene_where_clause(HygieneIssueKind::MissingGenre, include_staging),
+            mtn = hygiene_where_clause(HygieneIssueKind::MissingTrackNumber, include_staging),
+            my = hygiene_where_clause(HygieneIssueKind::MissingYear, include_staging),
+        );
+
+        let (
+            leading_trailing_whitespace,
+            double_spaces,
+            missing_title,
+            missing_artist,
+            missing_genre,
+            missing_track_number,
+            missing_year,
+        ) = self.conn.query_row(&row_sql, [], |row| {
+            Ok((
+                row.get::<_, i64>(0)? as u64,
+                row.get::<_, i64>(1)? as u64,
+                row.get::<_, i64>(2)? as u64,
+                row.get::<_, i64>(3)? as u64,
+                row.get::<_, i64>(4)? as u64,
+                row.get::<_, i64>(5)? as u64,
+                row.get::<_, i64>(6)? as u64,
+            ))
+        })?;
+
+        let dup_clause =
+            hygiene_where_clause(HygieneIssueKind::DuplicateArtistVariants, include_staging);
+        let dup_sql = if include_staging {
+            format!("SELECT COUNT(*) FROM tracks t WHERE {dup_clause}")
+        } else {
+            format!("SELECT COUNT(*) FROM tracks t WHERE t.in_staging = 0 AND {dup_clause}")
+        };
+        let duplicate_artist_variants: i64 =
+            self.conn.query_row(&dup_sql, [], |r| r.get(0))?;
+
+        Ok(HygieneSummary {
+            leading_trailing_whitespace,
+            double_spaces,
+            duplicate_artist_variants: duplicate_artist_variants as u64,
+            missing_title,
+            missing_artist,
+            missing_genre,
+            missing_track_number,
+            missing_year,
+        })
+    }
+
+    pub fn list_whitespace_dirty_track_ids(&self, include_staging: bool) -> Result<Vec<i64>> {
+        let ws = hygiene_where_clause(HygieneIssueKind::LeadingTrailingWhitespace, include_staging);
+        let sql = if include_staging {
+            format!("SELECT t.id FROM tracks t WHERE {ws} ORDER BY t.id ASC")
+        } else {
+            format!("SELECT t.id FROM tracks t WHERE t.in_staging = 0 AND {ws} ORDER BY t.id ASC")
+        };
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map([], |row| row.get::<_, i64>(0))?;
+        let mut ids = Vec::new();
+        for id in rows {
+            ids.push(id?);
+        }
+        Ok(ids)
     }
 
     pub fn query_tracks(&self, query: &TrackQuery) -> Result<Vec<TrackRecord>> {
@@ -818,6 +905,11 @@ fn build_track_query_where(query: &TrackQuery) -> (String, Vec<Value>) {
         ));
     }
 
+    if let Some(issue) = query.hygiene_filter {
+        let effective_include_staging = query.include_staging || query.staging_only;
+        where_clauses.push(hygiene_where_clause(issue, effective_include_staging).to_string());
+    }
+
     append_filter_clauses(&query.filters, &mut where_clauses, &mut bind_values);
 
     if let Some(ref raw_q) = query.search_fts {
@@ -848,32 +940,94 @@ fn append_filter_clauses(
         if f.values.is_empty() {
             continue;
         }
-        let col = dimension_column(f.dimension);
+        let expr = dimension_sql_expr(f.dimension);
         let mut placeholders = Vec::with_capacity(f.values.len());
         for v in &f.values {
             bind_values.push(Value::Text(v.clone()));
             placeholders.push(format!("?{}", bind_values.len()));
         }
-        where_clauses.push(format!(
-            "COALESCE(CAST(t.{col} AS TEXT), '') IN ({})",
-            placeholders.join(", ")
-        ));
+        where_clauses.push(format!("({expr}) IN ({})", placeholders.join(", ")));
     }
 }
 
-fn dimension_column(dim: BrowserDimension) -> &'static str {
+fn dimension_sql_expr(dim: BrowserDimension) -> &'static str {
     match dim {
-        BrowserDimension::Genre => "genre",
-        BrowserDimension::Artist => "artist",
-        BrowserDimension::AlbumArtist => "album_artist",
-        BrowserDimension::Composer => "composer",
-        BrowserDimension::Conductor => "conductor",
-        BrowserDimension::Album => "album",
-        BrowserDimension::DiscSubtitle => "disc_subtitle",
-        BrowserDimension::Grouping => "grouping",
-        BrowserDimension::Year => "year",
-        BrowserDimension::Format => "format",
-        BrowserDimension::Label => "label",
+        BrowserDimension::Genre => "COALESCE(t.genre, '')",
+        BrowserDimension::Artist => "COALESCE(t.artist, '')",
+        BrowserDimension::AlbumArtist => "COALESCE(t.album_artist, '')",
+        BrowserDimension::Composer => "COALESCE(t.composer, '')",
+        BrowserDimension::Conductor => "COALESCE(t.conductor, '')",
+        BrowserDimension::Performer => "COALESCE(t.performer, '')",
+        BrowserDimension::Orchestra => "COALESCE(t.orchestra, '')",
+        BrowserDimension::Work => "COALESCE(t.work, '')",
+        BrowserDimension::Album => "COALESCE(t.album, '')",
+        BrowserDimension::DiscSubtitle => "COALESCE(t.disc_subtitle, '')",
+        BrowserDimension::Grouping => "COALESCE(t.grouping, '')",
+        BrowserDimension::Year => "COALESCE(CAST(t.year AS TEXT), '')",
+        BrowserDimension::Format => "COALESCE(t.format, '')",
+        BrowserDimension::AudioSpec => {
+            "CASE \
+                WHEN t.sample_rate_hz IS NOT NULL AND t.bit_depth IS NOT NULL THEN \
+                    CAST(t.bit_depth AS TEXT) || '/' || \
+                    CASE WHEN t.sample_rate_hz % 1000 = 0 THEN CAST(t.sample_rate_hz / 1000 AS TEXT) \
+                         ELSE printf('%.1f', t.sample_rate_hz / 1000.0) END || 'kHz' \
+                WHEN t.sample_rate_hz IS NOT NULL THEN \
+                    CASE WHEN t.sample_rate_hz % 1000 = 0 THEN CAST(t.sample_rate_hz / 1000 AS TEXT) \
+                         ELSE printf('%.1f', t.sample_rate_hz / 1000.0) END || 'kHz' \
+                WHEN t.bitrate_kbps IS NOT NULL THEN CAST(t.bitrate_kbps AS TEXT) || 'kbps' \
+                ELSE '' \
+            END"
+        }
+        BrowserDimension::Label => "COALESCE(t.label, '')",
+        BrowserDimension::CatalogNumber => "COALESCE(t.catalog_number, '')",
+        BrowserDimension::TopFolder => {
+            "CASE WHEN instr(t.rel_path, '/') > 0 \
+                  THEN substr(t.rel_path, 1, instr(t.rel_path, '/') - 1) \
+                  ELSE '(Root)' END"
+        }
+    }
+}
+
+fn hygiene_where_clause(issue: HygieneIssueKind, include_staging: bool) -> &'static str {
+    match issue {
+        HygieneIssueKind::LeadingTrailingWhitespace => {
+            "((t.title IS NOT NULL AND t.title != trim(t.title)) OR \
+              (t.artist IS NOT NULL AND t.artist != trim(t.artist)) OR \
+              (t.album_artist IS NOT NULL AND t.album_artist != trim(t.album_artist)) OR \
+              (t.album IS NOT NULL AND t.album != trim(t.album)) OR \
+              (t.genre IS NOT NULL AND t.genre != trim(t.genre)) OR \
+              (t.composer IS NOT NULL AND t.composer != trim(t.composer)) OR \
+              (t.conductor IS NOT NULL AND t.conductor != trim(t.conductor)) OR \
+              (t.performer IS NOT NULL AND t.performer != trim(t.performer)) OR \
+              (t.orchestra IS NOT NULL AND t.orchestra != trim(t.orchestra)) OR \
+              (t.work IS NOT NULL AND t.work != trim(t.work)) OR \
+              (t.disc_subtitle IS NOT NULL AND t.disc_subtitle != trim(t.disc_subtitle)) OR \
+              (t.grouping IS NOT NULL AND t.grouping != trim(t.grouping)) OR \
+              (t.label IS NOT NULL AND t.label != trim(t.label)) OR \
+              (t.catalog_number IS NOT NULL AND t.catalog_number != trim(t.catalog_number)))"
+        }
+        HygieneIssueKind::DoubleSpaces => {
+            "(t.title LIKE '%  %' OR t.artist LIKE '%  %' OR t.album_artist LIKE '%  %' OR \
+              t.album LIKE '%  %' OR t.composer LIKE '%  %')"
+        }
+        HygieneIssueKind::DuplicateArtistVariants => {
+            if include_staging {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' AND lower(trim(t.artist)) IN \
+                  (SELECT lower(trim(artist)) FROM tracks \
+                   WHERE artist IS NOT NULL AND trim(artist) != '' \
+                   GROUP BY lower(trim(artist)) HAVING COUNT(DISTINCT artist) > 1))"
+            } else {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' AND lower(trim(t.artist)) IN \
+                  (SELECT lower(trim(artist)) FROM tracks \
+                   WHERE in_staging = 0 AND artist IS NOT NULL AND trim(artist) != '' \
+                   GROUP BY lower(trim(artist)) HAVING COUNT(DISTINCT artist) > 1))"
+            }
+        }
+        HygieneIssueKind::MissingTitle => "(t.title IS NULL OR trim(t.title) = '')",
+        HygieneIssueKind::MissingArtist => "(t.artist IS NULL OR trim(t.artist) = '')",
+        HygieneIssueKind::MissingGenre => "(t.genre IS NULL OR trim(t.genre) = '')",
+        HygieneIssueKind::MissingTrackNumber => "(t.track_number IS NULL)",
+        HygieneIssueKind::MissingYear => "(t.year IS NULL)",
     }
 }
 

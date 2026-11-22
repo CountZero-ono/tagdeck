@@ -87,10 +87,14 @@ class FakeTagDeckBackend implements TagDeckBackend {
     List<BrowserFilterDto> filters, {
     bool includeStaging = true,
     bool stagingOnly = false,
+    HygieneIssueKindDto? hygieneFilter,
   }) {
     return _tracks.where((t) {
       if (stagingOnly && !t.inStaging) return false;
       if (!includeStaging && t.inStaging) return false;
+      if (hygieneFilter != null && !_matchesHygiene(t, hygieneFilter)) {
+        return false;
+      }
       for (final f in filters) {
         if (f.values.isEmpty) continue;
         final val = _dimValue(t, f.dimension);
@@ -100,6 +104,25 @@ class FakeTagDeckBackend implements TagDeckBackend {
     }).toList();
   }
 
+  bool _matchesHygiene(TrackRowDto t, HygieneIssueKindDto issue) {
+    return switch (issue) {
+      HygieneIssueKindDto.leadingTrailingWhitespace =>
+        (t.artist != null && t.artist != t.artist!.trim()) ||
+            (t.album != null && t.album != t.album!.trim()) ||
+            (t.title != null && t.title != t.title!.trim()),
+      HygieneIssueKindDto.doubleSpaces =>
+        (t.title?.contains('  ') ?? false) ||
+            (t.artist?.contains('  ') ?? false),
+      HygieneIssueKindDto.duplicateArtistVariants => false,
+      HygieneIssueKindDto.missingTitle => t.title == null || t.title!.trim().isEmpty,
+      HygieneIssueKindDto.missingArtist =>
+        t.artist == null || t.artist!.trim().isEmpty,
+      HygieneIssueKindDto.missingGenre => t.genre == null || t.genre!.trim().isEmpty,
+      HygieneIssueKindDto.missingTrackNumber => t.trackNumber == null,
+      HygieneIssueKindDto.missingYear => t.year == null,
+    };
+  }
+
   String _dimValue(TrackRowDto t, BrowserDimensionDto dim) {
     return switch (dim) {
       BrowserDimensionDto.genre => t.genre ?? '',
@@ -107,13 +130,30 @@ class FakeTagDeckBackend implements TagDeckBackend {
       BrowserDimensionDto.albumArtist => t.albumArtist ?? '',
       BrowserDimensionDto.composer => t.composer ?? '',
       BrowserDimensionDto.conductor => t.conductor ?? '',
+      BrowserDimensionDto.performer => t.performer ?? '',
+      BrowserDimensionDto.orchestra => t.orchestra ?? '',
+      BrowserDimensionDto.work => t.work ?? '',
       BrowserDimensionDto.album => t.album ?? '',
       BrowserDimensionDto.discSubtitle => t.discSubtitle ?? '',
       BrowserDimensionDto.grouping => t.grouping ?? '',
       BrowserDimensionDto.year => t.year?.toString() ?? '',
       BrowserDimensionDto.format => t.format,
+      BrowserDimensionDto.audioSpec => _audioSpec(t),
       BrowserDimensionDto.label => t.label ?? '',
+      BrowserDimensionDto.catalogNumber => t.catalogNumber ?? '',
+      BrowserDimensionDto.topFolder =>
+        t.relPath.contains('/') ? t.relPath.split('/').first : '(Root)',
     };
+  }
+
+  String _audioSpec(TrackRowDto t) {
+    if (t.sampleRateHz != null && t.bitDepth != null) {
+      final khz = t.sampleRateHz! % 1000 == 0
+          ? '${t.sampleRateHz! ~/ 1000}'
+          : (t.sampleRateHz! / 1000.0).toStringAsFixed(1);
+      return '${t.bitDepth}/${khz}kHz';
+    }
+    return '';
   }
 
   @override
@@ -181,10 +221,12 @@ class FakeTagDeckBackend implements TagDeckBackend {
     String? searchFts,
     int? playlistId,
     required bool includeStaging,
+    HygieneIssueKindDto? hygieneFilter,
   }) async {
     final matched = _applyFilters(
       upstreamFilters,
       includeStaging: includeStaging,
+      hygieneFilter: hygieneFilter,
     );
     final counts = <String, int>{};
     for (final t in matched) {
@@ -198,11 +240,35 @@ class FakeTagDeckBackend implements TagDeckBackend {
   }
 
   @override
+  Future<HygieneSummaryDto> queryHygieneSummary({
+    required bool includeStaging,
+  }) async {
+    int countIssue(HygieneIssueKindDto kind) =>
+        _tracks.where((t) => _matchesHygiene(t, kind)).length;
+
+    return HygieneSummaryDto(
+      leadingTrailingWhitespace: BigInt.from(
+        countIssue(HygieneIssueKindDto.leadingTrailingWhitespace),
+      ),
+      doubleSpaces: BigInt.from(countIssue(HygieneIssueKindDto.doubleSpaces)),
+      duplicateArtistVariants: BigInt.zero,
+      missingTitle: BigInt.from(countIssue(HygieneIssueKindDto.missingTitle)),
+      missingArtist: BigInt.from(countIssue(HygieneIssueKindDto.missingArtist)),
+      missingGenre: BigInt.from(countIssue(HygieneIssueKindDto.missingGenre)),
+      missingTrackNumber: BigInt.from(
+        countIssue(HygieneIssueKindDto.missingTrackNumber),
+      ),
+      missingYear: BigInt.from(countIssue(HygieneIssueKindDto.missingYear)),
+    );
+  }
+
+  @override
   Future<TrackPageDto> queryTracksPage({required TrackQueryDto query}) async {
     final matched = _applyFilters(
       query.filters,
       includeStaging: query.includeStaging,
       stagingOnly: query.stagingOnly,
+      hygieneFilter: query.hygieneFilter,
     );
     return TrackPageDto(
       totalCount: BigInt.from(matched.length),
@@ -246,6 +312,19 @@ class FakeTagDeckBackend implements TagDeckBackend {
       warnings: const <String>[],
     );
   }
+
+  @override
+  Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
+    List<int>? trackIds,
+    required String description,
+  }) async =>
+      BatchPlanPreviewDto(
+        planId: 'plan-trim',
+        description: description,
+        affectedTracks: BigInt.zero,
+        diffs: const <PlannedTrackDiffDto>[],
+        warnings: const <String>[],
+      );
 
   @override
   Future<BatchCommitReportDto> commitTagBatch({required String planId}) async {
@@ -406,5 +485,96 @@ void main() {
     expect(backend.lastCommittedPatch?.composer.value, 'Antonio Vivaldi');
     expect(backend.lastCommittedPatch?.title.kind, PatchKindDto.keep);
     expect(backend.lastCommittedPatch?.genre.kind, PatchKindDto.keep);
+  });
+
+  testWidgets('PaneSplitter resizes browser, Columns menu reaches 8 panes, and Sidebar ALERTS filters tracks', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeTagDeckBackend();
+    backend._tracks.add(
+      TrackRowDto(
+        id: 4,
+        relPath: 'Chef/01.flac',
+        inStaging: false,
+        format: 'FLAC',
+        durationMs: BigInt.from(180000),
+        sampleRateHz: 44100,
+        bitDepth: 16,
+        channels: 2,
+        fileSize: BigInt.from(15000000),
+        title: 'I Like It Like That',
+        artist: ' Pete Rodriguez',
+        album: 'Chef',
+        genre: 'Soundtrack',
+        year: 2014,
+        trackNumber: 1,
+        discNumber: 1,
+        hasArtwork: false,
+        artworkCount: 0,
+      ),
+    );
+
+    final controller = LibraryController(
+      backend: backend,
+      dbPathResolver: () => '/tmp/tagdeck_test_index.sqlite',
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: TagDeckWorkspace(controller: controller)),
+    );
+    await controller.openAndScanLibrary('/tmp/fake_music');
+    await tester.pumpAndSettle();
+
+    // 1. Draggable PaneSplitter resizes browserHeight
+    final initialHeight = controller.browserHeight;
+    await tester.drag(
+      find.byKey(const ValueKey('splitter-browser-top')),
+      const Offset(0, 60),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.browserHeight, closeTo(initialHeight + 60, 1.0));
+
+    // 2. Classical preset switches to 5 panes; Columns menu can toggle up to 8 panes
+    expect(controller.activeBrowserPreset, BrowserPresetMode.standard);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(ColumnBrowser),
+            matching: find.text('Classical'),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(controller.browserDimensions.length, 5);
+    expect(controller.activeBrowserPreset, BrowserPresetMode.classical);
+    expect(
+      find.byKey(const ValueKey('active-col-pill-orchestra')),
+      findsOneWidget,
+    );
+
+    for (final label in ['Performer', 'Work', 'Top Folder']) {
+      await tester.tap(find.textContaining('Columns ('));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    expect(controller.browserDimensions.length, 8);
+    expect(controller.activeBrowserPreset, BrowserPresetMode.custom);
+    expect(
+      find.byKey(const ValueKey('active-col-pill-topFolder')),
+      findsOneWidget,
+    );
+
+    // 3. Sidebar ALERTS badge filters to dirty whitespace track and reveals Trim action
+    expect(find.text('ALERTS'), findsOneWidget);
+    await tester.tap(find.text('Leading/Trailing Spaces'));
+    await tester.pumpAndSettle();
+    expect(controller.totalTrackCount, 1);
+    expect(find.text('Trim All Whitespace...'), findsOneWidget);
   });
 }

@@ -11,6 +11,8 @@ export 'package:tagdeck/src/rust/api/library.dart'
         BrowserBucketDto,
         BrowserDimensionDto,
         BrowserFilterDto,
+        HygieneIssueKindDto,
+        HygieneSummaryDto,
         IntPatchDto,
         JournalBatchSummaryDto,
         LibraryStatusDto,
@@ -50,6 +52,11 @@ abstract class TagDeckBackend {
     String? searchFts,
     int? playlistId,
     required bool includeStaging,
+    frb.HygieneIssueKindDto? hygieneFilter,
+  });
+
+  Future<frb.HygieneSummaryDto> queryHygieneSummary({
+    required bool includeStaging,
   });
 
   Future<frb.TrackPageDto> queryTracksPage({
@@ -63,6 +70,11 @@ abstract class TagDeckBackend {
   Future<frb.BatchPlanPreviewDto> previewTagBatch({
     required List<int> trackIds,
     required frb.TagPatchDto patch,
+    required String description,
+  });
+
+  Future<frb.BatchPlanPreviewDto> previewTrimWhitespaceBatch({
+    List<int>? trackIds,
     required String description,
   });
 
@@ -128,6 +140,7 @@ class FrbTagDeckBackend implements TagDeckBackend {
     String? searchFts,
     int? playlistId,
     required bool includeStaging,
+    frb.HygieneIssueKindDto? hygieneFilter,
   }) =>
       frb.queryBrowserPane(
         target: target,
@@ -135,7 +148,14 @@ class FrbTagDeckBackend implements TagDeckBackend {
         searchFts: searchFts,
         playlistId: playlistId,
         includeStaging: includeStaging,
+        hygieneFilter: hygieneFilter,
       );
+
+  @override
+  Future<frb.HygieneSummaryDto> queryHygieneSummary({
+    required bool includeStaging,
+  }) =>
+      frb.queryHygieneSummary(includeStaging: includeStaging);
 
   @override
   Future<frb.TrackPageDto> queryTracksPage({
@@ -158,6 +178,16 @@ class FrbTagDeckBackend implements TagDeckBackend {
       frb.previewTagBatch(
         trackIds: Int64List.fromList(trackIds),
         patch: patch,
+        description: description,
+      );
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewTrimWhitespaceBatch({
+    List<int>? trackIds,
+    required String description,
+  }) =>
+      frb.previewTrimWhitespaceBatch(
+        trackIds: trackIds == null ? null : Int64List.fromList(trackIds),
         description: description,
       );
 

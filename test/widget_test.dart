@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/track_table.dart';
 
 TrackRowDto _makeRow({
@@ -166,5 +167,16 @@ void main() {
     await tester.tap(find.text('Title'));
     await tester.pump();
     expect(sortedBy, TrackSortFieldDto.title);
+  });
+
+  test('formatDurationMs and formatCount format scan readouts cleanly', () {
+    expect(formatDurationMs(420), '420ms');
+    expect(formatDurationMs(12400), '12.4s');
+    expect(formatDurationMs(298715), '4m 58.7s');
+    expect(formatDurationMs(3720000), '1h 02m');
+    expect(formatCount(0), '0');
+    expect(formatCount(999), '999');
+    expect(formatCount(46387), '46,387');
+    expect(formatCount(1234567), '1,234,567');
   });
 }

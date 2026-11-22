@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1125770205;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1491663503;
 
 // Section: executor
 
@@ -577,6 +577,43 @@ fn wire__crate__api__library__preview_tag_batch_impl(
         },
     )
 }
+fn wire__crate__api__library__preview_trim_whitespace_batch_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_trim_whitespace_batch",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Option<Vec<i64>>>::sse_decode(&mut deserializer);
+            let api_description = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::preview_trim_whitespace_batch(
+                        api_track_ids,
+                        api_description,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__query_browser_pane_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -606,6 +643,8 @@ fn wire__crate__api__library__query_browser_pane_impl(
             let api_search_fts = <Option<String>>::sse_decode(&mut deserializer);
             let api_playlist_id = <Option<i64>>::sse_decode(&mut deserializer);
             let api_include_staging = <bool>::sse_decode(&mut deserializer);
+            let api_hygiene_filter =
+                <Option<crate::api::library::HygieneIssueKindDto>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -615,7 +654,42 @@ fn wire__crate__api__library__query_browser_pane_impl(
                         api_search_fts,
                         api_playlist_id,
                         api_include_staging,
+                        api_hygiene_filter,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__query_hygiene_summary_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "query_hygiene_summary",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_include_staging = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::library::query_hygiene_summary(api_include_staging)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -849,12 +923,18 @@ impl SseDecode for crate::api::library::BrowserDimensionDto {
             2 => crate::api::library::BrowserDimensionDto::AlbumArtist,
             3 => crate::api::library::BrowserDimensionDto::Composer,
             4 => crate::api::library::BrowserDimensionDto::Conductor,
-            5 => crate::api::library::BrowserDimensionDto::Album,
-            6 => crate::api::library::BrowserDimensionDto::DiscSubtitle,
-            7 => crate::api::library::BrowserDimensionDto::Grouping,
-            8 => crate::api::library::BrowserDimensionDto::Year,
-            9 => crate::api::library::BrowserDimensionDto::Format,
-            10 => crate::api::library::BrowserDimensionDto::Label,
+            5 => crate::api::library::BrowserDimensionDto::Performer,
+            6 => crate::api::library::BrowserDimensionDto::Orchestra,
+            7 => crate::api::library::BrowserDimensionDto::Work,
+            8 => crate::api::library::BrowserDimensionDto::Album,
+            9 => crate::api::library::BrowserDimensionDto::DiscSubtitle,
+            10 => crate::api::library::BrowserDimensionDto::Grouping,
+            11 => crate::api::library::BrowserDimensionDto::Year,
+            12 => crate::api::library::BrowserDimensionDto::Format,
+            13 => crate::api::library::BrowserDimensionDto::AudioSpec,
+            14 => crate::api::library::BrowserDimensionDto::Label,
+            15 => crate::api::library::BrowserDimensionDto::CatalogNumber,
+            16 => crate::api::library::BrowserDimensionDto::TopFolder,
             _ => unreachable!("Invalid variant for BrowserDimensionDto: {}", inner),
         };
     }
@@ -869,6 +949,48 @@ impl SseDecode for crate::api::library::BrowserFilterDto {
         return crate::api::library::BrowserFilterDto {
             dimension: var_dimension,
             values: var_values,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::HygieneIssueKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library::HygieneIssueKindDto::LeadingTrailingWhitespace,
+            1 => crate::api::library::HygieneIssueKindDto::DoubleSpaces,
+            2 => crate::api::library::HygieneIssueKindDto::DuplicateArtistVariants,
+            3 => crate::api::library::HygieneIssueKindDto::MissingTitle,
+            4 => crate::api::library::HygieneIssueKindDto::MissingArtist,
+            5 => crate::api::library::HygieneIssueKindDto::MissingGenre,
+            6 => crate::api::library::HygieneIssueKindDto::MissingTrackNumber,
+            7 => crate::api::library::HygieneIssueKindDto::MissingYear,
+            _ => unreachable!("Invalid variant for HygieneIssueKindDto: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::HygieneSummaryDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_leadingTrailingWhitespace = <u64>::sse_decode(deserializer);
+        let mut var_doubleSpaces = <u64>::sse_decode(deserializer);
+        let mut var_duplicateArtistVariants = <u64>::sse_decode(deserializer);
+        let mut var_missingTitle = <u64>::sse_decode(deserializer);
+        let mut var_missingArtist = <u64>::sse_decode(deserializer);
+        let mut var_missingGenre = <u64>::sse_decode(deserializer);
+        let mut var_missingTrackNumber = <u64>::sse_decode(deserializer);
+        let mut var_missingYear = <u64>::sse_decode(deserializer);
+        return crate::api::library::HygieneSummaryDto {
+            leading_trailing_whitespace: var_leadingTrailingWhitespace,
+            double_spaces: var_doubleSpaces,
+            duplicate_artist_variants: var_duplicateArtistVariants,
+            missing_title: var_missingTitle,
+            missing_artist: var_missingArtist,
+            missing_genre: var_missingGenre,
+            missing_track_number: var_missingTrackNumber,
+            missing_year: var_missingYear,
         };
     }
 }
@@ -1090,6 +1212,19 @@ impl SseDecode for Option<String> {
     }
 }
 
+impl SseDecode for Option<crate::api::library::HygieneIssueKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library::HygieneIssueKindDto>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1128,6 +1263,17 @@ impl SseDecode for Option<u8> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<u8>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<Vec<i64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<i64>>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -1366,6 +1512,8 @@ impl SseDecode for crate::api::library::TrackQueryDto {
         let mut var_playlistId = <Option<i64>>::sse_decode(deserializer);
         let mut var_includeStaging = <bool>::sse_decode(deserializer);
         let mut var_stagingOnly = <bool>::sse_decode(deserializer);
+        let mut var_hygieneFilter =
+            <Option<crate::api::library::HygieneIssueKindDto>>::sse_decode(deserializer);
         let mut var_sortBy = <crate::api::library::TrackSortFieldDto>::sse_decode(deserializer);
         let mut var_sortDir = <crate::api::library::SortDirectionDto>::sse_decode(deserializer);
         let mut var_limit = <u32>::sse_decode(deserializer);
@@ -1376,6 +1524,7 @@ impl SseDecode for crate::api::library::TrackQueryDto {
             playlist_id: var_playlistId,
             include_staging: var_includeStaging,
             staging_only: var_stagingOnly,
+            hygiene_filter: var_hygieneFilter,
             sort_by: var_sortBy,
             sort_dir: var_sortDir,
             limit: var_limit,
@@ -1553,21 +1702,30 @@ fn pde_ffi_dispatcher_primary_impl(
         13 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
         16 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__library__rollback_journal_batch_impl(
+        17 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        20 => wire__crate__api__library__scan_library_incremental_impl(
+        18 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
+        19 => {
+            wire__crate__api__library__query_hygiene_summary_impl(port, ptr, rust_vec_len, data_len)
+        }
+        20 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__rollback_journal_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__library__scan_progress_dto_default_impl(
+        22 => wire__crate__api__library__scan_library_incremental_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        23 => wire__crate__api__library__scan_progress_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
@@ -1696,12 +1854,18 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::BrowserDimensionDto 
             Self::AlbumArtist => 2.into_dart(),
             Self::Composer => 3.into_dart(),
             Self::Conductor => 4.into_dart(),
-            Self::Album => 5.into_dart(),
-            Self::DiscSubtitle => 6.into_dart(),
-            Self::Grouping => 7.into_dart(),
-            Self::Year => 8.into_dart(),
-            Self::Format => 9.into_dart(),
-            Self::Label => 10.into_dart(),
+            Self::Performer => 5.into_dart(),
+            Self::Orchestra => 6.into_dart(),
+            Self::Work => 7.into_dart(),
+            Self::Album => 8.into_dart(),
+            Self::DiscSubtitle => 9.into_dart(),
+            Self::Grouping => 10.into_dart(),
+            Self::Year => 11.into_dart(),
+            Self::Format => 12.into_dart(),
+            Self::AudioSpec => 13.into_dart(),
+            Self::Label => 14.into_dart(),
+            Self::CatalogNumber => 15.into_dart(),
+            Self::TopFolder => 16.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -1735,6 +1899,62 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::BrowserFilterDto>
     for crate::api::library::BrowserFilterDto
 {
     fn into_into_dart(self) -> crate::api::library::BrowserFilterDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::HygieneIssueKindDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::LeadingTrailingWhitespace => 0.into_dart(),
+            Self::DoubleSpaces => 1.into_dart(),
+            Self::DuplicateArtistVariants => 2.into_dart(),
+            Self::MissingTitle => 3.into_dart(),
+            Self::MissingArtist => 4.into_dart(),
+            Self::MissingGenre => 5.into_dart(),
+            Self::MissingTrackNumber => 6.into_dart(),
+            Self::MissingYear => 7.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::HygieneIssueKindDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::HygieneIssueKindDto>
+    for crate::api::library::HygieneIssueKindDto
+{
+    fn into_into_dart(self) -> crate::api::library::HygieneIssueKindDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::HygieneSummaryDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.leading_trailing_whitespace
+                .into_into_dart()
+                .into_dart(),
+            self.double_spaces.into_into_dart().into_dart(),
+            self.duplicate_artist_variants.into_into_dart().into_dart(),
+            self.missing_title.into_into_dart().into_dart(),
+            self.missing_artist.into_into_dart().into_dart(),
+            self.missing_genre.into_into_dart().into_dart(),
+            self.missing_track_number.into_into_dart().into_dart(),
+            self.missing_year.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::HygieneSummaryDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::HygieneSummaryDto>
+    for crate::api::library::HygieneSummaryDto
+{
+    fn into_into_dart(self) -> crate::api::library::HygieneSummaryDto {
         self
     }
 }
@@ -2091,6 +2311,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TrackQueryDto {
             self.playlist_id.into_into_dart().into_dart(),
             self.include_staging.into_into_dart().into_dart(),
             self.staging_only.into_into_dart().into_dart(),
+            self.hygiene_filter.into_into_dart().into_dart(),
             self.sort_by.into_into_dart().into_dart(),
             self.sort_dir.into_into_dart().into_dart(),
             self.limit.into_into_dart().into_dart(),
@@ -2283,12 +2504,18 @@ impl SseEncode for crate::api::library::BrowserDimensionDto {
                 crate::api::library::BrowserDimensionDto::AlbumArtist => 2,
                 crate::api::library::BrowserDimensionDto::Composer => 3,
                 crate::api::library::BrowserDimensionDto::Conductor => 4,
-                crate::api::library::BrowserDimensionDto::Album => 5,
-                crate::api::library::BrowserDimensionDto::DiscSubtitle => 6,
-                crate::api::library::BrowserDimensionDto::Grouping => 7,
-                crate::api::library::BrowserDimensionDto::Year => 8,
-                crate::api::library::BrowserDimensionDto::Format => 9,
-                crate::api::library::BrowserDimensionDto::Label => 10,
+                crate::api::library::BrowserDimensionDto::Performer => 5,
+                crate::api::library::BrowserDimensionDto::Orchestra => 6,
+                crate::api::library::BrowserDimensionDto::Work => 7,
+                crate::api::library::BrowserDimensionDto::Album => 8,
+                crate::api::library::BrowserDimensionDto::DiscSubtitle => 9,
+                crate::api::library::BrowserDimensionDto::Grouping => 10,
+                crate::api::library::BrowserDimensionDto::Year => 11,
+                crate::api::library::BrowserDimensionDto::Format => 12,
+                crate::api::library::BrowserDimensionDto::AudioSpec => 13,
+                crate::api::library::BrowserDimensionDto::Label => 14,
+                crate::api::library::BrowserDimensionDto::CatalogNumber => 15,
+                crate::api::library::BrowserDimensionDto::TopFolder => 16,
                 _ => {
                     unimplemented!("");
                 }
@@ -2303,6 +2530,42 @@ impl SseEncode for crate::api::library::BrowserFilterDto {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <crate::api::library::BrowserDimensionDto>::sse_encode(self.dimension, serializer);
         <Vec<String>>::sse_encode(self.values, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::HygieneIssueKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library::HygieneIssueKindDto::LeadingTrailingWhitespace => 0,
+                crate::api::library::HygieneIssueKindDto::DoubleSpaces => 1,
+                crate::api::library::HygieneIssueKindDto::DuplicateArtistVariants => 2,
+                crate::api::library::HygieneIssueKindDto::MissingTitle => 3,
+                crate::api::library::HygieneIssueKindDto::MissingArtist => 4,
+                crate::api::library::HygieneIssueKindDto::MissingGenre => 5,
+                crate::api::library::HygieneIssueKindDto::MissingTrackNumber => 6,
+                crate::api::library::HygieneIssueKindDto::MissingYear => 7,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::library::HygieneSummaryDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.leading_trailing_whitespace, serializer);
+        <u64>::sse_encode(self.double_spaces, serializer);
+        <u64>::sse_encode(self.duplicate_artist_variants, serializer);
+        <u64>::sse_encode(self.missing_title, serializer);
+        <u64>::sse_encode(self.missing_artist, serializer);
+        <u64>::sse_encode(self.missing_genre, serializer);
+        <u64>::sse_encode(self.missing_track_number, serializer);
+        <u64>::sse_encode(self.missing_year, serializer);
     }
 }
 
@@ -2471,6 +2734,16 @@ impl SseEncode for Option<String> {
     }
 }
 
+impl SseEncode for Option<crate::api::library::HygieneIssueKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library::HygieneIssueKindDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -2507,6 +2780,16 @@ impl SseEncode for Option<u8> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <u8>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<Vec<i64>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<i64>>::sse_encode(value, serializer);
         }
     }
 }
@@ -2669,6 +2952,10 @@ impl SseEncode for crate::api::library::TrackQueryDto {
         <Option<i64>>::sse_encode(self.playlist_id, serializer);
         <bool>::sse_encode(self.include_staging, serializer);
         <bool>::sse_encode(self.staging_only, serializer);
+        <Option<crate::api::library::HygieneIssueKindDto>>::sse_encode(
+            self.hygiene_filter,
+            serializer,
+        );
         <crate::api::library::TrackSortFieldDto>::sse_encode(self.sort_by, serializer);
         <crate::api::library::SortDirectionDto>::sse_encode(self.sort_dir, serializer);
         <u32>::sse_encode(self.limit, serializer);

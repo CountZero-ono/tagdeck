@@ -4,6 +4,7 @@ import 'package:desktop_drop/desktop_drop.dart' as dd;
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/utils/formatters.dart';
 
 class SidebarPane extends StatefulWidget {
   const SidebarPane({
@@ -25,6 +26,7 @@ class SidebarPane extends StatefulWidget {
 
 class _SidebarPaneState extends State<SidebarPane> {
   bool _dropHovering = false;
+  bool _alertsExpanded = true;
 
   Future<void> _promptCreatePlaylist() async {
     final textController = TextEditingController();
@@ -79,7 +81,7 @@ class _SidebarPaneState extends State<SidebarPane> {
     final status = c.status;
 
     return SizedBox(
-      width: 230,
+      width: c.sidebarWidth,
       child: Container(
         color: const Color(0xFF13171E),
         child: Column(
@@ -136,6 +138,7 @@ class _SidebarPaneState extends State<SidebarPane> {
               selected: c.viewSource == LibraryViewSource.staging,
               onTap: () => c.setViewSource(LibraryViewSource.staging),
             ),
+            if (c.hygieneSummary != null) _buildAlertsSection(c, c.hygieneSummary!),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -232,6 +235,142 @@ class _SidebarPaneState extends State<SidebarPane> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildAlertsSection(LibraryController c, HygieneSummaryDto summary) {
+    final entries = <_AlertEntry>[
+      _AlertEntry(
+        kind: HygieneIssueKindDto.leadingTrailingWhitespace,
+        count: summary.leadingTrailingWhitespace.toInt(),
+        severityAmber: true,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.doubleSpaces,
+        count: summary.doubleSpaces.toInt(),
+        severityAmber: true,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.duplicateArtistVariants,
+        count: summary.duplicateArtistVariants.toInt(),
+        severityAmber: true,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.missingTitle,
+        count: summary.missingTitle.toInt(),
+        severityAmber: false,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.missingArtist,
+        count: summary.missingArtist.toInt(),
+        severityAmber: false,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.missingGenre,
+        count: summary.missingGenre.toInt(),
+        severityAmber: false,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.missingTrackNumber,
+        count: summary.missingTrackNumber.toInt(),
+        severityAmber: false,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.missingYear,
+        count: summary.missingYear.toInt(),
+        severityAmber: false,
+      ),
+    ].where((e) => e.count > 0).toList();
+
+    final hasAmber = entries.any((e) => e.severityAmber);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: () => setState(() => _alertsExpanded = !_alertsExpanded),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 8, 3),
+            child: Row(
+              children: [
+                Text(
+                  'ALERTS',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: hasAmber
+                        ? const Color(0xFFE3B341)
+                        : const Color(0xFF8B949E),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (entries.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasAmber
+                          ? const Color(0xFFD29922).withValues(alpha: 0.2)
+                          : const Color(0xFF21262F),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${entries.length}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: hasAmber
+                            ? const Color(0xFFE3B341)
+                            : const Color(0xFF8B949E),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                Icon(
+                  _alertsExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 14,
+                  color: const Color(0xFF8B949E),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_alertsExpanded)
+          entries.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.fromLTRB(10, 2, 10, 4),
+                  child: Text(
+                    'All clean',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF7EE787)),
+                  ),
+                )
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 196),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final entry in entries)
+                          _AlertRow(
+                            label: hygieneIssueLabel(entry.kind),
+                            count: entry.count,
+                            severityAmber: entry.severityAmber,
+                            selected: c.viewSource == LibraryViewSource.hygiene &&
+                                c.activeHygieneIssue == entry.kind,
+                            onTap: () => c.setViewSource(
+                              LibraryViewSource.hygiene,
+                              hygieneIssue: entry.kind,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+      ],
     );
   }
 
@@ -425,7 +564,7 @@ class _SidebarItem extends StatelessWidget {
             ),
             if (count != null)
               Text(
-                '$count',
+                formatCount(count!),
                 style: const TextStyle(
                   fontSize: 11,
                   color: Color(0xFF8B949E),
@@ -483,7 +622,7 @@ class _PlaylistRow extends StatelessWidget {
               ),
             ),
             Text(
-              '${playlist.trackCount}',
+              formatCount(playlist.trackCount.toInt()),
               style: const TextStyle(
                 fontSize: 10.5,
                 color: Color(0xFF8B949E),
@@ -497,6 +636,92 @@ class _PlaylistRow extends StatelessWidget {
               constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
               padding: EdgeInsets.zero,
               color: const Color(0xFF7D8590),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AlertEntry {
+  const _AlertEntry({
+    required this.kind,
+    required this.count,
+    required this.severityAmber,
+  });
+
+  final HygieneIssueKindDto kind;
+  final int count;
+  final bool severityAmber;
+}
+
+class _AlertRow extends StatelessWidget {
+  const _AlertRow({
+    required this.label,
+    required this.count,
+    required this.severityAmber,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool severityAmber;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeColor =
+        severityAmber ? const Color(0xFFE3B341) : const Color(0xFF8B949E);
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 25,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        color: selected ? const Color(0xFF1F3B5C) : Colors.transparent,
+        child: Row(
+          children: [
+            Icon(
+              severityAmber
+                  ? Icons.warning_amber_rounded
+                  : Icons.info_outline,
+              size: 13,
+              color: selected ? const Color(0xFF79C0FF) : badgeColor,
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: selected
+                      ? const Color(0xFFF0F6FC)
+                      : const Color(0xFFC9D1D9),
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: severityAmber
+                    ? const Color(0xFFD29922).withValues(alpha: 0.16)
+                    : const Color(0xFF21262F),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                formatCount(count),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: selected ? const Color(0xFFA5D6FF) : badgeColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
           ],
         ),

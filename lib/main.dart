@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/src/rust/frb_generated.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/state/ui_prefs.dart';
+import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
+import 'package:tagdeck/widgets/pane_splitter.dart';
 import 'package:tagdeck/widgets/sidebar_pane.dart';
 import 'package:tagdeck/widgets/tag_inspector.dart';
 import 'package:tagdeck/widgets/track_table.dart';
@@ -34,6 +39,7 @@ class _TagDeckAppState extends State<TagDeckApp> {
   late final LibraryController _controller = LibraryController(
     backend: widget.backend ?? const FrbTagDeckBackend(),
     dbPathResolver: widget.dbPathResolver,
+    prefsPathResolver: widget.backend == null ? resolveUiPrefsPath : null,
   );
 
   @override
@@ -77,6 +83,22 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'SearchField');
 
   @override
+  void initState() {
+    super.initState();
+    final c = widget.controller;
+    final lastRoot = c.lastLibraryRoot;
+    if (!c.hasOpenLibrary &&
+        lastRoot != null &&
+        Directory(lastRoot).existsSync()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          c.openCachedLibrary(lastRoot);
+        }
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
@@ -92,11 +114,9 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     }
   }
 
-  Future<void> _previewAndCommitTags() async {
+  Future<void> _presentPreviewAndCommit(BatchPlanPreviewDto preview) async {
     final c = widget.controller;
-    final preview = await c.previewInspectorChanges();
-    if (preview == null || !mounted) return;
-
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => DryRunPreviewDialog(preview: preview),
@@ -107,7 +127,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Updated ${report.applied} track(s) (${report.inPlaceFlacWrites} FLAC in-place)',
+              'Updated ${formatCount(report.applied.toInt())} track(s) '
+              '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)',
             ),
             action: report.applied > BigInt.zero
                 ? SnackBarAction(
@@ -120,6 +141,20 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       }
     } else {
       await c.discardPlan(preview.planId);
+    }
+  }
+
+  Future<void> _previewAndCommitTags() async {
+    final preview = await widget.controller.previewInspectorChanges();
+    if (preview != null) {
+      await _presentPreviewAndCommit(preview);
+    }
+  }
+
+  Future<void> _previewAndCommitTrimWhitespace() async {
+    final preview = await widget.controller.previewTrimAllWhitespace();
+    if (preview != null) {
+      await _presentPreviewAndCommit(preview);
     }
   }
 
@@ -249,20 +284,29 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                         onFolderDropped: c.openAndScanLibrary,
                         onRescan: c.rescanLibrary,
                       ),
-                      const VerticalDivider(
-                        width: 1,
-                        color: Color(0xFF282E38),
+                      PaneSplitter(
+                        key: const ValueKey('splitter-sidebar'),
+                        axis: Axis.vertical,
+                        onDelta: c.resizeSidebar,
+                        onDragEnd: c.savePrefs,
                       ),
                       Expanded(
                         child: c.hasOpenLibrary
                             ? _buildMainWorkspace(c)
                             : _buildWelcomePane(),
                       ),
-                      if (c.hasOpenLibrary && c.showInspector)
+                      if (c.hasOpenLibrary && c.showInspector) ...[
+                        PaneSplitter(
+                          key: const ValueKey('splitter-inspector'),
+                          axis: Axis.vertical,
+                          onDelta: (d) => c.resizeInspector(-d),
+                          onDragEnd: c.savePrefs,
+                        ),
                         TagInspector(
                           controller: c,
                           onPreviewAndSave: _previewAndCommitTags,
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -307,8 +351,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 border: Border.all(color: const Color(0xFF30363D)),
               ),
               child: Text(
-                '${status.localLibraryRoot} • ${c.totalTrackCount} tracks'
-                '${c.selectedTracks.isNotEmpty ? " (${c.selectedTracks.length} selected)" : ""}',
+                '${status.localLibraryRoot} • ${formatCount(c.totalTrackCount)} tracks'
+                '${c.selectedTracks.isNotEmpty ? " (${formatCount(c.selectedTracks.length)} selected)" : ""}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -452,6 +496,61 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
+  Widget? _buildHygieneBanner(LibraryController c) {
+    if (c.viewSource != LibraryViewSource.hygiene ||
+        c.activeHygieneIssue == null) {
+      return null;
+    }
+    final issue = c.activeHygieneIssue!;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: const BoxDecoration(
+        color: Color(0xFF231D12),
+        border: Border(
+          bottom: BorderSide(color: Color(0xFF4B3B1E), width: 1),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: Color(0xFFE3B341),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Alert: ${hygieneIssueLabel(issue)} • ${formatCount(c.totalTrackCount)} track(s)',
+              style: const TextStyle(fontSize: 12, color: Color(0xFFF2CC60)),
+            ),
+          ),
+          if (issue == HygieneIssueKindDto.leadingTrailingWhitespace &&
+              c.totalTrackCount > 0) ...[
+            FilledButton.tonal(
+              onPressed: _previewAndCommitTrimWhitespace,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('Trim All Whitespace...'),
+            ),
+            const SizedBox(width: 6),
+          ],
+          TextButton(
+            onPressed: () => c.setViewSource(LibraryViewSource.allTracks),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            child: const Text('All Tracks'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMainWorkspace(LibraryController c) {
     final table = TrackTable(
       tracks: c.tracks,
@@ -461,16 +560,31 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       controller: _tableController,
       onSelectionChanged: c.updateSelectionByIndices,
     );
+    final hygieneBanner = _buildHygieneBanner(c);
+    final tableArea = hygieneBanner == null
+        ? table
+        : Column(
+            children: [
+              hygieneBanner,
+              Expanded(child: table),
+            ],
+          );
 
     if (!c.showBrowser) {
-      return table;
+      return tableArea;
     }
 
     if (c.browserOnSide) {
       return Row(
         children: [
           ColumnBrowser(controller: c),
-          Expanded(child: table),
+          PaneSplitter(
+            key: const ValueKey('splitter-browser-side'),
+            axis: Axis.vertical,
+            onDelta: c.resizeBrowserSideWidth,
+            onDragEnd: c.savePrefs,
+          ),
+          Expanded(child: tableArea),
         ],
       );
     }
@@ -478,7 +592,13 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     return Column(
       children: [
         ColumnBrowser(controller: c),
-        Expanded(child: table),
+        PaneSplitter(
+          key: const ValueKey('splitter-browser-top'),
+          axis: Axis.horizontal,
+          onDelta: c.resizeBrowserHeight,
+          onDragEnd: c.savePrefs,
+        ),
+        Expanded(child: tableArea),
       ],
     );
   }

@@ -3,11 +3,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/state/ui_prefs.dart';
+import 'package:tagdeck/utils/formatters.dart';
 
 enum LibraryViewSource {
   allTracks,
   staging,
   playlist,
+  hygiene,
+}
+
+enum BrowserPresetMode {
+  standard,
+  classical,
+  archival,
+  custom,
 }
 
 String browserDimensionLabel(BrowserDimensionDto dim) {
@@ -17,29 +27,99 @@ String browserDimensionLabel(BrowserDimensionDto dim) {
     BrowserDimensionDto.albumArtist => 'Album Artist',
     BrowserDimensionDto.composer => 'Composer',
     BrowserDimensionDto.conductor => 'Conductor',
+    BrowserDimensionDto.performer => 'Performer',
+    BrowserDimensionDto.orchestra => 'Orchestra',
+    BrowserDimensionDto.work => 'Work',
     BrowserDimensionDto.album => 'Album',
     BrowserDimensionDto.discSubtitle => 'Disc Subtitle',
     BrowserDimensionDto.grouping => 'Grouping',
     BrowserDimensionDto.year => 'Year',
     BrowserDimensionDto.format => 'Format',
+    BrowserDimensionDto.audioSpec => 'Audio Spec',
     BrowserDimensionDto.label => 'Label',
+    BrowserDimensionDto.catalogNumber => 'Catalog #',
+    BrowserDimensionDto.topFolder => 'Top Folder',
+  };
+}
+
+String hygieneIssueLabel(HygieneIssueKindDto kind) {
+  return switch (kind) {
+    HygieneIssueKindDto.leadingTrailingWhitespace => 'Leading/Trailing Spaces',
+    HygieneIssueKindDto.doubleSpaces => 'Double Spaces',
+    HygieneIssueKindDto.duplicateArtistVariants => 'Artist Name Variants',
+    HygieneIssueKindDto.missingTitle => 'Missing Title',
+    HygieneIssueKindDto.missingArtist => 'Missing Artist',
+    HygieneIssueKindDto.missingGenre => 'Missing Genre',
+    HygieneIssueKindDto.missingTrackNumber => 'Missing Track #',
+    HygieneIssueKindDto.missingYear => 'Missing Year',
   };
 }
 
 class LibraryController extends ChangeNotifier {
+  static const int maxBrowserPanes = 8;
+
+  static const List<BrowserDimensionDto> standardPreset = <BrowserDimensionDto>[
+    BrowserDimensionDto.genre,
+    BrowserDimensionDto.artist,
+    BrowserDimensionDto.album,
+  ];
+
+  static const List<BrowserDimensionDto> classicalPreset =
+      <BrowserDimensionDto>[
+    BrowserDimensionDto.composer,
+    BrowserDimensionDto.conductor,
+    BrowserDimensionDto.orchestra,
+    BrowserDimensionDto.album,
+    BrowserDimensionDto.discSubtitle,
+  ];
+
+  static const List<BrowserDimensionDto> archivalPreset =
+      <BrowserDimensionDto>[
+    BrowserDimensionDto.topFolder,
+    BrowserDimensionDto.format,
+    BrowserDimensionDto.genre,
+    BrowserDimensionDto.artist,
+    BrowserDimensionDto.album,
+  ];
+
   LibraryController({
     required this.backend,
     String Function()? dbPathResolver,
+    this.prefsPathResolver,
   }) : _dbPathResolver = dbPathResolver ?? resolveLocalDbPath {
-    _resetPanes(<BrowserDimensionDto>[
-      BrowserDimensionDto.genre,
-      BrowserDimensionDto.artist,
-      BrowserDimensionDto.album,
-    ]);
+    final path = prefsPathResolver?.call();
+    if (path != null) {
+      final prefs = loadUiPrefsSync(path);
+      lastLibraryRoot = prefs.lastLibraryRoot;
+      showBrowser = prefs.showBrowser;
+      browserOnSide = prefs.browserOnSide;
+      showInspector = prefs.showInspector;
+      browserHeight = prefs.browserHeight;
+      browserSideWidth = prefs.browserSideWidth;
+      sidebarWidth = prefs.sidebarWidth;
+      inspectorWidth = prefs.inspectorWidth;
+      _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
+    } else {
+      _resetPanes(standardPreset);
+    }
+  }
+
+  BrowserPresetMode get activeBrowserPreset {
+    if (listEquals(browserDimensions, standardPreset)) {
+      return BrowserPresetMode.standard;
+    }
+    if (listEquals(browserDimensions, classicalPreset)) {
+      return BrowserPresetMode.classical;
+    }
+    if (listEquals(browserDimensions, archivalPreset)) {
+      return BrowserPresetMode.archival;
+    }
+    return BrowserPresetMode.custom;
   }
 
   final TagDeckBackend backend;
   final String Function() _dbPathResolver;
+  final String? Function()? prefsPathResolver;
 
   Timer? _searchDebounce;
   int _refreshNonce = 0;
@@ -47,20 +127,28 @@ class LibraryController extends ChangeNotifier {
   LibraryStatusDto? status;
   ScanReportDto? lastScanReport;
   ScanProgressDto? liveScanProgress;
+  HygieneSummaryDto? hygieneSummary;
   bool isScanning = false;
   bool isLoading = false;
   String? errorMessage;
   String? statusBanner;
+  String? lastLibraryRoot;
 
   // Sidebar navigation
   LibraryViewSource viewSource = LibraryViewSource.allTracks;
   int? activePlaylistId;
+  HygieneIssueKindDto? activeHygieneIssue;
   List<PlaylistDto> playlists = const <PlaylistDto>[];
 
-  // Column Browser state
+  // Pane & Column Browser state
   bool showBrowser = true;
   bool browserOnSide = false;
+  double browserHeight = 240.0;
+  double browserSideWidth = 340.0;
+  double sidebarWidth = 240.0;
+  double inspectorWidth = 320.0;
   List<BrowserDimensionDto> browserDimensions = <BrowserDimensionDto>[];
+  List<double> browserPaneWidths = <double>[];
   List<Set<String>> paneSelections = <Set<String>>[];
   List<List<BrowserBucketDto>> paneBuckets = <List<BrowserBucketDto>>[];
 
@@ -93,8 +181,34 @@ class LibraryController extends ChangeNotifier {
     super.dispose();
   }
 
-  void _resetPanes(List<BrowserDimensionDto> dims) {
+  void savePrefs() {
+    final path = prefsPathResolver?.call();
+    if (path == null) return;
+    saveUiPrefsSync(
+      path,
+      UiPrefs(
+        lastLibraryRoot: lastLibraryRoot,
+        browserDimensions: browserDimensions,
+        browserPaneWidths: browserPaneWidths,
+        browserHeight: browserHeight,
+        browserSideWidth: browserSideWidth,
+        sidebarWidth: sidebarWidth,
+        inspectorWidth: inspectorWidth,
+        browserOnSide: browserOnSide,
+        showBrowser: showBrowser,
+        showInspector: showInspector,
+      ),
+    );
+  }
+
+  void _resetPanes(List<BrowserDimensionDto> dims, {List<double>? widths}) {
     browserDimensions = List<BrowserDimensionDto>.from(dims);
+    browserPaneWidths = List<double>.generate(
+      browserDimensions.length,
+      (i) => (widths != null && i < widths.length)
+          ? widths[i].clamp(110.0, 520.0)
+          : defaultPaneWidthFor(browserDimensions[i]),
+    );
     paneSelections = List<Set<String>>.generate(
       browserDimensions.length,
       (_) => <String>{},
@@ -103,6 +217,66 @@ class LibraryController extends ChangeNotifier {
       browserDimensions.length,
       (_) => const <BrowserBucketDto>[],
     );
+  }
+
+  void resizeSidebar(double delta) {
+    sidebarWidth = (sidebarWidth + delta).clamp(180.0, 380.0);
+    notifyListeners();
+  }
+
+  void resizeInspector(double delta) {
+    inspectorWidth = (inspectorWidth + delta).clamp(260.0, 520.0);
+    notifyListeners();
+  }
+
+  void resizeBrowserHeight(double delta) {
+    browserHeight = (browserHeight + delta).clamp(120.0, 560.0);
+    notifyListeners();
+  }
+
+  void resizeBrowserSideWidth(double delta) {
+    browserSideWidth = (browserSideWidth + delta).clamp(220.0, 640.0);
+    notifyListeners();
+  }
+
+  void resizeBrowserPane(int index, double delta) {
+    if (index < 0 || index >= browserPaneWidths.length) return;
+    browserPaneWidths[index] =
+        (browserPaneWidths[index] + delta).clamp(110.0, 520.0);
+    notifyListeners();
+  }
+
+  Future<void> openCachedLibrary(
+    String localLibraryRoot, {
+    String? serverLibraryRoot,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    statusBanner = 'Loading cached index...';
+    notifyListeners();
+
+    try {
+      final dbPath = _dbPathResolver();
+      status = await backend.openLibrary(
+        localLibraryRoot: localLibraryRoot,
+        dbPath: dbPath,
+        serverLibraryRoot: serverLibraryRoot,
+      );
+      lastLibraryRoot = localLibraryRoot;
+      savePrefs();
+      playlists = await backend.listPlaylists();
+      recentBatches = await backend.listJournalBatches(limit: 10);
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
+      await refreshAll(fromPane: 0);
+      statusBanner =
+          'Loaded cached index (${formatCount(status!.totalTracks.toInt())} tracks) • Ctrl+R to rescan';
+    } catch (e) {
+      errorMessage = e.toString();
+      statusBanner = null;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> openAndScanLibrary(
@@ -121,8 +295,11 @@ class LibraryController extends ChangeNotifier {
         dbPath: dbPath,
         serverLibraryRoot: serverLibraryRoot,
       );
+      lastLibraryRoot = localLibraryRoot;
+      savePrefs();
       playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       if (status!.totalTracks > BigInt.zero) {
         await refreshAll(fromPane: 0);
       }
@@ -152,13 +329,14 @@ class LibraryController extends ChangeNotifier {
         liveScanProgress = prog;
         if (prog.phase == 'walking') {
           statusBanner =
-              'Walking folders... ${prog.discovered} audio files found (${prog.unchanged} unchanged)';
+              'Walking folders... ${formatCount(prog.discovered.toInt())} audio files found '
+              '(${formatCount(prog.unchanged.toInt())} unchanged)';
         } else if (prog.phase == 'scanning') {
           final secs = prog.elapsedMs.toDouble() / 1000.0;
           final rate = secs > 0.1 ? (prog.processed.toInt() / secs).round() : 0;
           statusBanner =
-              'Scanning: ${prog.processed} / ${prog.totalToRead} • '
-              '+${prog.added} added, ${prog.updated} updated ($rate/s)';
+              'Scanning: ${formatCount(prog.processed.toInt())} / ${formatCount(prog.totalToRead.toInt())} • '
+              '+${formatCount(prog.added.toInt())} added, ${formatCount(prog.updated.toInt())} updated ($rate/s)';
         } else {
           statusBanner = 'Finalizing scan...';
         }
@@ -170,9 +348,12 @@ class LibraryController extends ChangeNotifier {
       final report = await backend.scanLibraryIncremental(includeStaging: true);
       lastScanReport = report;
       status = await backend.getLibraryStatus();
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       statusBanner =
-          'Scan: +${report.added} added, ${report.updated} updated, '
-          '${report.unchanged} unchanged (${report.filesOpened} opened in ${report.elapsedMs}ms)';
+          'Scan: +${formatCount(report.added.toInt())} added, '
+          '${formatCount(report.updated.toInt())} updated, '
+          '${formatCount(report.unchanged.toInt())} unchanged '
+          '(${formatCount(report.filesOpened.toInt())} opened in ${formatDurationMs(report.elapsedMs.toInt())})';
       await refreshAll(fromPane: 0);
     } catch (e) {
       errorMessage = e.toString();
@@ -186,25 +367,31 @@ class LibraryController extends ChangeNotifier {
 
   void toggleBrowser() {
     showBrowser = !showBrowser;
+    savePrefs();
     notifyListeners();
   }
 
   void toggleBrowserLayout() {
     browserOnSide = !browserOnSide;
+    savePrefs();
     notifyListeners();
   }
 
   void toggleInspector() {
     showInspector = !showInspector;
+    savePrefs();
     notifyListeners();
   }
 
   Future<void> setViewSource(
     LibraryViewSource source, {
     int? playlistId,
+    HygieneIssueKindDto? hygieneIssue,
   }) async {
     viewSource = source;
     activePlaylistId = source == LibraryViewSource.playlist ? playlistId : null;
+    activeHygieneIssue =
+        source == LibraryViewSource.hygiene ? hygieneIssue : null;
     for (final s in paneSelections) {
       s.clear();
     }
@@ -298,21 +485,20 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> applyStandardPreset() async {
-    _resetPanes(<BrowserDimensionDto>[
-      BrowserDimensionDto.genre,
-      BrowserDimensionDto.artist,
-      BrowserDimensionDto.album,
-    ]);
+    _resetPanes(standardPreset);
+    savePrefs();
     await refreshAll(fromPane: 0);
   }
 
   Future<void> applyClassicalPreset() async {
-    _resetPanes(<BrowserDimensionDto>[
-      BrowserDimensionDto.genre,
-      BrowserDimensionDto.composer,
-      BrowserDimensionDto.album,
-      BrowserDimensionDto.discSubtitle,
-    ]);
+    _resetPanes(classicalPreset);
+    savePrefs();
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> applyArchivalPreset() async {
+    _resetPanes(archivalPreset);
+    savePrefs();
     await refreshAll(fromPane: 0);
   }
 
@@ -325,14 +511,26 @@ class LibraryController extends ChangeNotifier {
     for (var j = paneIndex; j < paneSelections.length; j++) {
       paneSelections[j].clear();
     }
+    savePrefs();
     await refreshAll(fromPane: paneIndex);
   }
 
+  Future<void> toggleBrowserDimension(BrowserDimensionDto dimension) async {
+    final existingIdx = browserDimensions.indexOf(dimension);
+    if (existingIdx >= 0) {
+      await removeBrowserPane(existingIdx);
+    } else {
+      await addBrowserPane(dimension);
+    }
+  }
+
   Future<void> addBrowserPane(BrowserDimensionDto dimension) async {
-    if (browserDimensions.length >= 6) return;
+    if (browserDimensions.length >= maxBrowserPanes) return;
     browserDimensions.add(dimension);
+    browserPaneWidths.add(defaultPaneWidthFor(dimension));
     paneSelections.add(<String>{});
     paneBuckets.add(const <BrowserBucketDto>[]);
+    savePrefs();
     await refreshAll(fromPane: browserDimensions.length - 1);
   }
 
@@ -340,8 +538,10 @@ class LibraryController extends ChangeNotifier {
     if (browserDimensions.length <= 1) return;
     if (paneIndex < 0 || paneIndex >= browserDimensions.length) return;
     browserDimensions.removeAt(paneIndex);
+    browserPaneWidths.removeAt(paneIndex);
     paneSelections.removeAt(paneIndex);
     paneBuckets.removeAt(paneIndex);
+    savePrefs();
     await refreshAll(fromPane: paneIndex.clamp(0, browserDimensions.length - 1));
   }
 
@@ -354,10 +554,13 @@ class LibraryController extends ChangeNotifier {
       return;
     }
     final dim = browserDimensions.removeAt(oldIndex);
+    final width = browserPaneWidths.removeAt(oldIndex);
     browserDimensions.insert(newIndex, dim);
+    browserPaneWidths.insert(newIndex, width);
     for (final s in paneSelections) {
       s.clear();
     }
+    savePrefs();
     await refreshAll(fromPane: 0);
   }
 
@@ -388,6 +591,8 @@ class LibraryController extends ChangeNotifier {
       final includeStaging = viewSource != LibraryViewSource.allTracks;
       final playlistId =
           viewSource == LibraryViewSource.playlist ? activePlaylistId : null;
+      final hygieneFilter =
+          viewSource == LibraryViewSource.hygiene ? activeHygieneIssue : null;
       final trimmedSearch =
           _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
 
@@ -399,6 +604,7 @@ class LibraryController extends ChangeNotifier {
           searchFts: trimmedSearch,
           playlistId: playlistId,
           includeStaging: includeStaging,
+          hygieneFilter: hygieneFilter,
         );
         if (nonce != _refreshNonce) return;
         paneBuckets[i] = buckets;
@@ -446,6 +652,8 @@ class LibraryController extends ChangeNotifier {
           viewSource == LibraryViewSource.playlist ? activePlaylistId : null,
       includeStaging: viewSource != LibraryViewSource.allTracks,
       stagingOnly: viewSource == LibraryViewSource.staging,
+      hygieneFilter:
+          viewSource == LibraryViewSource.hygiene ? activeHygieneIssue : null,
       sortBy: sortBy,
       sortDir: sortDir,
       limit: 100000,
@@ -521,15 +729,30 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  Future<BatchPlanPreviewDto?> previewTrimAllWhitespace() async {
+    errorMessage = null;
+    try {
+      return await backend.previewTrimWhitespaceBatch(
+        trackIds: null,
+        description: 'Trim leading & trailing whitespace across library',
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<BatchCommitReportDto?> commitPlan(String planId) async {
     errorMessage = null;
     try {
       final report = await backend.commitTagBatch(planId: planId);
       lastCommittedBatchId = report.batchId;
       recentBatches = await backend.listJournalBatches(limit: 10);
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       statusBanner =
-          'Committed ${report.applied} track(s) '
-          '(${report.inPlaceFlacWrites} FLAC in-place)'
+          'Committed ${formatCount(report.applied.toInt())} track(s) '
+          '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)'
           '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
       await refreshAll(fromPane: 0);
       return report;
@@ -554,8 +777,9 @@ class LibraryController extends ChangeNotifier {
         lastCommittedBatchId = null;
       }
       recentBatches = await backend.listJournalBatches(limit: 10);
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       statusBanner =
-          'Rolled back ${report.rolledBack} change(s)'
+          'Rolled back ${formatCount(report.rolledBack.toInt())} change(s)'
           '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
       await refreshAll(fromPane: 0);
       return report;

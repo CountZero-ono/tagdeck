@@ -9,13 +9,14 @@ pub mod tagging;
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use journal::{
-    commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch, rollback_batch,
-    BatchCommitReport, BatchOperation, BatchPlan, BatchRollbackReport, BatchStatus,
-    JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
+    commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch,
+    plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation, BatchPlan,
+    BatchRollbackReport, BatchStatus, JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
 };
 pub use model::{
     AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, FieldPatch,
-    SortDirection, TagPatch, TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
+    HygieneIssueKind, HygieneSummary, SortDirection, TagPatch, TrackMetadata, TrackQuery,
+    TrackRecord, TrackSortField,
 };
 pub use path_engine::{
     is_case_only_rename, normalize_nfc, render_auto_file_rel_path, safe_rename,

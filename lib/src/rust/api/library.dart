@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_library_status`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
+// These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<LibraryStatusDto> openLibrary({
   required String localLibraryRoot,
@@ -38,13 +38,20 @@ Future<List<BrowserBucketDto>> queryBrowserPane({
   String? searchFts,
   PlatformInt64? playlistId,
   required bool includeStaging,
+  HygieneIssueKindDto? hygieneFilter,
 }) => RustLib.instance.api.crateApiLibraryQueryBrowserPane(
   target: target,
   upstreamFilters: upstreamFilters,
   searchFts: searchFts,
   playlistId: playlistId,
   includeStaging: includeStaging,
+  hygieneFilter: hygieneFilter,
 );
+
+Future<HygieneSummaryDto> queryHygieneSummary({required bool includeStaging}) =>
+    RustLib.instance.api.crateApiLibraryQueryHygieneSummary(
+      includeStaging: includeStaging,
+    );
 
 Future<TrackPageDto> queryTracksPage({required TrackQueryDto query}) =>
     RustLib.instance.api.crateApiLibraryQueryTracksPage(query: query);
@@ -59,6 +66,14 @@ Future<BatchPlanPreviewDto> previewTagBatch({
 }) => RustLib.instance.api.crateApiLibraryPreviewTagBatch(
   trackIds: trackIds,
   patch: patch,
+  description: description,
+);
+
+Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
+  Int64List? trackIds,
+  required String description,
+}) => RustLib.instance.api.crateApiLibraryPreviewTrimWhitespaceBatch(
+  trackIds: trackIds,
   description: description,
 );
 
@@ -219,12 +234,18 @@ enum BrowserDimensionDto {
   albumArtist,
   composer,
   conductor,
+  performer,
+  orchestra,
+  work,
   album,
   discSubtitle,
   grouping,
   year,
   format,
+  audioSpec,
   label,
+  catalogNumber,
+  topFolder,
 }
 
 class BrowserFilterDto {
@@ -243,6 +264,64 @@ class BrowserFilterDto {
           runtimeType == other.runtimeType &&
           dimension == other.dimension &&
           values == other.values;
+}
+
+enum HygieneIssueKindDto {
+  leadingTrailingWhitespace,
+  doubleSpaces,
+  duplicateArtistVariants,
+  missingTitle,
+  missingArtist,
+  missingGenre,
+  missingTrackNumber,
+  missingYear,
+}
+
+class HygieneSummaryDto {
+  final BigInt leadingTrailingWhitespace;
+  final BigInt doubleSpaces;
+  final BigInt duplicateArtistVariants;
+  final BigInt missingTitle;
+  final BigInt missingArtist;
+  final BigInt missingGenre;
+  final BigInt missingTrackNumber;
+  final BigInt missingYear;
+
+  const HygieneSummaryDto({
+    required this.leadingTrailingWhitespace,
+    required this.doubleSpaces,
+    required this.duplicateArtistVariants,
+    required this.missingTitle,
+    required this.missingArtist,
+    required this.missingGenre,
+    required this.missingTrackNumber,
+    required this.missingYear,
+  });
+
+  @override
+  int get hashCode =>
+      leadingTrailingWhitespace.hashCode ^
+      doubleSpaces.hashCode ^
+      duplicateArtistVariants.hashCode ^
+      missingTitle.hashCode ^
+      missingArtist.hashCode ^
+      missingGenre.hashCode ^
+      missingTrackNumber.hashCode ^
+      missingYear.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HygieneSummaryDto &&
+          runtimeType == other.runtimeType &&
+          leadingTrailingWhitespace == other.leadingTrailingWhitespace &&
+          doubleSpaces == other.doubleSpaces &&
+          duplicateArtistVariants == other.duplicateArtistVariants &&
+          missingTitle == other.missingTitle &&
+          missingArtist == other.missingArtist &&
+          missingGenre == other.missingGenre &&
+          missingTrackNumber == other.missingTrackNumber &&
+          missingYear == other.missingYear;
 }
 
 class IntPatchDto {
@@ -663,6 +742,7 @@ class TrackQueryDto {
   final PlatformInt64? playlistId;
   final bool includeStaging;
   final bool stagingOnly;
+  final HygieneIssueKindDto? hygieneFilter;
   final TrackSortFieldDto sortBy;
   final SortDirectionDto sortDir;
   final int limit;
@@ -674,6 +754,7 @@ class TrackQueryDto {
     this.playlistId,
     required this.includeStaging,
     required this.stagingOnly,
+    this.hygieneFilter,
     required this.sortBy,
     required this.sortDir,
     required this.limit,
@@ -687,6 +768,7 @@ class TrackQueryDto {
       playlistId.hashCode ^
       includeStaging.hashCode ^
       stagingOnly.hashCode ^
+      hygieneFilter.hashCode ^
       sortBy.hashCode ^
       sortDir.hashCode ^
       limit.hashCode ^
@@ -702,6 +784,7 @@ class TrackQueryDto {
           playlistId == other.playlistId &&
           includeStaging == other.includeStaging &&
           stagingOnly == other.stagingOnly &&
+          hygieneFilter == other.hygieneFilter &&
           sortBy == other.sortBy &&
           sortDir == other.sortDir &&
           limit == other.limit &&

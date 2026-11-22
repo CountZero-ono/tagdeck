@@ -5,8 +5,8 @@ use tempfile::TempDir;
 
 use tagdeck_core::db::LibraryDb;
 use tagdeck_core::model::{
-    BrowserDimension, BrowserFilter, FieldPatch, SortDirection, TagPatch, TrackQuery,
-    TrackSortField,
+    BrowserDimension, BrowserFilter, FieldPatch, HygieneIssueKind, SortDirection, TagPatch,
+    TrackQuery, TrackSortField,
 };
 use tagdeck_core::path_engine::LibraryConfig;
 use tagdeck_core::scanner::{scan_library, ScanOptions, ScanProgress};
@@ -142,7 +142,7 @@ fn incremental_scanner_and_cascading_browser_and_fts5() {
 
     // Cascading Column Browser: Genre -> Composer -> Album -> DiscSubtitle
     let genres = db
-        .query_browser_pane(BrowserDimension::Genre, &[], None, None, false)
+        .query_browser_pane(BrowserDimension::Genre, &[], None, None, false, None)
         .unwrap();
     assert_eq!(genres.len(), 2); // Classical (3), Jazz (1)
 
@@ -151,7 +151,14 @@ fn incremental_scanner_and_cascading_browser_and_fts5() {
         values: vec!["Classical".to_string()],
     }];
     let composers = db
-        .query_browser_pane(BrowserDimension::Composer, &classical_filter, None, None, false)
+        .query_browser_pane(
+            BrowserDimension::Composer,
+            &classical_filter,
+            None,
+            None,
+            false,
+            None,
+        )
         .unwrap();
     assert_eq!(composers.len(), 2);
     assert_eq!(composers[0].value, "Antonio Vivaldi");
@@ -165,7 +172,14 @@ fn incremental_scanner_and_cascading_browser_and_fts5() {
         },
     ];
     let discs = db
-        .query_browser_pane(BrowserDimension::DiscSubtitle, &vivaldi_filter, None, None, false)
+        .query_browser_pane(
+            BrowserDimension::DiscSubtitle,
+            &vivaldi_filter,
+            None,
+            None,
+            false,
+            None,
+        )
         .unwrap();
     assert_eq!(discs.len(), 1);
     assert_eq!(discs[0].value, "Disc 1");
@@ -209,4 +223,158 @@ fn incremental_scanner_and_cascading_browser_and_fts5() {
     db.add_tracks_to_playlist(pid, &[fts_hits[0].id]).unwrap();
     db.delete_playlist(pid).unwrap();
     assert!(db.get_track_by_id(fts_hits[0].id).unwrap().is_some());
+}
+
+#[test]
+fn new_browser_dimensions_ltrim_sorting_and_hygiene_queries() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    seed_track(
+        dir.path(),
+        "Compilations/Chef/01.flac",
+        "padded.flac",
+        TagPatch {
+            title: FieldPatch::Set("I Like It  Like That".to_string()),
+            artist: FieldPatch::Set(" Pete Rodriguez".to_string()),
+            album: FieldPatch::Set("Chef".to_string()),
+            genre: FieldPatch::Set("Soundtrack".to_string()),
+            performer: FieldPatch::Set("Pete Rodriguez Band".to_string()),
+            orchestra: FieldPatch::Set("All-Stars".to_string()),
+            work: FieldPatch::Set("Boogaloo Suite".to_string()),
+            catalog_number: FieldPatch::Set("CAT-001".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    seed_track(
+        dir.path(),
+        "Jazz/Rodriguez/01.flac",
+        "padded.flac",
+        TagPatch {
+            title: FieldPatch::Set("Mambo".to_string()),
+            artist: FieldPatch::Set("Pete Rodriguez".to_string()),
+            album: FieldPatch::Set("Hot".to_string()),
+            genre: FieldPatch::Set("Jazz".to_string()),
+            year: FieldPatch::Set(1967),
+            track_number: FieldPatch::Set(1),
+            ..TagPatch::default()
+        },
+    );
+    seed_track(
+        dir.path(),
+        "Rock/10cc/01.mp3",
+        "sample.mp3",
+        TagPatch {
+            title: FieldPatch::Set("I'm Not in Love".to_string()),
+            artist: FieldPatch::Set("10cc".to_string()),
+            album: FieldPatch::Set("The Original Soundtrack".to_string()),
+            genre: FieldPatch::Set("Rock".to_string()),
+            year: FieldPatch::Set(1975),
+            track_number: FieldPatch::Set(2),
+            ..TagPatch::default()
+        },
+    );
+    seed_track(
+        dir.path(),
+        "Jazz/Miles/01.m4a",
+        "sample.m4a",
+        TagPatch {
+            title: FieldPatch::Set("So What".to_string()),
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            genre: FieldPatch::Set("Jazz".to_string()),
+            year: FieldPatch::Set(1959),
+            track_number: FieldPatch::Set(1),
+            ..TagPatch::default()
+        },
+    );
+
+    scan_library(
+        &mut db,
+        &cfg,
+        &ScanOptions::default(),
+        None::<fn(ScanProgress)>,
+    )
+    .unwrap();
+
+    // ltrim sorting: "10cc", "Miles Davis", " Pete Rodriguez", "Pete Rodriguez"
+    let artists = db
+        .query_browser_pane(BrowserDimension::Artist, &[], None, None, false, None)
+        .unwrap();
+    let names: Vec<&str> = artists.iter().map(|b| b.value.as_str()).collect();
+    assert_eq!(
+        names,
+        vec!["10cc", "Miles Davis", " Pete Rodriguez", "Pete Rodriguez"]
+    );
+
+    // 6 new dimensions
+    assert_eq!(
+        db.query_browser_pane(BrowserDimension::TopFolder, &[], None, None, false, None)
+            .unwrap()
+            .into_iter()
+            .map(|b| b.value)
+            .collect::<Vec<_>>(),
+        vec!["Compilations", "Jazz", "Rock"]
+    );
+    assert!(db
+        .query_browser_pane(BrowserDimension::Performer, &[], None, None, false, None)
+        .unwrap()
+        .iter()
+        .any(|b| b.value == "Pete Rodriguez Band"));
+    assert!(db
+        .query_browser_pane(BrowserDimension::Orchestra, &[], None, None, false, None)
+        .unwrap()
+        .iter()
+        .any(|b| b.value == "All-Stars"));
+    assert!(db
+        .query_browser_pane(BrowserDimension::Work, &[], None, None, false, None)
+        .unwrap()
+        .iter()
+        .any(|b| b.value == "Boogaloo Suite"));
+    assert!(db
+        .query_browser_pane(
+            BrowserDimension::CatalogNumber,
+            &[],
+            None,
+            None,
+            false,
+            None
+        )
+        .unwrap()
+        .iter()
+        .any(|b| b.value == "CAT-001"));
+    let specs = db
+        .query_browser_pane(BrowserDimension::AudioSpec, &[], None, None, false, None)
+        .unwrap();
+    assert!(!specs.is_empty());
+
+    // Hygiene summary + filtering
+    let summary = db.query_hygiene_summary(false).unwrap();
+    assert_eq!(summary.leading_trailing_whitespace, 1);
+    assert_eq!(summary.double_spaces, 1);
+    assert_eq!(summary.duplicate_artist_variants, 2);
+    assert_eq!(summary.missing_year, 1);
+    assert_eq!(summary.missing_track_number, 1);
+
+    let ws_tracks = db
+        .query_tracks(&TrackQuery {
+            hygiene_filter: Some(HygieneIssueKind::LeadingTrailingWhitespace),
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert_eq!(ws_tracks.len(), 1);
+    assert_eq!(ws_tracks[0].metadata.artist.as_deref(), Some(" Pete Rodriguez"));
+
+    let dup_panes = db
+        .query_browser_pane(
+            BrowserDimension::Artist,
+            &[],
+            None,
+            None,
+            false,
+            Some(HygieneIssueKind::DuplicateArtistVariants),
+        )
+        .unwrap();
+    assert_eq!(dup_panes.len(), 2);
 }
