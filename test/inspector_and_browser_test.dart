@@ -313,7 +313,9 @@ class FakeTagDeckBackend implements TagDeckBackend {
             ),
           )
           .toList(),
+      moveDiffs: const <PlannedMoveDiffDto>[],
       warnings: const <String>[],
+      blockingIssues: const <String>[],
     );
   }
 
@@ -330,7 +332,9 @@ class FakeTagDeckBackend implements TagDeckBackend {
       description: description,
       affectedTracks: BigInt.from(trackIds?.length ?? 0),
       diffs: const <PlannedTrackDiffDto>[],
+      moveDiffs: const <PlannedMoveDiffDto>[],
       warnings: const <String>[],
+      blockingIssues: const <String>[],
     );
   }
 
@@ -424,6 +428,59 @@ class FakeTagDeckBackend implements TagDeckBackend {
 
   @override
   Future<void> deletePlaylist({required int playlistId}) async {}
+
+  @override
+  Future<IngestReportDto> ingestPathsToStaging({
+    required List<String> sourcePaths,
+    String? playlistName,
+  }) async =>
+      IngestReportDto(
+        playlistId: 10,
+        playlistName: playlistName ?? 'Untitled Playlist',
+        stagingRelDir: '.tagdeck_staging/Untitled Playlist',
+        importedCount: BigInt.zero,
+        skippedCount: BigInt.zero,
+        errorCount: BigInt.zero,
+        firstErrors: const <String>[],
+      );
+
+  @override
+  Future<IngestReportDto> scanWatchFolder({required String watchDir}) async =>
+      IngestReportDto(
+        importedCount: BigInt.zero,
+        skippedCount: BigInt.zero,
+        errorCount: BigInt.zero,
+        firstErrors: const <String>[],
+      );
+
+  @override
+  Future<BatchPlanPreviewDto> previewAutoFileBatch({
+    required List<int> trackIds,
+    required String description,
+  }) async =>
+      BatchPlanPreviewDto(
+        planId: 'plan-autofile',
+        description: description,
+        affectedTracks: BigInt.from(trackIds.length),
+        diffs: const <PlannedTrackDiffDto>[],
+        moveDiffs: const <PlannedMoveDiffDto>[],
+        warnings: const <String>[],
+        blockingIssues: const <String>[],
+      );
+
+  @override
+  Future<BatchPlanPreviewDto> previewBoxSetBatch({
+    required BoxSetBatchRequestDto request,
+  }) async =>
+      BatchPlanPreviewDto(
+        planId: 'plan-boxset',
+        description: request.description,
+        affectedTracks: BigInt.zero,
+        diffs: const <PlannedTrackDiffDto>[],
+        moveDiffs: const <PlannedMoveDiffDto>[],
+        warnings: const <String>[],
+        blockingIssues: const <String>[],
+      );
 }
 
 void main() {

@@ -25,6 +25,8 @@ class UiPrefs {
     this.showBrowser = true,
     this.showInspector = true,
     this.themeMode = ThemeMode.dark,
+    this.stagingWatchFolder,
+    this.watchFolderAutoPoll = false,
   }) : browserDimensions =
            browserDimensions ??
            <BrowserDimensionDto>[
@@ -54,6 +56,8 @@ class UiPrefs {
   final bool showBrowser;
   final bool showInspector;
   final ThemeMode themeMode;
+  final String? stagingWatchFolder;
+  final bool watchFolderAutoPoll;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'lastLibraryRoot': lastLibraryRoot,
@@ -67,6 +71,8 @@ class UiPrefs {
     'showBrowser': showBrowser,
     'showInspector': showInspector,
     'themeMode': themeMode.name,
+    'stagingWatchFolder': stagingWatchFolder,
+    'watchFolderAutoPoll': watchFolderAutoPoll,
   };
 
   factory UiPrefs.fromJson(Map<String, dynamic> json) {
@@ -127,6 +133,12 @@ class UiPrefs {
       _ => ThemeMode.dark,
     };
 
+    final rawWatch = json['stagingWatchFolder'];
+    final stagingWatchFolder =
+        (rawWatch is String && rawWatch.trim().isNotEmpty)
+            ? rawWatch.trim()
+            : null;
+
     return UiPrefs(
       lastLibraryRoot: lastRoot,
       browserDimensions: dims,
@@ -139,6 +151,8 @@ class UiPrefs {
       showBrowser: boolOr('showBrowser', true),
       showInspector: boolOr('showInspector', true),
       themeMode: themeMode,
+      stagingWatchFolder: stagingWatchFolder,
+      watchFolderAutoPoll: boolOr('watchFolderAutoPoll', false),
     );
   }
 }

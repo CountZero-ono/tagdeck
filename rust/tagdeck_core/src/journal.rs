@@ -1,5 +1,6 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::path::Path;
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -9,8 +10,8 @@ use crate::db::{unix_now_secs, LibraryDb};
 use crate::error::{Result, TagDeckError};
 use crate::model::{FieldPatch, TagPatch, TrackMetadata};
 use crate::path_engine::{
-    is_case_only_rename, is_distinct_existing_target, normalize_rel_path_str, safe_rename,
-    CollisionPolicy, LibraryConfig,
+    is_case_only_rename, is_distinct_existing_target, normalize_rel_path_str,
+    render_auto_file_rel_path, safe_rename, CollisionPolicy, LibraryConfig, SanitizeOptions,
 };
 use crate::scanner::stat_tuple;
 use crate::tagging::{write_track_patch, TagWriteOptions};
@@ -44,6 +45,8 @@ pub struct BatchPlan {
     pub description: String,
     pub operations: Vec<BatchOperation>,
     pub warnings: Vec<String>,
+    #[serde(default)]
+    pub blocking_issues: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +170,7 @@ pub fn plan_tag_batch(
         description: description.into(),
         operations,
         warnings,
+        blocking_issues: Vec::new(),
     })
 }
 
@@ -271,6 +275,7 @@ pub fn plan_clean_whitespace_batch(
         description: description.into(),
         operations,
         warnings,
+        blocking_issues: Vec::new(),
     })
 }
 
@@ -340,6 +345,203 @@ pub fn plan_move_batch(
         description: description.into(),
         operations,
         warnings,
+        blocking_issues: Vec::new(),
+    })
+}
+
+/// Plans atomic auto-filing moves using `render_auto_file_rel_path()`, collecting all
+/// existing-target and intra-batch destination collisions into `blocking_issues` instead of
+/// failing fast on the first collision.
+pub fn plan_auto_file_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+    sanitize_opts: &SanitizeOptions,
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+    let mut blocking_issues = Vec::new();
+    let mut planned_targets: HashMap<String, String> = HashMap::new();
+
+    for &track_id in track_ids {
+        let track = db.get_track_by_id(track_id)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+        })?;
+
+        let src_abs = config.resolve_rel_path(&track.rel_path)?;
+        if !src_abs.exists() {
+            blocking_issues.push(format!("Source file missing on disk: '{}'", track.rel_path));
+            continue;
+        }
+
+        let ext = Path::new(&track.rel_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
+        let rendered = render_auto_file_rel_path(&track.metadata, ext, sanitize_opts);
+        let target_rel = normalize_rel_path_str(&rendered)?;
+        let dst_abs = config.resolve_rel_path(&target_rel)?;
+
+        if src_abs == dst_abs {
+            warnings.push(format!("Already filed: '{}'", track.rel_path));
+            continue;
+        }
+
+        if is_distinct_existing_target(&src_abs, &dst_abs) {
+            blocking_issues.push(format!(
+                "Target already exists on disk: '{}' -> '{}'",
+                track.rel_path, target_rel
+            ));
+            continue;
+        }
+
+        let target_key = target_rel.to_lowercase();
+        if let Some(prev_src) = planned_targets.get(&target_key) {
+            blocking_issues.push(format!(
+                "Duplicate target path in batch: '{}' -> '{}' (conflicts with '{}')",
+                track.rel_path, target_rel, prev_src
+            ));
+            continue;
+        }
+        planned_targets.insert(target_key, track.rel_path.clone());
+
+        operations.push(BatchOperation::Move(PlannedMoveOp {
+            track_id,
+            from_rel_path: track.rel_path,
+            to_rel_path: target_rel,
+            case_only: is_case_only_rename(&src_abs, &dst_abs),
+        }));
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: description.into(),
+        operations,
+        warnings,
+        blocking_issues,
+    })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoxSetDiscSpec {
+    pub disc_number: u32,
+    pub disc_subtitle: Option<String>,
+    pub track_ids: Vec<i64>,
+    pub set_total_tracks: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoxSetBatchSpec {
+    pub box_title: String,
+    pub grouping: Option<String>,
+    pub album_artist: Option<String>,
+    pub composer: Option<String>,
+    pub conductor: Option<String>,
+    pub orchestra: Option<String>,
+    pub genre: Option<String>,
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    pub year: Option<i32>,
+    pub total_discs: u32,
+    pub discs: Vec<BoxSetDiscSpec>,
+    pub description: String,
+}
+
+fn opt_str_patch(v: &Option<String>) -> FieldPatch<String> {
+    match v.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => FieldPatch::Set(s.to_string()),
+        None => FieldPatch::Keep,
+    }
+}
+
+/// Plans a single atomic journal batch applying Box Set metadata (`ALBUM`, `TOTALDISCS`,
+/// optional box-level fields without clobbering mixed fields when blank, plus per-disc
+/// `DISCNUMBER`, `DISCSUBTITLE`, and optional `TOTALTRACKS`).
+pub fn plan_box_set_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    spec: &BoxSetBatchSpec,
+) -> Result<BatchPlan> {
+    let box_title = spec.box_title.trim();
+    if box_title.is_empty() {
+        return Err(TagDeckError::InvalidConfig(
+            "Box Set title (ALBUM) cannot be empty".to_string(),
+        ));
+    }
+    if spec.total_discs == 0 {
+        return Err(TagDeckError::InvalidConfig(
+            "Total discs must be at least 1".to_string(),
+        ));
+    }
+
+    let mut seen_tracks = HashSet::new();
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+
+    for disc in &spec.discs {
+        let disc_patch = TagPatch {
+            album: FieldPatch::Set(box_title.to_string()),
+            grouping: opt_str_patch(&spec.grouping),
+            album_artist: opt_str_patch(&spec.album_artist),
+            composer: opt_str_patch(&spec.composer),
+            conductor: opt_str_patch(&spec.conductor),
+            orchestra: opt_str_patch(&spec.orchestra),
+            genre: opt_str_patch(&spec.genre),
+            label: opt_str_patch(&spec.label),
+            catalog_number: opt_str_patch(&spec.catalog_number),
+            year: spec.year.map(FieldPatch::Set).unwrap_or(FieldPatch::Keep),
+            total_discs: FieldPatch::Set(spec.total_discs),
+            disc_number: FieldPatch::Set(disc.disc_number),
+            disc_subtitle: opt_str_patch(&disc.disc_subtitle),
+            total_tracks: if disc.set_total_tracks {
+                FieldPatch::Set(disc.track_ids.len() as u32)
+            } else {
+                FieldPatch::Keep
+            },
+            ..TagPatch::default()
+        };
+
+        for &track_id in &disc.track_ids {
+            if !seen_tracks.insert(track_id) {
+                return Err(TagDeckError::InvalidConfig(format!(
+                    "Duplicate track id {track_id} across Box Set discs"
+                )));
+            }
+
+            let track = db.get_track_by_id(track_id)?.ok_or_else(|| {
+                TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+            })?;
+            let abs_path = config.resolve_rel_path(&track.rel_path)?;
+            if !abs_path.exists() {
+                return Err(TagDeckError::Io(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    format!("Track file missing on disk: {}", abs_path.display()),
+                )));
+            }
+
+            let after = disc_patch.apply_to(&track.metadata);
+            if after == track.metadata {
+                warnings.push(format!("No-op box set edit skipped for '{}'", track.rel_path));
+                continue;
+            }
+
+            operations.push(BatchOperation::Tag(Box::new(PlannedTagOp {
+                track_id,
+                rel_path: track.rel_path,
+                before: track.metadata,
+                after,
+                patch: disc_patch.clone(),
+            })));
+        }
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: spec.description.clone(),
+        operations,
+        warnings,
+        blocking_issues: Vec::new(),
     })
 }
 
@@ -349,6 +551,14 @@ pub fn commit_plan(
     plan: &BatchPlan,
     write_opts: &TagWriteOptions,
 ) -> Result<BatchCommitReport> {
+    if !plan.blocking_issues.is_empty() {
+        return Err(TagDeckError::Journal(format!(
+            "Cannot commit batch '{}' with {} blocking issue(s): {}",
+            plan.id,
+            plan.blocking_issues.len(),
+            plan.blocking_issues.join("; ")
+        )));
+    }
     let now = unix_now_secs();
     let batch_kind = infer_batch_kind(&plan.operations);
 

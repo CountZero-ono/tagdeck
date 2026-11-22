@@ -62,7 +62,21 @@ fn auto_filer_renders_single_and_multi_disc_paths() {
     };
     assert_eq!(
         render_auto_file_rel_path(&multi, ".FLAC", &opts),
-        "Claudio Abbado/Mahler - Complete Symphonies/9-04 - IV. Adagio.flac"
+        "Claudio Abbado/Mahler - Complete Symphonies/09-04 - IV. Adagio.flac"
+    );
+
+    let two_disc = TrackMetadata {
+        album_artist: Some("Glenn Gould".to_string()),
+        album: Some("Well-Tempered Clavier".to_string()),
+        title: Some("Prelude I".to_string()),
+        track_number: Some(1),
+        disc_number: Some(2),
+        total_discs: Some(2),
+        ..TrackMetadata::default()
+    };
+    assert_eq!(
+        render_auto_file_rel_path(&two_disc, ".flac", &opts),
+        "Glenn Gould/Well-Tempered Clavier/2-01 - Prelude I.flac"
     );
 }
 

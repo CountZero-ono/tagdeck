@@ -8,15 +8,19 @@ export 'package:tagdeck/src/rust/api/library.dart'
         BatchCommitReportDto,
         BatchPlanPreviewDto,
         BatchRollbackReportDto,
+        BoxSetBatchRequestDto,
+        BoxSetDiscPlanDto,
         BrowserBucketDto,
         BrowserDimensionDto,
         BrowserFilterDto,
         HygieneIssueKindDto,
         HygieneSummaryDto,
+        IngestReportDto,
         IntPatchDto,
         JournalBatchSummaryDto,
         LibraryStatusDto,
         PatchKindDto,
+        PlannedMoveDiffDto,
         PlannedTrackDiffDto,
         PlaylistDto,
         ScanProgressDto,
@@ -104,6 +108,24 @@ abstract class TagDeckBackend {
 
   Future<void> deletePlaylist({
     required int playlistId,
+  });
+
+  Future<frb.IngestReportDto> ingestPathsToStaging({
+    required List<String> sourcePaths,
+    String? playlistName,
+  });
+
+  Future<frb.IngestReportDto> scanWatchFolder({
+    required String watchDir,
+  });
+
+  Future<frb.BatchPlanPreviewDto> previewAutoFileBatch({
+    required List<int> trackIds,
+    required String description,
+  });
+
+  Future<frb.BatchPlanPreviewDto> previewBoxSetBatch({
+    required frb.BoxSetBatchRequestDto request,
   });
 }
 
@@ -227,6 +249,38 @@ class FrbTagDeckBackend implements TagDeckBackend {
   @override
   Future<void> deletePlaylist({required int playlistId}) =>
       frb.deletePlaylist(playlistId: playlistId);
+
+  @override
+  Future<frb.IngestReportDto> ingestPathsToStaging({
+    required List<String> sourcePaths,
+    String? playlistName,
+  }) =>
+      frb.ingestPathsToStaging(
+        sourcePaths: sourcePaths,
+        playlistName: playlistName,
+      );
+
+  @override
+  Future<frb.IngestReportDto> scanWatchFolder({
+    required String watchDir,
+  }) =>
+      frb.scanWatchFolder(watchDir: watchDir);
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewAutoFileBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      frb.previewAutoFileBatch(
+        trackIds: Int64List.fromList(trackIds),
+        description: description,
+      );
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewBoxSetBatch({
+    required frb.BoxSetBatchRequestDto request,
+  }) =>
+      frb.previewBoxSetBatch(request: request);
 }
 
 /// Resolves the local-SSD SQLite index path strictly in OS user app-data

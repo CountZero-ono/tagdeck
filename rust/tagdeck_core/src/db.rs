@@ -10,7 +10,7 @@ use crate::model::{
     HygieneSummary, SortDirection, TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
 };
 
-const CURRENT_SCHEMA_VERSION: i32 = 1;
+const CURRENT_SCHEMA_VERSION: i32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanIndexEntry {
@@ -245,6 +245,22 @@ impl LibraryDb {
                 CREATE INDEX IF NOT EXISTS idx_journal_entries_batch ON journal_entries(batch_id, seq);
                 "#,
             )?;
+        }
+
+        if version < 2 {
+            self.conn.execute_batch(
+                r#"
+                CREATE TABLE IF NOT EXISTS watch_imported (
+                    source_path TEXT PRIMARY KEY,
+                    file_size INTEGER NOT NULL,
+                    mtime_secs INTEGER NOT NULL,
+                    imported_at INTEGER NOT NULL
+                );
+                "#,
+            )?;
+        }
+
+        if version < CURRENT_SCHEMA_VERSION {
             self.conn
                 .pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
         }
@@ -790,6 +806,54 @@ impl LibraryDb {
     pub fn delete_playlist(&self, playlist_id: i64) -> Result<()> {
         self.conn
             .execute("DELETE FROM playlists WHERE id = ?1", params![playlist_id])?;
+        Ok(())
+    }
+
+    pub fn get_playlist_track_ids(&self, playlist_id: i64) -> Result<Vec<i64>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT track_id FROM playlist_tracks WHERE playlist_id = ?1 ORDER BY position ASC",
+        )?;
+        let rows = stmt.query_map(params![playlist_id], |row| row.get::<_, i64>(0))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    pub fn is_watch_file_imported(
+        &self,
+        source_path: &str,
+        file_size: u64,
+        mtime_secs: i64,
+    ) -> Result<bool> {
+        let row: Option<(i64, i64)> = self
+            .conn
+            .query_row(
+                "SELECT file_size, mtime_secs FROM watch_imported WHERE source_path = ?1",
+                params![source_path],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        Ok(row.is_some_and(|(sz, mt)| sz == file_size as i64 && mt == mtime_secs))
+    }
+
+    pub fn mark_watch_files_imported(&mut self, items: &[(String, u64, i64)]) -> Result<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let now = unix_now_secs();
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare(
+                "INSERT OR REPLACE INTO watch_imported (source_path, file_size, mtime_secs, imported_at) \
+                 VALUES (?1, ?2, ?3, ?4)",
+            )?;
+            for (path, size, mtime_secs) in items {
+                stmt.execute(params![path, *size as i64, mtime_secs, now])?;
+            }
+        }
+        tx.commit()?;
         Ok(())
     }
 

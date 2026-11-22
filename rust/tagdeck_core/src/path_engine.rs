@@ -294,11 +294,14 @@ pub fn render_auto_file_rel_path(
     let title_part = sanitize_component(raw_title, opts);
 
     let multi_disc = meta.total_discs.unwrap_or(1) > 1 || meta.disc_number.unwrap_or(1) > 1;
-    let stem = match (multi_disc, meta.disc_number, meta.track_number) {
-        (true, Some(disc), Some(track)) => format!("{disc}-{track:02} - {title_part}"),
-        (true, None, Some(track)) => format!("1-{track:02} - {title_part}"),
-        (false, _, Some(track)) => format!("{track:02} - {title_part}"),
-        (_, _, None) => title_part,
+    let pad_disc = meta.total_discs.unwrap_or(1) >= 10 || meta.disc_number.unwrap_or(1) >= 10;
+    let stem = match (multi_disc, pad_disc, meta.disc_number, meta.track_number) {
+        (true, true, Some(disc), Some(track)) => format!("{disc:02}-{track:02} - {title_part}"),
+        (true, true, None, Some(track)) => format!("01-{track:02} - {title_part}"),
+        (true, false, Some(disc), Some(track)) => format!("{disc}-{track:02} - {title_part}"),
+        (true, false, None, Some(track)) => format!("1-{track:02} - {title_part}"),
+        (false, _, _, Some(track)) => format!("{track:02} - {title_part}"),
+        (_, _, _, None) => title_part,
     };
 
     let clean_ext = extension.trim().trim_start_matches('.').to_ascii_lowercase();

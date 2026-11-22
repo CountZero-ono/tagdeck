@@ -41,6 +41,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  BoxSetBatchRequestDto dco_decode_box_autoadd_box_set_batch_request_dto(
+    dynamic raw,
+  );
+
+  @protected
   HygieneIssueKindDto dco_decode_box_autoadd_hygiene_issue_kind_dto(
     dynamic raw,
   );
@@ -64,6 +69,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_8(dynamic raw);
 
   @protected
+  BoxSetBatchRequestDto dco_decode_box_set_batch_request_dto(dynamic raw);
+
+  @protected
+  BoxSetDiscPlanDto dco_decode_box_set_disc_plan_dto(dynamic raw);
+
+  @protected
   BrowserBucketDto dco_decode_browser_bucket_dto(dynamic raw);
 
   @protected
@@ -85,6 +96,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  IngestReportDto dco_decode_ingest_report_dto(dynamic raw);
+
+  @protected
   IntPatchDto dco_decode_int_patch_dto(dynamic raw);
 
   @protected
@@ -97,6 +111,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<BoxSetDiscPlanDto> dco_decode_list_box_set_disc_plan_dto(dynamic raw);
+
+  @protected
   List<BrowserBucketDto> dco_decode_list_browser_bucket_dto(dynamic raw);
 
   @protected
@@ -106,6 +123,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<JournalBatchSummaryDto> dco_decode_list_journal_batch_summary_dto(
     dynamic raw,
   );
+
+  @protected
+  List<PlannedMoveDiffDto> dco_decode_list_planned_move_diff_dto(dynamic raw);
 
   @protected
   List<PlannedTrackDiffDto> dco_decode_list_planned_track_diff_dto(dynamic raw);
@@ -153,6 +173,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PatchKindDto dco_decode_patch_kind_dto(dynamic raw);
+
+  @protected
+  PlannedMoveDiffDto dco_decode_planned_move_diff_dto(dynamic raw);
 
   @protected
   PlannedTrackDiffDto dco_decode_planned_track_diff_dto(dynamic raw);
@@ -233,6 +256,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  BoxSetBatchRequestDto sse_decode_box_autoadd_box_set_batch_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   HygieneIssueKindDto sse_decode_box_autoadd_hygiene_issue_kind_dto(
     SseDeserializer deserializer,
   );
@@ -258,6 +286,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
+
+  @protected
+  BoxSetBatchRequestDto sse_decode_box_set_batch_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BoxSetDiscPlanDto sse_decode_box_set_disc_plan_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BrowserBucketDto sse_decode_browser_bucket_dto(SseDeserializer deserializer);
@@ -287,6 +325,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  IngestReportDto sse_decode_ingest_report_dto(SseDeserializer deserializer);
+
+  @protected
   IntPatchDto sse_decode_int_patch_dto(SseDeserializer deserializer);
 
   @protected
@@ -301,6 +342,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<BoxSetDiscPlanDto> sse_decode_list_box_set_disc_plan_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<BrowserBucketDto> sse_decode_list_browser_bucket_dto(
     SseDeserializer deserializer,
   );
@@ -312,6 +358,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<JournalBatchSummaryDto> sse_decode_list_journal_batch_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PlannedMoveDiffDto> sse_decode_list_planned_move_diff_dto(
     SseDeserializer deserializer,
   );
 
@@ -365,6 +416,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PatchKindDto sse_decode_patch_kind_dto(SseDeserializer deserializer);
+
+  @protected
+  PlannedMoveDiffDto sse_decode_planned_move_diff_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PlannedTrackDiffDto sse_decode_planned_track_diff_dto(
@@ -452,6 +508,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_box_set_batch_request_dto(
+    BoxSetBatchRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_hygiene_issue_kind_dto(
     HygieneIssueKindDto self,
     SseSerializer serializer,
@@ -483,6 +545,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_set_batch_request_dto(
+    BoxSetBatchRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_set_disc_plan_dto(
+    BoxSetDiscPlanDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_browser_bucket_dto(
@@ -521,6 +595,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ingest_report_dto(
+    IngestReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_int_patch_dto(IntPatchDto self, SseSerializer serializer);
 
   @protected
@@ -539,6 +619,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_box_set_disc_plan_dto(
+    List<BoxSetDiscPlanDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_browser_bucket_dto(
     List<BrowserBucketDto> self,
     SseSerializer serializer,
@@ -553,6 +639,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_journal_batch_summary_dto(
     List<JournalBatchSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_planned_move_diff_dto(
+    List<PlannedMoveDiffDto> self,
     SseSerializer serializer,
   );
 
@@ -630,6 +722,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_patch_kind_dto(PatchKindDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_planned_move_diff_dto(
+    PlannedMoveDiffDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_planned_track_diff_dto(

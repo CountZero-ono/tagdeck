@@ -1,0 +1,354 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tagdeck/main.dart';
+import 'package:tagdeck/state/box_set_model.dart';
+import 'package:tagdeck/state/library_controller.dart';
+import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/state/ui_prefs.dart';
+import 'package:tagdeck/widgets/box_set_wizard_dialog.dart';
+import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
+
+class _Phase3FakeBackend implements TagDeckBackend {
+  final List<TrackRowDto> tracks = <TrackRowDto>[
+    TrackRowDto(
+      id: 101,
+      relPath: '.tagdeck_staging/MahlerBox/CD 10 - Das Lied/01.flac',
+      inStaging: true,
+      format: 'FLAC',
+      durationMs: BigInt.from(310000),
+      fileSize: BigInt.from(30000000),
+      title: 'Das Trinklied',
+      artist: 'Berliner Philharmoniker',
+      composer: 'Gustav Mahler',
+      trackNumber: 1,
+      hasArtwork: false,
+      artworkCount: 0,
+    ),
+    TrackRowDto(
+      id: 102,
+      relPath: '.tagdeck_staging/MahlerBox/CD 2 - Symphony No. 2/01.flac',
+      inStaging: true,
+      format: 'FLAC',
+      durationMs: BigInt.from(400000),
+      fileSize: BigInt.from(36000000),
+      title: 'Allegro maestoso',
+      artist: 'Berliner Philharmoniker',
+      composer: 'Gustav Mahler',
+      trackNumber: 1,
+      hasArtwork: false,
+      artworkCount: 0,
+    ),
+  ];
+
+  BoxSetBatchRequestDto? lastBoxSetRequest;
+  String? lastCommittedPlanId;
+
+  @override
+  Future<LibraryStatusDto> openLibrary({
+    required String localLibraryRoot,
+    required String dbPath,
+    String? serverLibraryRoot,
+  }) async =>
+      LibraryStatusDto(
+        localLibraryRoot: localLibraryRoot,
+        dbPath: dbPath,
+        serverLibraryRoot: serverLibraryRoot,
+        totalTracks: BigInt.from(tracks.length),
+        stagingTracks: BigInt.from(tracks.length),
+      );
+
+  @override
+  Future<LibraryStatusDto> getLibraryStatus() async => LibraryStatusDto(
+        localLibraryRoot: '/tmp/fake_lib',
+        dbPath: '/tmp/fake.sqlite',
+        totalTracks: BigInt.from(tracks.length),
+        stagingTracks: BigInt.from(tracks.length),
+      );
+
+  @override
+  Future<ScanReportDto> scanLibraryIncremental({
+    required bool includeStaging,
+  }) async =>
+      ScanReportDto(
+        scannedFiles: BigInt.from(tracks.length),
+        added: BigInt.from(tracks.length),
+        updated: BigInt.zero,
+        unchanged: BigInt.zero,
+        removed: BigInt.zero,
+        filesOpened: BigInt.from(tracks.length),
+        errorCount: BigInt.zero,
+        firstErrors: const <String>[],
+        elapsedMs: BigInt.from(2),
+      );
+
+  @override
+  ScanProgressDto getScanProgress() => ScanProgressDto(
+        active: false,
+        phase: 'done',
+        discovered: BigInt.from(tracks.length),
+        totalToRead: BigInt.zero,
+        processed: BigInt.zero,
+        unchanged: BigInt.from(tracks.length),
+        added: BigInt.zero,
+        updated: BigInt.zero,
+        elapsedMs: BigInt.zero,
+      );
+
+  @override
+  Future<List<BrowserBucketDto>> queryBrowserPane({
+    required BrowserDimensionDto target,
+    required List<BrowserFilterDto> upstreamFilters,
+    String? searchFts,
+    int? playlistId,
+    required bool includeStaging,
+    HygieneIssueKindDto? hygieneFilter,
+  }) async =>
+      const <BrowserBucketDto>[];
+
+  @override
+  Future<HygieneSummaryDto> queryHygieneSummary({
+    required bool includeStaging,
+  }) async =>
+      HygieneSummaryDto(
+        leadingTrailingWhitespace: BigInt.zero,
+        doubleSpaces: BigInt.zero,
+        duplicateArtistVariants: BigInt.zero,
+        missingTitle: BigInt.zero,
+        missingArtist: BigInt.zero,
+        missingGenre: BigInt.zero,
+        missingTrackNumber: BigInt.zero,
+        missingYear: BigInt.zero,
+      );
+
+  @override
+  Future<TrackPageDto> queryTracksPage({required TrackQueryDto query}) async =>
+      TrackPageDto(totalCount: BigInt.from(tracks.length), tracks: tracks);
+
+  @override
+  Future<List<TrackRowDto>> getTracksByIds({
+    required List<int> trackIds,
+  }) async =>
+      tracks.where((t) => trackIds.contains(t.id)).toList();
+
+  @override
+  Future<BatchPlanPreviewDto> previewBoxSetBatch({
+    required BoxSetBatchRequestDto request,
+  }) async {
+    lastBoxSetRequest = request;
+    return BatchPlanPreviewDto(
+      planId: 'boxset-plan-1',
+      description: request.description,
+      affectedTracks: BigInt.from(tracks.length),
+      diffs: <PlannedTrackDiffDto>[
+        PlannedTrackDiffDto(
+          trackId: 102,
+          relPath: tracks[1].relPath,
+          changes: <TagFieldDiffDto>[
+            TagFieldDiffDto(
+              field: 'Album',
+              before: null,
+              after: request.boxTitle,
+            ),
+          ],
+        ),
+      ],
+      moveDiffs: const <PlannedMoveDiffDto>[],
+      warnings: const <String>[],
+      blockingIssues: const <String>[],
+    );
+  }
+
+  @override
+  Future<BatchCommitReportDto> commitTagBatch({required String planId}) async {
+    lastCommittedPlanId = planId;
+    return BatchCommitReportDto(
+      batchId: 'batch-p3',
+      status: 'committed',
+      applied: BigInt.from(tracks.length),
+      failed: BigInt.zero,
+      inPlaceFlacWrites: BigInt.from(tracks.length),
+      errors: const <String>[],
+    );
+  }
+
+  @override
+  Future<BatchPlanPreviewDto> previewTagBatch({
+    required List<int> trackIds,
+    required TagPatchDto patch,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
+    List<int>? trackIds,
+    bool collapseDoubleSpaces = false,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<BatchPlanPreviewDto> previewAutoFileBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> discardTagPlan({required String planId}) async {}
+
+  @override
+  Future<BatchRollbackReportDto> rollbackJournalBatch({
+    required String batchId,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<JournalBatchSummaryDto>> listJournalBatches({
+    required int limit,
+  }) async =>
+      const <JournalBatchSummaryDto>[];
+
+  @override
+  Future<List<PlaylistDto>> listPlaylists() async => <PlaylistDto>[
+        PlaylistDto(
+          id: 7,
+          name: 'MahlerBox',
+          isStaging: true,
+          trackCount: BigInt.from(tracks.length),
+        ),
+      ];
+
+  @override
+  Future<PlaylistDto> createPlaylist({
+    required String name,
+    required bool isStaging,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> deletePlaylist({required int playlistId}) async {}
+
+  @override
+  Future<IngestReportDto> ingestPathsToStaging({
+    required List<String> sourcePaths,
+    String? playlistName,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<IngestReportDto> scanWatchFolder({required String watchDir}) =>
+      throw UnimplementedError();
+}
+
+void main() {
+  test('BoxSetDraft sorts folders naturally (CD 2 < CD 10) and strips disc prefixes', () {
+    final rows = _Phase3FakeBackend().tracks;
+    final draft = BoxSetDraft.fromTracks(rows);
+
+    expect(draft.discs.length, 2);
+    expect(draft.discs[0].discNumber, 1);
+    expect(draft.discs[0].sourceFolder, 'CD 2 - Symphony No. 2');
+    expect(draft.discs[0].subtitle, 'Symphony No. 2');
+    expect(draft.discs[1].discNumber, 2);
+    expect(draft.discs[1].sourceFolder, 'CD 10 - Das Lied');
+    expect(draft.discs[1].subtitle, 'Das Lied');
+    expect(draft.composer, 'Gustav Mahler');
+    expect(draft.boxTitle, 'MahlerBox');
+    expect(draft.validate(), isNull);
+  });
+
+  test('UiPrefs round-trips stagingWatchFolder and watchFolderAutoPoll', () {
+    final prefs = UiPrefs(
+      stagingWatchFolder: '/home/tester/IncomingMusic',
+      watchFolderAutoPoll: true,
+    );
+    final decoded = UiPrefs.fromJson(prefs.toJson());
+    expect(decoded.stagingWatchFolder, '/home/tester/IncomingMusic');
+    expect(decoded.watchFolderAutoPoll, isTrue);
+  });
+
+  testWidgets('DryRunPreviewDialog displays move diffs and blocks commit on collisions', (
+    WidgetTester tester,
+  ) async {
+    final blockedPreview = BatchPlanPreviewDto(
+      planId: 'move-1',
+      description: 'Auto-file Staging tracks',
+      affectedTracks: BigInt.from(1),
+      diffs: const <PlannedTrackDiffDto>[],
+      moveDiffs: <PlannedMoveDiffDto>[
+        PlannedMoveDiffDto(
+          trackId: 1,
+          fromRelPath: '.tagdeck_staging/Box/01.flac',
+          toRelPath: 'Artist/Box/1-01 - Aria.flac',
+          caseOnly: false,
+          leavesStaging: true,
+        ),
+      ],
+      warnings: const <String>[],
+      blockingIssues: const <String>[
+        'Target already exists on disk: .tagdeck_staging/Box/02.flac -> Artist/Box/1-02.flac',
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DryRunPreviewDialog(preview: blockedPreview)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('MOVE'), findsOneWidget);
+    expect(find.text('LEAVES STAGING'), findsOneWidget);
+    expect(find.textContaining('Blocked'), findsOneWidget);
+
+    final commitBtn = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Commit Moves'),
+    );
+    expect(commitBtn.onPressed, isNull);
+  });
+
+  testWidgets('BoxSetWizardDialog previews and commits box set plan from staging view', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = _Phase3FakeBackend();
+    final controller = LibraryController(
+      backend: backend,
+      dbPathResolver: () => '/tmp/tagdeck_p3_test.sqlite',
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(home: TagDeckWorkspace(controller: controller)),
+    );
+    await controller.openCachedLibrary('/tmp/fake_lib');
+    await controller.setViewSource(LibraryViewSource.staging);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('staging-boxset-btn')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('staging-boxset-btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BoxSetWizardDialog), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('boxset-title')),
+      'Mahler: Complete Edition',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('boxset-preview-btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DryRunPreviewDialog), findsOneWidget);
+    await tester.tap(find.text('Commit Changes'));
+    await tester.pumpAndSettle();
+
+    expect(backend.lastBoxSetRequest?.boxTitle, 'Mahler: Complete Edition');
+    expect(backend.lastBoxSetRequest?.discs.length, 2);
+    expect(backend.lastCommittedPlanId, 'boxset-plan-1');
+  });
+}

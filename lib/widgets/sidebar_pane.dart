@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:desktop_drop/desktop_drop.dart' as dd;
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/library_controller.dart';
@@ -12,13 +10,15 @@ class SidebarPane extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onOpenFolder,
-    required this.onFolderDropped,
+    required this.onPathsDropped,
+    required this.onImportToStaging,
     required this.onRescan,
   });
 
   final LibraryController controller;
   final VoidCallback onOpenFolder;
-  final ValueChanged<String> onFolderDropped;
+  final ValueChanged<List<String>> onPathsDropped;
+  final VoidCallback onImportToStaging;
   final VoidCallback onRescan;
 
   @override
@@ -158,6 +158,18 @@ class _SidebarPaneState extends State<SidebarPane> {
                   ),
                   const Spacer(),
                   IconButton(
+                    key: const ValueKey('import-staging-btn'),
+                    tooltip: 'Import Folder to Staging',
+                    onPressed: status == null ? null : widget.onImportToStaging,
+                    icon: const Icon(
+                      Icons.drive_folder_upload_outlined,
+                      size: 15,
+                    ),
+                    constraints:
+                        const BoxConstraints(minWidth: 22, minHeight: 22),
+                    padding: EdgeInsets.zero,
+                  ),
+                  IconButton(
                     tooltip: 'New Playlist',
                     onPressed: status == null ? null : _promptCreatePlaylist,
                     icon: const Icon(Icons.add, size: 15),
@@ -174,11 +186,12 @@ class _SidebarPaneState extends State<SidebarPane> {
                 onDragExited: (_) => setState(() => _dropHovering = false),
                 onDragDone: (details) {
                   setState(() => _dropHovering = false);
-                  for (final file in details.files) {
-                    if (FileSystemEntity.isDirectorySync(file.path)) {
-                      widget.onFolderDropped(file.path);
-                      break;
-                    }
+                  final paths = details.files
+                      .map((f) => f.path)
+                      .where((p) => p.isNotEmpty)
+                      .toList();
+                  if (paths.isNotEmpty) {
+                    widget.onPathsDropped(paths);
                   }
                 },
                 child: Container(
@@ -198,8 +211,12 @@ class _SidebarPaneState extends State<SidebarPane> {
                             padding: const EdgeInsets.all(12),
                             child: Text(
                               _dropHovering
-                                  ? 'Drop folder to open library'
-                                  : 'Drop a folder here\nor click + to create a playlist',
+                                  ? (c.hasOpenLibrary
+                                        ? 'Drop folder/files to import into Staging'
+                                        : 'Drop folder to open library')
+                                  : (c.hasOpenLibrary
+                                        ? 'Drop folder here to import to Staging\nor click + to create a playlist'
+                                        : 'Drop a folder here\nor click + to create a playlist'),
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 11.5,

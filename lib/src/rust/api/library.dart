@@ -8,8 +8,8 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`, `ScanActiveGuard`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<LibraryStatusDto> openLibrary({
   required String localLibraryRoot,
@@ -78,6 +78,29 @@ Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
   collapseDoubleSpaces: collapseDoubleSpaces,
   description: description,
 );
+
+Future<IngestReportDto> ingestPathsToStaging({
+  required List<String> sourcePaths,
+  String? playlistName,
+}) => RustLib.instance.api.crateApiLibraryIngestPathsToStaging(
+  sourcePaths: sourcePaths,
+  playlistName: playlistName,
+);
+
+Future<IngestReportDto> scanWatchFolder({required String watchDir}) =>
+    RustLib.instance.api.crateApiLibraryScanWatchFolder(watchDir: watchDir);
+
+Future<BatchPlanPreviewDto> previewAutoFileBatch({
+  required Int64List trackIds,
+  required String description,
+}) => RustLib.instance.api.crateApiLibraryPreviewAutoFileBatch(
+  trackIds: trackIds,
+  description: description,
+);
+
+Future<BatchPlanPreviewDto> previewBoxSetBatch({
+  required BoxSetBatchRequestDto request,
+}) => RustLib.instance.api.crateApiLibraryPreviewBoxSetBatch(request: request);
 
 Future<BatchCommitReportDto> commitTagBatch({required String planId}) =>
     RustLib.instance.api.crateApiLibraryCommitTagBatch(planId: planId);
@@ -151,14 +174,18 @@ class BatchPlanPreviewDto {
   final String description;
   final BigInt affectedTracks;
   final List<PlannedTrackDiffDto> diffs;
+  final List<PlannedMoveDiffDto> moveDiffs;
   final List<String> warnings;
+  final List<String> blockingIssues;
 
   const BatchPlanPreviewDto({
     required this.planId,
     required this.description,
     required this.affectedTracks,
     required this.diffs,
+    required this.moveDiffs,
     required this.warnings,
+    required this.blockingIssues,
   });
 
   @override
@@ -167,7 +194,9 @@ class BatchPlanPreviewDto {
       description.hashCode ^
       affectedTracks.hashCode ^
       diffs.hashCode ^
-      warnings.hashCode;
+      moveDiffs.hashCode ^
+      warnings.hashCode ^
+      blockingIssues.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -178,7 +207,9 @@ class BatchPlanPreviewDto {
           description == other.description &&
           affectedTracks == other.affectedTracks &&
           diffs == other.diffs &&
-          warnings == other.warnings;
+          moveDiffs == other.moveDiffs &&
+          warnings == other.warnings &&
+          blockingIssues == other.blockingIssues;
 }
 
 class BatchRollbackReportDto {
@@ -210,6 +241,104 @@ class BatchRollbackReportDto {
           rolledBack == other.rolledBack &&
           failed == other.failed &&
           errors == other.errors;
+}
+
+class BoxSetBatchRequestDto {
+  final String boxTitle;
+  final String? grouping;
+  final String? albumArtist;
+  final String? composer;
+  final String? conductor;
+  final String? orchestra;
+  final String? genre;
+  final String? label;
+  final String? catalogNumber;
+  final int? year;
+  final int totalDiscs;
+  final List<BoxSetDiscPlanDto> discs;
+  final String description;
+
+  const BoxSetBatchRequestDto({
+    required this.boxTitle,
+    this.grouping,
+    this.albumArtist,
+    this.composer,
+    this.conductor,
+    this.orchestra,
+    this.genre,
+    this.label,
+    this.catalogNumber,
+    this.year,
+    required this.totalDiscs,
+    required this.discs,
+    required this.description,
+  });
+
+  @override
+  int get hashCode =>
+      boxTitle.hashCode ^
+      grouping.hashCode ^
+      albumArtist.hashCode ^
+      composer.hashCode ^
+      conductor.hashCode ^
+      orchestra.hashCode ^
+      genre.hashCode ^
+      label.hashCode ^
+      catalogNumber.hashCode ^
+      year.hashCode ^
+      totalDiscs.hashCode ^
+      discs.hashCode ^
+      description.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BoxSetBatchRequestDto &&
+          runtimeType == other.runtimeType &&
+          boxTitle == other.boxTitle &&
+          grouping == other.grouping &&
+          albumArtist == other.albumArtist &&
+          composer == other.composer &&
+          conductor == other.conductor &&
+          orchestra == other.orchestra &&
+          genre == other.genre &&
+          label == other.label &&
+          catalogNumber == other.catalogNumber &&
+          year == other.year &&
+          totalDiscs == other.totalDiscs &&
+          discs == other.discs &&
+          description == other.description;
+}
+
+class BoxSetDiscPlanDto {
+  final int discNumber;
+  final String? discSubtitle;
+  final Int64List trackIds;
+  final bool setTotalTracks;
+
+  const BoxSetDiscPlanDto({
+    required this.discNumber,
+    this.discSubtitle,
+    required this.trackIds,
+    required this.setTotalTracks,
+  });
+
+  @override
+  int get hashCode =>
+      discNumber.hashCode ^
+      discSubtitle.hashCode ^
+      trackIds.hashCode ^
+      setTotalTracks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BoxSetDiscPlanDto &&
+          runtimeType == other.runtimeType &&
+          discNumber == other.discNumber &&
+          discSubtitle == other.discSubtitle &&
+          trackIds == other.trackIds &&
+          setTotalTracks == other.setTotalTracks;
 }
 
 class BrowserBucketDto {
@@ -326,6 +455,49 @@ class HygieneSummaryDto {
           missingYear == other.missingYear;
 }
 
+class IngestReportDto {
+  final PlatformInt64? playlistId;
+  final String? playlistName;
+  final String? stagingRelDir;
+  final BigInt importedCount;
+  final BigInt skippedCount;
+  final BigInt errorCount;
+  final List<String> firstErrors;
+
+  const IngestReportDto({
+    this.playlistId,
+    this.playlistName,
+    this.stagingRelDir,
+    required this.importedCount,
+    required this.skippedCount,
+    required this.errorCount,
+    required this.firstErrors,
+  });
+
+  @override
+  int get hashCode =>
+      playlistId.hashCode ^
+      playlistName.hashCode ^
+      stagingRelDir.hashCode ^
+      importedCount.hashCode ^
+      skippedCount.hashCode ^
+      errorCount.hashCode ^
+      firstErrors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IngestReportDto &&
+          runtimeType == other.runtimeType &&
+          playlistId == other.playlistId &&
+          playlistName == other.playlistName &&
+          stagingRelDir == other.stagingRelDir &&
+          importedCount == other.importedCount &&
+          skippedCount == other.skippedCount &&
+          errorCount == other.errorCount &&
+          firstErrors == other.firstErrors;
+}
+
 class IntPatchDto {
   final PatchKindDto kind;
   final int? value;
@@ -419,6 +591,41 @@ class LibraryStatusDto {
 }
 
 enum PatchKindDto { keep, set_, clear }
+
+class PlannedMoveDiffDto {
+  final PlatformInt64 trackId;
+  final String fromRelPath;
+  final String toRelPath;
+  final bool caseOnly;
+  final bool leavesStaging;
+
+  const PlannedMoveDiffDto({
+    required this.trackId,
+    required this.fromRelPath,
+    required this.toRelPath,
+    required this.caseOnly,
+    required this.leavesStaging,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      fromRelPath.hashCode ^
+      toRelPath.hashCode ^
+      caseOnly.hashCode ^
+      leavesStaging.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlannedMoveDiffDto &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          fromRelPath == other.fromRelPath &&
+          toRelPath == other.toRelPath &&
+          caseOnly == other.caseOnly &&
+          leavesStaging == other.leavesStaging;
+}
 
 class PlannedTrackDiffDto {
   final PlatformInt64 trackId;

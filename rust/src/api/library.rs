@@ -1,13 +1,16 @@
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use tagdeck_core::{
-    commit_plan, list_journal_batches as core_list_journal_batches, plan_clean_whitespace_batch,
-    plan_tag_batch, rollback_batch, scan_library, BatchOperation, BatchPlan, BrowserDimension,
-    BrowserFilter, FieldPatch, HygieneIssueKind, HygieneSummary, LibraryConfig, LibraryDb,
-    ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions, TrackMetadata, TrackQuery,
-    TrackRecord, TrackSortField,
+    commit_plan, ingest_paths_to_staging as core_ingest_paths_to_staging,
+    list_journal_batches as core_list_journal_batches, plan_auto_file_batch, plan_box_set_batch,
+    plan_clean_whitespace_batch, plan_tag_batch, rollback_batch, scan_library,
+    scan_watch_folder_to_staging as core_scan_watch_folder, BatchOperation, BatchPlan,
+    BoxSetBatchSpec, BoxSetDiscSpec, BrowserDimension, BrowserFilter, FieldPatch, HygieneIssueKind,
+    HygieneSummary, LibraryConfig, LibraryDb, SanitizeOptions, ScanOptions, ScanProgress,
+    SortDirection, TagPatch, TagWriteOptions, TrackMetadata, TrackQuery, TrackRecord,
+    TrackSortField,
 };
 
 const MAX_CACHED_PLANS: usize = 16;
@@ -511,12 +514,59 @@ pub struct PlannedTrackDiffDto {
 }
 
 #[derive(Debug, Clone)]
+pub struct PlannedMoveDiffDto {
+    pub track_id: i64,
+    pub from_rel_path: String,
+    pub to_rel_path: String,
+    pub case_only: bool,
+    pub leaves_staging: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct BatchPlanPreviewDto {
     pub plan_id: String,
     pub description: String,
     pub affected_tracks: u64,
     pub diffs: Vec<PlannedTrackDiffDto>,
+    pub move_diffs: Vec<PlannedMoveDiffDto>,
     pub warnings: Vec<String>,
+    pub blocking_issues: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct IngestReportDto {
+    pub playlist_id: Option<i64>,
+    pub playlist_name: Option<String>,
+    pub staging_rel_dir: Option<String>,
+    pub imported_count: u64,
+    pub skipped_count: u64,
+    pub error_count: u64,
+    pub first_errors: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BoxSetDiscPlanDto {
+    pub disc_number: u32,
+    pub disc_subtitle: Option<String>,
+    pub track_ids: Vec<i64>,
+    pub set_total_tracks: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct BoxSetBatchRequestDto {
+    pub box_title: String,
+    pub grouping: Option<String>,
+    pub album_artist: Option<String>,
+    pub composer: Option<String>,
+    pub conductor: Option<String>,
+    pub orchestra: Option<String>,
+    pub genre: Option<String>,
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    pub year: Option<i32>,
+    pub total_discs: u32,
+    pub discs: Vec<BoxSetDiscPlanDto>,
+    pub description: String,
 }
 
 #[derive(Debug, Clone)]
@@ -780,23 +830,42 @@ pub fn get_tracks_by_ids(track_ids: Vec<i64>) -> Result<Vec<TrackRowDto>, String
 }
 
 fn cache_and_build_preview(session: &mut AppSession, plan: BatchPlan) -> BatchPlanPreviewDto {
-    let mut diffs = Vec::with_capacity(plan.operations.len());
+    let mut diffs = Vec::new();
+    let mut move_diffs = Vec::new();
+    let mut unique_tracks = HashSet::new();
+
     for op in &plan.operations {
-        if let BatchOperation::Tag(t) = op {
-            diffs.push(PlannedTrackDiffDto {
-                track_id: t.track_id,
-                rel_path: t.rel_path.clone(),
-                changes: compute_metadata_diff(&t.before, &t.after),
-            });
+        match op {
+            BatchOperation::Tag(t) => {
+                unique_tracks.insert(t.track_id);
+                diffs.push(PlannedTrackDiffDto {
+                    track_id: t.track_id,
+                    rel_path: t.rel_path.clone(),
+                    changes: compute_metadata_diff(&t.before, &t.after),
+                });
+            }
+            BatchOperation::Move(m) => {
+                unique_tracks.insert(m.track_id);
+                move_diffs.push(PlannedMoveDiffDto {
+                    track_id: m.track_id,
+                    from_rel_path: m.from_rel_path.clone(),
+                    to_rel_path: m.to_rel_path.clone(),
+                    case_only: m.case_only,
+                    leaves_staging: session.config.is_in_staging(&m.from_rel_path)
+                        && !session.config.is_in_staging(&m.to_rel_path),
+                });
+            }
         }
     }
 
     let preview = BatchPlanPreviewDto {
         plan_id: plan.id.clone(),
         description: plan.description.clone(),
-        affected_tracks: diffs.len() as u64,
+        affected_tracks: unique_tracks.len() as u64,
         diffs,
+        move_diffs,
         warnings: plan.warnings.clone(),
+        blocking_issues: plan.blocking_issues.clone(),
     };
 
     session.plan_order.retain(|id| id != &plan.id);
@@ -856,6 +925,121 @@ pub fn preview_trim_whitespace_batch(
             description,
         )
         .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn ingest_paths_to_staging(
+    source_paths: Vec<String>,
+    playlist_name: Option<String>,
+) -> Result<IngestReportDto, String> {
+    with_session(|session| {
+        let paths: Vec<PathBuf> = source_paths
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        let rep = core_ingest_paths_to_staging(
+            &mut session.db,
+            &session.config,
+            &paths,
+            playlist_name.as_deref(),
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(IngestReportDto {
+            playlist_id: rep.playlist_id,
+            playlist_name: rep.playlist_name,
+            staging_rel_dir: rep.staging_rel_dir,
+            imported_count: rep.imported_count as u64,
+            skipped_count: rep.skipped_count as u64,
+            error_count: rep.errors.len() as u64,
+            first_errors: rep
+                .errors
+                .into_iter()
+                .take(10)
+                .map(|e| format!("{}: {}", e.source_path, e.message))
+                .collect(),
+        })
+    })
+}
+
+pub fn scan_watch_folder(watch_dir: String) -> Result<IngestReportDto, String> {
+    with_session(|session| {
+        let trimmed = watch_dir.trim();
+        if trimmed.is_empty() {
+            return Err("Watch folder path cannot be empty".to_string());
+        }
+        let rep = core_scan_watch_folder(
+            &mut session.db,
+            &session.config,
+            &PathBuf::from(trimmed),
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(IngestReportDto {
+            playlist_id: rep.playlist_id,
+            playlist_name: rep.playlist_name,
+            staging_rel_dir: rep.staging_rel_dir,
+            imported_count: rep.imported_count as u64,
+            skipped_count: rep.skipped_count as u64,
+            error_count: rep.errors.len() as u64,
+            first_errors: rep
+                .errors
+                .into_iter()
+                .take(10)
+                .map(|e| format!("{}: {}", e.source_path, e.message))
+                .collect(),
+        })
+    })
+}
+
+pub fn preview_auto_file_batch(
+    track_ids: Vec<i64>,
+    description: String,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let plan = plan_auto_file_batch(
+            &session.db,
+            &session.config,
+            &track_ids,
+            &SanitizeOptions::default(),
+            description,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn preview_box_set_batch(
+    request: BoxSetBatchRequestDto,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let spec = BoxSetBatchSpec {
+            box_title: request.box_title,
+            grouping: request.grouping,
+            album_artist: request.album_artist,
+            composer: request.composer,
+            conductor: request.conductor,
+            orchestra: request.orchestra,
+            genre: request.genre,
+            label: request.label,
+            catalog_number: request.catalog_number,
+            year: request.year,
+            total_discs: request.total_discs,
+            discs: request
+                .discs
+                .into_iter()
+                .map(|d| BoxSetDiscSpec {
+                    disc_number: d.disc_number,
+                    disc_subtitle: d.disc_subtitle,
+                    track_ids: d.track_ids,
+                    set_total_tracks: d.set_total_tracks,
+                })
+                .collect(),
+            description: request.description,
+        };
+        let plan =
+            plan_box_set_batch(&session.db, &session.config, &spec).map_err(|e| e.to_string())?;
         Ok(cache_and_build_preview(session, plan))
     })
 }
@@ -1198,5 +1382,86 @@ mod tests {
             value: None,
         };
         assert!(TagPatch::try_from(bad_patch).is_err());
+    }
+
+    #[test]
+    fn frb_phase3_ingest_boxset_and_autofile_flow() {
+        let lib_dir = TempDir::new().unwrap();
+        let db_dir = TempDir::new().unwrap();
+        let drop_dir = TempDir::new().unwrap();
+
+        let src = drop_dir.path().join("Karajan Box");
+        fs::create_dir_all(src.join("CD 1 - First")).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tagdeck_core/tests/fixtures/padded.flac");
+        fs::copy(fixture, src.join("CD 1 - First/01.flac")).unwrap();
+
+        open_library(
+            lib_dir.path().to_string_lossy().into_owned(),
+            db_dir.path().join("library.sqlite").to_string_lossy().into_owned(),
+            None,
+        )
+        .unwrap();
+
+        let ing = ingest_paths_to_staging(
+            vec![src.to_string_lossy().into_owned()],
+            None,
+        )
+        .unwrap();
+        assert_eq!(ing.imported_count, 1);
+        let pid = ing.playlist_id.unwrap();
+
+        let page = query_tracks_page(TrackQueryDto {
+            filters: vec![],
+            search_fts: None,
+            playlist_id: Some(pid),
+            include_staging: true,
+            staging_only: false,
+            hygiene_filter: None,
+            sort_by: TrackSortFieldDto::RelPath,
+            sort_dir: SortDirectionDto::Asc,
+            limit: 50,
+            offset: 0,
+        })
+        .unwrap();
+        let tid = page.tracks[0].id;
+
+        let box_preview = preview_box_set_batch(BoxSetBatchRequestDto {
+            box_title: "Complete Karajan".to_string(),
+            grouping: Some("DG Box".to_string()),
+            album_artist: Some("Herbert von Karajan".to_string()),
+            composer: None,
+            conductor: Some("Herbert von Karajan".to_string()),
+            orchestra: None,
+            genre: Some("Classical".to_string()),
+            label: None,
+            catalog_number: None,
+            year: Some(1977),
+            total_discs: 1,
+            discs: vec![BoxSetDiscPlanDto {
+                disc_number: 1,
+                disc_subtitle: Some("First".to_string()),
+                track_ids: vec![tid],
+                set_total_tracks: true,
+            }],
+            description: "FRB Box Set".to_string(),
+        })
+        .unwrap();
+        assert_eq!(box_preview.affected_tracks, 1);
+        assert!(box_preview.blocking_issues.is_empty());
+        commit_tag_batch(box_preview.plan_id).unwrap();
+
+        let move_preview = preview_auto_file_batch(
+            vec![tid],
+            "FRB Auto-File".to_string(),
+        )
+        .unwrap();
+        assert_eq!(move_preview.move_diffs.len(), 1);
+        assert!(move_preview.move_diffs[0].leaves_staging);
+        commit_tag_batch(move_preview.plan_id).unwrap();
+
+        let st = get_library_status().unwrap();
+        assert_eq!(st.staging_tracks, 0);
+        assert_eq!(st.total_tracks, 1);
     }
 }

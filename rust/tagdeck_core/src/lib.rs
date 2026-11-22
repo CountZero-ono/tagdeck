@@ -1,5 +1,6 @@
 pub mod db;
 pub mod error;
+pub mod ingest;
 pub mod journal;
 pub mod model;
 pub mod path_engine;
@@ -8,11 +9,15 @@ pub mod tagging;
 
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
+pub use ingest::{
+    ingest_paths_to_staging, reject_overlapping_root, scan_watch_folder_to_staging, IngestError,
+    IngestReport,
+};
 pub use journal::{
-    commit_plan, list_journal_batches, plan_clean_whitespace_batch, plan_move_batch,
-    plan_tag_batch, plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation,
-    BatchPlan, BatchRollbackReport, BatchStatus, JournalBatchSummary, OpFailure, PlannedMoveOp,
-    PlannedTagOp,
+    commit_plan, list_journal_batches, plan_auto_file_batch, plan_box_set_batch,
+    plan_clean_whitespace_batch, plan_move_batch, plan_tag_batch, plan_trim_whitespace_batch,
+    rollback_batch, BatchCommitReport, BatchOperation, BatchPlan, BatchRollbackReport, BatchStatus,
+    BoxSetBatchSpec, BoxSetDiscSpec, JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
 };
 pub use model::{
     AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, FieldPatch,

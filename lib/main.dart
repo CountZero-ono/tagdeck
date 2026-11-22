@@ -9,6 +9,7 @@ import 'package:tagdeck/state/tagdeck_backend.dart';
 import 'package:tagdeck/state/ui_prefs.dart';
 import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
+import 'package:tagdeck/widgets/box_set_wizard_dialog.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
@@ -114,6 +115,175 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     }
   }
 
+  Future<void> _handlePathsDropped(List<String> paths) async {
+    final c = widget.controller;
+    if (!c.hasOpenLibrary) {
+      for (final path in paths) {
+        if (Directory(path).existsSync()) {
+          await c.openAndScanLibrary(path);
+          break;
+        }
+      }
+      return;
+    }
+    await c.ingestPathsToStaging(paths);
+  }
+
+  Future<void> _pickAndImportToStaging() async {
+    final path = await getDirectoryPath(
+      confirmButtonText: 'Import to Staging',
+    );
+    if (path != null && path.isNotEmpty) {
+      await widget.controller.ingestPathsToStaging(<String>[path]);
+    }
+  }
+
+  List<TrackRowDto> _actionTargetTracks(LibraryController c) {
+    if (c.selectedTracks.isNotEmpty) return c.selectedTracks;
+    if ((c.viewSource == LibraryViewSource.staging ||
+            c.isViewingStagingPlaylist) &&
+        c.tracks.isNotEmpty) {
+      return c.tracks;
+    }
+    return const <TrackRowDto>[];
+  }
+
+  Future<void> _openBoxSetWizard() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty || !mounted) return;
+    final req = await showDialog<BoxSetBatchRequestDto>(
+      context: context,
+      builder: (_) => BoxSetWizardDialog(tracks: targetTracks),
+    );
+    if (req != null) {
+      await _runPreviewAndCommit(() => c.previewBoxSet(req));
+    }
+  }
+
+  Future<void> _previewAndCommitAutoFile() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty) return;
+    final ids = targetTracks.map((t) => t.id).toList();
+    final desc = ids.length == 1
+        ? 'Auto-file ${targetTracks.first.title ?? targetTracks.first.relPath}'
+        : 'Auto-file ${ids.length} track(s) into {Artist}/{Album}/...';
+    await _runPreviewAndCommit(
+      () => c.previewAutoFileTracks(ids, description: desc),
+    );
+  }
+
+  Future<void> _openWatchFolderDialog() async {
+    final c = widget.controller;
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final p = TagDeckPalette.of(ctx);
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: p.bgToolbar,
+            title: const Text(
+              'Staging Watch Folder',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            content: SizedBox(
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Copies new or changed audio folders into .tagdeck_staging/ as a staging playlist. '
+                    'Source files in the watch folder are never modified or deleted.',
+                    style: TextStyle(fontSize: 12, color: p.textMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: p.bgInput,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: p.borderStrong),
+                    ),
+                    child: Text(
+                      c.stagingWatchFolder ?? 'No watch folder configured',
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 11.5,
+                        color: c.stagingWatchFolder != null
+                            ? p.textPrimary
+                            : p.textFaint,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await getDirectoryPath(
+                            confirmButtonText: 'Select Watch Folder',
+                          );
+                          if (picked != null && picked.isNotEmpty) {
+                            c.setStagingWatchFolder(picked);
+                            setDialogState(() {});
+                          }
+                        },
+                        icon: const Icon(Icons.folder_open, size: 15),
+                        label: const Text('Choose Folder...'),
+                      ),
+                      const SizedBox(width: 8),
+                      if (c.stagingWatchFolder != null)
+                        TextButton(
+                          onPressed: () {
+                            c.setStagingWatchFolder(null);
+                            setDialogState(() {});
+                          },
+                          child: const Text('Clear'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      'Auto-poll watch folder every 10s while open',
+                      style: TextStyle(fontSize: 12.5),
+                    ),
+                    value: c.watchFolderAutoPoll,
+                    onChanged: c.stagingWatchFolder == null
+                        ? null
+                        : (val) {
+                            c.setWatchFolderAutoPoll(val);
+                            setDialogState(() {});
+                          },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              if (c.stagingWatchFolder != null)
+                FilledButton.tonal(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await c.checkWatchFolder();
+                  },
+                  child: const Text('Check Now'),
+                ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _presentPreviewAndCommit(BatchPlanPreviewDto preview) async {
     final c = widget.controller;
     if (!mounted) return;
@@ -123,12 +293,15 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
     if (confirmed == true) {
       final report = await c.commitPlan(preview.planId);
+      final isMoveOnly = preview.moveDiffs.isNotEmpty && preview.diffs.isEmpty;
       if (report != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Updated ${formatCount(report.applied.toInt())} track(s) '
-              '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)',
+              isMoveOnly
+                  ? 'Moved ${formatCount(report.applied.toInt())} track(s)'
+                  : 'Updated ${formatCount(report.applied.toInt())} track(s) '
+                        '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)',
             ),
             action: report.applied > BigInt.zero
                 ? SnackBarAction(
@@ -292,7 +465,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                       SidebarPane(
                         controller: c,
                         onOpenFolder: _pickAndOpenLibrary,
-                        onFolderDropped: c.openAndScanLibrary,
+                        onPathsDropped: _handlePathsDropped,
+                        onImportToStaging: _pickAndImportToStaging,
                         onRescan: c.rescanLibrary,
                       ),
                       PaneSplitter(
@@ -450,6 +624,24 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             ),
           ),
           IconButton(
+            key: const ValueKey('toolbar-boxset-btn'),
+            tooltip: 'Classical & Box Set Wizard...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _openBoxSetWizard
+                    : null,
+            icon: const Icon(Icons.library_books_outlined, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-autofile-btn'),
+            tooltip: 'Auto-File Tracks...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _previewAndCommitAutoFile
+                    : null,
+            icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+          ),
+          IconButton(
             tooltip: 'Journal & Rollback History',
             onPressed: c.hasOpenLibrary ? _showJournalDialog : null,
             icon: const Icon(Icons.history, size: 18),
@@ -590,6 +782,104 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
+  Widget? _buildStagingBanner(TagDeckPalette p, LibraryController c) {
+    final isStagingView =
+        c.viewSource == LibraryViewSource.staging || c.isViewingStagingPlaylist;
+    if (!isStagingView) return null;
+
+    final targets = _actionTargetTracks(c);
+    final activePlaylistName = c.isViewingStagingPlaylist
+        ? c.playlists
+            .firstWhere((pl) => pl.id == c.activePlaylistId)
+            .name
+        : 'Staging Quarantine';
+    final watchName = c.stagingWatchFolder == null
+        ? 'Set Watch Folder'
+        : c.stagingWatchFolder!.split(Platform.pathSeparator).last;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: p.bgPaneSubHeader,
+        border: Border(
+          bottom: BorderSide(color: p.border, width: 1),
+        ),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(Icons.inbox_outlined, size: 16, color: p.accent),
+          Text(
+            '$activePlaylistName • ${formatCount(c.totalTrackCount)} track(s)',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: p.textSecondary,
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: c.isIngesting ? null : _pickAndImportToStaging,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            icon: const Icon(Icons.drive_folder_upload_outlined, size: 14),
+            label: const Text('Import Folder...'),
+          ),
+          OutlinedButton.icon(
+            key: const ValueKey('watch-folder-btn'),
+            onPressed: _openWatchFolderDialog,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            icon: const Icon(Icons.visibility_outlined, size: 14),
+            label: Text(watchName),
+          ),
+          if (c.stagingWatchFolder != null)
+            IconButton(
+              tooltip: 'Check Watch Folder Now',
+              onPressed: c.isIngesting ? null : () => c.checkWatchFolder(),
+              icon: const Icon(Icons.sync, size: 16),
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+              padding: EdgeInsets.zero,
+            ),
+          FilledButton.tonal(
+            key: const ValueKey('staging-boxset-btn'),
+            onPressed: targets.isEmpty ? null : _openBoxSetWizard,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            child: const Text('Box Set Wizard...'),
+          ),
+          FilledButton(
+            key: const ValueKey('staging-autofile-btn'),
+            onPressed: targets.isEmpty ? null : _previewAndCommitAutoFile,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 26),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              textStyle: const TextStyle(fontSize: 11.5),
+            ),
+            child: Text(
+              c.selectedTracks.isNotEmpty
+                  ? 'Auto-File Selected (${c.selectedTracks.length})...'
+                  : 'Auto-File All...',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMainWorkspace(TagDeckPalette p, LibraryController c) {
     final table = TrackTable(
       tracks: c.tracks,
@@ -600,11 +890,13 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       onSelectionChanged: c.updateSelectionByIndices,
     );
     final hygieneBanner = _buildHygieneBanner(p, c);
-    final tableArea = hygieneBanner == null
+    final stagingBanner = _buildStagingBanner(p, c);
+    final topBanner = hygieneBanner ?? stagingBanner;
+    final tableArea = topBanner == null
         ? table
         : Column(
             children: [
-              hygieneBanner,
+              topBanner,
               Expanded(child: table),
             ],
           );

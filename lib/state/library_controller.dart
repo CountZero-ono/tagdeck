@@ -100,6 +100,8 @@ class LibraryController extends ChangeNotifier {
       sidebarWidth = prefs.sidebarWidth;
       inspectorWidth = prefs.inspectorWidth;
       themeMode = prefs.themeMode;
+      stagingWatchFolder = prefs.stagingWatchFolder;
+      watchFolderAutoPoll = prefs.watchFolderAutoPoll;
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
     } else {
       _resetPanes(standardPreset);
@@ -124,6 +126,7 @@ class LibraryController extends ChangeNotifier {
   final String? Function()? prefsPathResolver;
 
   Timer? _searchDebounce;
+  Timer? _watchTimer;
   int _refreshNonce = 0;
   bool _disposed = false;
 
@@ -132,10 +135,13 @@ class LibraryController extends ChangeNotifier {
   ScanProgressDto? liveScanProgress;
   HygieneSummaryDto? hygieneSummary;
   bool isScanning = false;
+  bool isIngesting = false;
   bool isLoading = false;
   String? errorMessage;
   String? statusBanner;
   String? lastLibraryRoot;
+  String? stagingWatchFolder;
+  bool watchFolderAutoPoll = false;
 
   // Sidebar navigation
   LibraryViewSource viewSource = LibraryViewSource.allTracks;
@@ -176,6 +182,10 @@ class LibraryController extends ChangeNotifier {
 
   bool get hasOpenLibrary => status != null;
 
+  bool get isViewingStagingPlaylist =>
+      viewSource == LibraryViewSource.playlist &&
+      playlists.any((p) => p.id == activePlaylistId && p.isStaging);
+
   TrackRowDto? get primarySelectedTrack =>
       selectedTracks.isNotEmpty ? selectedTracks.first : null;
 
@@ -190,7 +200,26 @@ class LibraryController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _searchDebounce?.cancel();
+    _watchTimer?.cancel();
     super.dispose();
+  }
+
+  void _syncWatchTimer() {
+    _watchTimer?.cancel();
+    _watchTimer = null;
+    if (watchFolderAutoPoll &&
+        stagingWatchFolder != null &&
+        hasOpenLibrary &&
+        !_disposed) {
+      _watchTimer = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) {
+          if (!isIngesting && !isScanning) {
+            checkWatchFolder(silentIfEmpty: true);
+          }
+        },
+      );
+    }
   }
 
   void savePrefs() {
@@ -210,6 +239,8 @@ class LibraryController extends ChangeNotifier {
         showBrowser: showBrowser,
         showInspector: showInspector,
         themeMode: themeMode,
+        stagingWatchFolder: stagingWatchFolder,
+        watchFolderAutoPoll: watchFolderAutoPoll,
       ),
     );
   }
@@ -297,6 +328,7 @@ class LibraryController extends ChangeNotifier {
       recentBatches = await backend.listJournalBatches(limit: 10);
       hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       await refreshAll(fromPane: 0);
+      _syncWatchTimer();
       statusBanner =
           'Loaded cached index (${formatCount(status!.totalTracks.toInt())} tracks) • Ctrl+R to rescan';
     } catch (e) {
@@ -332,6 +364,7 @@ class LibraryController extends ChangeNotifier {
       if (status!.totalTracks > BigInt.zero) {
         await refreshAll(fromPane: 0);
       }
+      _syncWatchTimer();
       await rescanLibrary();
     } catch (e) {
       errorMessage = e.toString();
@@ -802,11 +835,147 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  Future<IngestReportDto?> ingestPathsToStaging(
+    List<String> paths, {
+    String? playlistName,
+  }) async {
+    if (status == null || isIngesting || paths.isEmpty) return null;
+    isIngesting = true;
+    errorMessage = null;
+    statusBanner = 'Copying to Staging quarantine...';
+    notifyListeners();
+
+    try {
+      final report = await backend.ingestPathsToStaging(
+        sourcePaths: paths,
+        playlistName: playlistName,
+      );
+      status = await backend.getLibraryStatus();
+      playlists = await backend.listPlaylists();
+      hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
+
+      if (report.playlistId != null) {
+        statusBanner =
+            'Staged ${formatCount(report.importedCount.toInt())} track(s) in "${report.playlistName ?? 'Untitled Playlist'}"';
+        await setViewSource(
+          LibraryViewSource.playlist,
+          playlistId: report.playlistId,
+        );
+      } else {
+        statusBanner = 'No supported audio files found to stage.';
+      }
+      return report;
+    } catch (e) {
+      errorMessage = e.toString();
+      statusBanner = null;
+      notifyListeners();
+      return null;
+    } finally {
+      isIngesting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<IngestReportDto?> checkWatchFolder({bool silentIfEmpty = false}) async {
+    final watchDir = stagingWatchFolder;
+    if (status == null || watchDir == null || watchDir.isEmpty || isIngesting) {
+      return null;
+    }
+    isIngesting = true;
+    errorMessage = null;
+    if (!silentIfEmpty) {
+      statusBanner = 'Checking watch folder...';
+      notifyListeners();
+    }
+
+    try {
+      final report = await backend.scanWatchFolder(watchDir: watchDir);
+      if (report.importedCount > BigInt.zero) {
+        status = await backend.getLibraryStatus();
+        playlists = await backend.listPlaylists();
+        hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
+        statusBanner =
+            'Watch import: +${formatCount(report.importedCount.toInt())} track(s) into "${report.playlistName ?? 'Watch Import'}"';
+        if (report.playlistId != null) {
+          await setViewSource(
+            LibraryViewSource.playlist,
+            playlistId: report.playlistId,
+          );
+        }
+      } else if (!silentIfEmpty) {
+        statusBanner =
+            'Watch folder up to date (${formatCount(report.skippedCount.toInt())} already imported)';
+      }
+      return report;
+    } catch (e) {
+      if (!silentIfEmpty) {
+        errorMessage = e.toString();
+        statusBanner = null;
+      }
+      notifyListeners();
+      return null;
+    } finally {
+      isIngesting = false;
+      notifyListeners();
+    }
+  }
+
+  void setStagingWatchFolder(String? path) {
+    final trimmed = path?.trim();
+    stagingWatchFolder = (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+    if (stagingWatchFolder == null) {
+      watchFolderAutoPoll = false;
+    }
+    savePrefs();
+    _syncWatchTimer();
+    notifyListeners();
+  }
+
+  void setWatchFolderAutoPoll(bool enabled) {
+    watchFolderAutoPoll = enabled && stagingWatchFolder != null;
+    savePrefs();
+    _syncWatchTimer();
+    notifyListeners();
+  }
+
+  Future<BatchPlanPreviewDto?> previewAutoFileTracks(
+    List<int> trackIds, {
+    required String description,
+  }) async {
+    if (trackIds.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.previewAutoFileBatch(
+        trackIds: trackIds,
+        description: description,
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<BatchPlanPreviewDto?> previewBoxSet(
+    BoxSetBatchRequestDto request,
+  ) async {
+    errorMessage = null;
+    try {
+      return await backend.previewBoxSetBatch(request: request);
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<BatchCommitReportDto?> commitPlan(String planId) async {
     errorMessage = null;
     try {
       final report = await backend.commitTagBatch(planId: planId);
       lastCommittedBatchId = report.batchId;
+      status = await backend.getLibraryStatus();
+      playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
       hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       statusBanner =
@@ -835,6 +1004,8 @@ class LibraryController extends ChangeNotifier {
       if (lastCommittedBatchId == batchId) {
         lastCommittedBatchId = null;
       }
+      status = await backend.getLibraryStatus();
+      playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
       hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
       statusBanner =
