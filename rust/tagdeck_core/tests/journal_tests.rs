@@ -5,8 +5,8 @@ use tempfile::TempDir;
 
 use tagdeck_core::db::LibraryDb;
 use tagdeck_core::journal::{
-    commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch,
-    plan_trim_whitespace_batch, rollback_batch, BatchStatus,
+    commit_plan, list_journal_batches, plan_clean_whitespace_batch, plan_move_batch,
+    plan_tag_batch, plan_trim_whitespace_batch, rollback_batch, BatchStatus,
 };
 use tagdeck_core::model::{FieldPatch, TagPatch};
 use tagdeck_core::path_engine::LibraryConfig;
@@ -209,4 +209,52 @@ fn trim_whitespace_batch_commits_inplace_flac_and_rolls_back_exact_spaces() {
     let restored = read_track(&dir.path().join("dirty.flac")).unwrap().0;
     assert_eq!(restored.artist.as_deref(), Some(" Pete Rodriguez "));
     assert_eq!(restored.album.as_deref(), Some("  Chef"));
+}
+
+#[test]
+fn clean_whitespace_batch_collapses_double_spaces_and_rolls_back() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    fs::copy(fixture_path("padded.flac"), dir.path().join("dbl.flac")).unwrap();
+    write_track_patch(
+        &dir.path().join("dbl.flac"),
+        &TagPatch {
+            title: FieldPatch::Set("  I Like  It   Like That ".to_string()),
+            artist: FieldPatch::Set("Pete  Rodriguez".to_string()),
+            ..TagPatch::default()
+        },
+        &TagWriteOptions::default(),
+    )
+    .unwrap();
+
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let dirty_ids = db.list_double_space_track_ids(true).unwrap();
+    assert_eq!(dirty_ids.len(), 1);
+
+    let plan = plan_clean_whitespace_batch(
+        &db,
+        &cfg,
+        &dirty_ids,
+        true,
+        "Clean double spaces",
+    )
+    .unwrap();
+    assert_eq!(plan.operations.len(), 1);
+
+    let commit = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(commit.applied, 1);
+    assert_eq!(commit.in_place_flac_writes, 1);
+
+    let cleaned = read_track(&dir.path().join("dbl.flac")).unwrap().0;
+    assert_eq!(cleaned.title.as_deref(), Some("I Like It Like That"));
+    assert_eq!(cleaned.artist.as_deref(), Some("Pete Rodriguez"));
+    assert!(db.list_double_space_track_ids(true).unwrap().is_empty());
+
+    let rb = rollback_batch(&mut db, &cfg, &plan.id, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rb.rolled_back, 1);
+    let restored = read_track(&dir.path().join("dbl.flac")).unwrap().0;
+    assert_eq!(restored.title.as_deref(), Some("  I Like  It   Like That "));
+    assert_eq!(restored.artist.as_deref(), Some("Pete  Rodriguez"));
 }

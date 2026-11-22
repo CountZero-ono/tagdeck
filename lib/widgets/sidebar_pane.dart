@@ -4,6 +4,7 @@ import 'package:desktop_drop/desktop_drop.dart' as dd;
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 
 class SidebarPane extends StatefulWidget {
@@ -77,13 +78,14 @@ class _SidebarPaneState extends State<SidebarPane> {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     final c = widget.controller;
     final status = c.status;
 
     return SizedBox(
       width: c.sidebarWidth,
       child: Container(
-        color: const Color(0xFF13171E),
+        color: p.bgSidebar,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -97,7 +99,7 @@ class _SidebarPaneState extends State<SidebarPane> {
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         minimumSize: const Size(0, 30),
-                        side: const BorderSide(color: Color(0xFF30363D)),
+                        side: BorderSide(color: p.borderStrong),
                         textStyle: const TextStyle(fontSize: 12),
                       ),
                       icon: const Icon(Icons.folder_open, size: 15),
@@ -138,19 +140,20 @@ class _SidebarPaneState extends State<SidebarPane> {
               selected: c.viewSource == LibraryViewSource.staging,
               onTap: () => c.setViewSource(LibraryViewSource.staging),
             ),
-            if (c.hygieneSummary != null) _buildAlertsSection(c, c.hygieneSummary!),
+            if (c.hygieneSummary != null)
+              _buildAlertsSection(p, c, c.hygieneSummary!),
             const SizedBox(height: 8),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'PLAYLISTS',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
-                      color: Color(0xFF8B949E),
+                      color: p.textMuted,
                     ),
                   ),
                   const Spacer(),
@@ -182,13 +185,11 @@ class _SidebarPaneState extends State<SidebarPane> {
                   margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
                   decoration: BoxDecoration(
                     color: _dropHovering
-                        ? const Color(0xFF58A6FF).withValues(alpha: 0.12)
-                        : const Color(0xFF0E1218),
+                        ? p.accent.withValues(alpha: 0.12)
+                        : p.bgInput,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _dropHovering
-                          ? const Color(0xFF58A6FF)
-                          : const Color(0xFF232933),
+                      color: _dropHovering ? p.accent : p.border,
                     ),
                   ),
                   child: c.playlists.isEmpty
@@ -200,9 +201,9 @@ class _SidebarPaneState extends State<SidebarPane> {
                                   ? 'Drop folder to open library'
                                   : 'Drop a folder here\nor click + to create a playlist',
                               textAlign: TextAlign.center,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
-                                color: Color(0xFF7D8590),
+                                color: p.textFaint,
                                 height: 1.35,
                               ),
                             ),
@@ -230,15 +231,19 @@ class _SidebarPaneState extends State<SidebarPane> {
                 ),
               ),
             ),
-            const Divider(height: 1, color: Color(0xFF232933)),
-            _buildSelectionSummaryCard(c),
+            Divider(height: 1, color: p.border),
+            _buildSelectionSummaryCard(p, c),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildAlertsSection(LibraryController c, HygieneSummaryDto summary) {
+  Widget _buildAlertsSection(
+    TagDeckPalette p,
+    LibraryController c,
+    HygieneSummaryDto summary,
+  ) {
     final entries = <_AlertEntry>[
       _AlertEntry(
         kind: HygieneIssueKindDto.leadingTrailingWhitespace,
@@ -300,9 +305,7 @@ class _SidebarPaneState extends State<SidebarPane> {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: hasAmber
-                        ? const Color(0xFFE3B341)
-                        : const Color(0xFF8B949E),
+                    color: hasAmber ? p.amber : p.textMuted,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -314,8 +317,8 @@ class _SidebarPaneState extends State<SidebarPane> {
                     ),
                     decoration: BoxDecoration(
                       color: hasAmber
-                          ? const Color(0xFFD29922).withValues(alpha: 0.2)
-                          : const Color(0xFF21262F),
+                          ? p.amberBorder.withValues(alpha: 0.2)
+                          : p.bgChip,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -323,9 +326,7 @@ class _SidebarPaneState extends State<SidebarPane> {
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: hasAmber
-                            ? const Color(0xFFE3B341)
-                            : const Color(0xFF8B949E),
+                        color: hasAmber ? p.amber : p.textMuted,
                       ),
                     ),
                   ),
@@ -333,7 +334,7 @@ class _SidebarPaneState extends State<SidebarPane> {
                 Icon(
                   _alertsExpanded ? Icons.expand_less : Icons.expand_more,
                   size: 14,
-                  color: const Color(0xFF8B949E),
+                  color: p.textMuted,
                 ),
               ],
             ),
@@ -341,11 +342,11 @@ class _SidebarPaneState extends State<SidebarPane> {
         ),
         if (_alertsExpanded)
           entries.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.fromLTRB(10, 2, 10, 4),
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
                   child: Text(
                     'All clean',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF7EE787)),
+                    style: TextStyle(fontSize: 11, color: p.success),
                   ),
                 )
               : ConstrainedBox(
@@ -374,14 +375,14 @@ class _SidebarPaneState extends State<SidebarPane> {
     );
   }
 
-  Widget _buildSelectionSummaryCard(LibraryController c) {
+  Widget _buildSelectionSummaryCard(TagDeckPalette p, LibraryController c) {
     final selected = c.selectedTracks;
     final primary = c.primarySelectedTrack;
     return Container(
       padding: const EdgeInsets.all(10),
-      color: const Color(0xFF10141B),
+      color: p.bgSidebarFooter,
       child: primary == null
-          ? const Column(
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -390,13 +391,13 @@ class _SidebarPaneState extends State<SidebarPane> {
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
-                    color: Color(0xFF8B949E),
+                    color: p.textMuted,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
                   'Select a track to view codec, sample rate, and artwork info.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF7D8590)),
+                  style: TextStyle(fontSize: 11.5, color: p.textFaint),
                 ),
               ],
             )
@@ -409,18 +410,16 @@ class _SidebarPaneState extends State<SidebarPane> {
                       width: 38,
                       height: 38,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1D232D),
+                        color: p.bgPaneSubHeader,
                         borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: const Color(0xFF30363D)),
+                        border: Border.all(color: p.borderStrong),
                       ),
                       child: Icon(
                         primary.hasArtwork
                             ? Icons.album
                             : Icons.music_note_outlined,
                         size: 20,
-                        color: primary.hasArtwork
-                            ? const Color(0xFF58A6FF)
-                            : const Color(0xFF8B949E),
+                        color: primary.hasArtwork ? p.accent : p.textMuted,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -434,10 +433,10 @@ class _SidebarPaneState extends State<SidebarPane> {
                                 : '${selected.length} Tracks Selected',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFFE6EDF3),
+                              color: p.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -445,10 +444,12 @@ class _SidebarPaneState extends State<SidebarPane> {
                             _formatSpecsLine(primary),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF79C0FF),
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              color: p.accentText,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -459,17 +460,17 @@ class _SidebarPaneState extends State<SidebarPane> {
                 const SizedBox(height: 6),
                 Text(
                   '${_formatBytes(primary.fileSize)} • ${primary.hasArtwork ? "${primary.artworkCount} artwork" : "no embedded art"}',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF8B949E)),
+                  style: TextStyle(fontSize: 11, color: p.textMuted),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   primary.relPath,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 10.5,
-                    color: Color(0xFF7D8590),
+                    color: p.textFaint,
                   ),
                 ),
               ],
@@ -502,15 +503,16 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 3),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
-          color: Color(0xFF8B949E),
+          color: p.textMuted,
         ),
       ),
     );
@@ -534,18 +536,19 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     return InkWell(
       onTap: onTap,
       child: Container(
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        color: selected ? const Color(0xFF1F3B5C) : Colors.transparent,
+        color: selected ? p.bgSelectedSubtle : Colors.transparent,
         child: Row(
           children: [
             Icon(
               icon,
               size: 15,
-              color: selected ? const Color(0xFF79C0FF) : const Color(0xFF8B949E),
+              color: selected ? p.accentText : p.textMuted,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -555,9 +558,7 @@ class _SidebarItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: selected
-                      ? const Color(0xFFF0F6FC)
-                      : const Color(0xFFC9D1D9),
+                  color: selected ? p.textOnSelectedChip : p.textSecondary,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
@@ -565,10 +566,10 @@ class _SidebarItem extends StatelessWidget {
             if (count != null)
               Text(
                 formatCount(count!),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF8B949E),
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: selected ? p.accentText : p.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
           ],
@@ -593,11 +594,12 @@ class _PlaylistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.only(left: 8, right: 4),
-        color: selected ? const Color(0xFF1F3B5C) : Colors.transparent,
+        color: selected ? p.bgSelectedSubtle : Colors.transparent,
         child: Row(
           children: [
             Icon(
@@ -605,7 +607,7 @@ class _PlaylistRow extends StatelessWidget {
                   ? Icons.inbox_outlined
                   : Icons.queue_music_outlined,
               size: 14,
-              color: selected ? const Color(0xFF79C0FF) : const Color(0xFF8B949E),
+              color: selected ? p.accentText : p.textMuted,
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -615,18 +617,16 @@ class _PlaylistRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: selected
-                      ? const Color(0xFFF0F6FC)
-                      : const Color(0xFFC9D1D9),
+                  color: selected ? p.textOnSelectedChip : p.textSecondary,
                 ),
               ),
             ),
             Text(
               formatCount(playlist.trackCount.toInt()),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
-                color: Color(0xFF8B949E),
-                fontFeatures: [FontFeature.tabularFigures()],
+                color: selected ? p.accentText : p.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             IconButton(
@@ -635,7 +635,7 @@ class _PlaylistRow extends StatelessWidget {
               icon: const Icon(Icons.close, size: 13),
               constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
               padding: EdgeInsets.zero,
-              color: const Color(0xFF7D8590),
+              color: p.textFaint,
             ),
           ],
         ),
@@ -673,15 +673,15 @@ class _AlertRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeColor =
-        severityAmber ? const Color(0xFFE3B341) : const Color(0xFF8B949E);
+    final p = TagDeckPalette.of(context);
+    final badgeColor = severityAmber ? p.amber : p.textMuted;
 
     return InkWell(
       onTap: onTap,
       child: Container(
         height: 25,
         padding: const EdgeInsets.symmetric(horizontal: 10),
-        color: selected ? const Color(0xFF1F3B5C) : Colors.transparent,
+        color: selected ? p.bgSelectedSubtle : Colors.transparent,
         child: Row(
           children: [
             Icon(
@@ -689,7 +689,7 @@ class _AlertRow extends StatelessWidget {
                   ? Icons.warning_amber_rounded
                   : Icons.info_outline,
               size: 13,
-              color: selected ? const Color(0xFF79C0FF) : badgeColor,
+              color: selected ? p.accentText : badgeColor,
             ),
             const SizedBox(width: 7),
             Expanded(
@@ -699,9 +699,7 @@ class _AlertRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: selected
-                      ? const Color(0xFFF0F6FC)
-                      : const Color(0xFFC9D1D9),
+                  color: selected ? p.textOnSelectedChip : p.textSecondary,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
@@ -710,15 +708,15 @@ class _AlertRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
                 color: severityAmber
-                    ? const Color(0xFFD29922).withValues(alpha: 0.16)
-                    : const Color(0xFF21262F),
+                    ? p.amberBorder.withValues(alpha: 0.16)
+                    : p.bgChip,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 formatCount(count),
                 style: TextStyle(
                   fontSize: 10.5,
-                  color: selected ? const Color(0xFFA5D6FF) : badgeColor,
+                  color: selected ? p.accentText : badgeColor,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),

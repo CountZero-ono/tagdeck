@@ -138,6 +138,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<BatchPlanPreviewDto> crateApiLibraryPreviewTrimWhitespaceBatch({
     Int64List? trackIds,
+    required bool collapseDoubleSpaces,
     required String description,
   });
 
@@ -657,6 +658,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @override
   Future<BatchPlanPreviewDto> crateApiLibraryPreviewTrimWhitespaceBatch({
     Int64List? trackIds,
+    required bool collapseDoubleSpaces,
     required String description,
   }) {
     return handler.executeNormal(
@@ -664,6 +666,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_opt_list_prim_i_64_strict(trackIds, serializer);
+          sse_encode_bool(collapseDoubleSpaces, serializer);
           sse_encode_String(description, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
@@ -677,7 +680,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiLibraryPreviewTrimWhitespaceBatchConstMeta,
-        argValues: [trackIds, description],
+        argValues: [trackIds, collapseDoubleSpaces, description],
         apiImpl: this,
       ),
     );
@@ -686,7 +689,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiLibraryPreviewTrimWhitespaceBatchConstMeta =>
       const TaskConstMeta(
         debugName: "preview_trim_whitespace_batch",
-        argNames: ["trackIds", "description"],
+        argNames: ["trackIds", "collapseDoubleSpaces", "description"],
       );
 
   @override

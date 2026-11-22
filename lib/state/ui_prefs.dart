@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
 
 double defaultPaneWidthFor(BrowserDimensionDto dim) {
@@ -23,6 +24,7 @@ class UiPrefs {
     this.browserOnSide = false,
     this.showBrowser = true,
     this.showInspector = true,
+    this.themeMode = ThemeMode.dark,
   }) : browserDimensions =
            browserDimensions ??
            <BrowserDimensionDto>[
@@ -51,6 +53,7 @@ class UiPrefs {
   final bool browserOnSide;
   final bool showBrowser;
   final bool showInspector;
+  final ThemeMode themeMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'lastLibraryRoot': lastLibraryRoot,
@@ -63,6 +66,7 @@ class UiPrefs {
     'browserOnSide': browserOnSide,
     'showBrowser': showBrowser,
     'showInspector': showInspector,
+    'themeMode': themeMode.name,
   };
 
   factory UiPrefs.fromJson(Map<String, dynamic> json) {
@@ -112,6 +116,13 @@ class UiPrefs {
         ? rawRoot
         : null;
 
+    final rawTheme = json['themeMode']?.toString();
+    final themeMode = switch (rawTheme) {
+      'light' => ThemeMode.light,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
+    };
+
     return UiPrefs(
       lastLibraryRoot: lastRoot,
       browserDimensions: dims,
@@ -123,6 +134,7 @@ class UiPrefs {
       browserOnSide: boolOr('browserOnSide', false),
       showBrowser: boolOr('showBrowser', true),
       showInspector: boolOr('showInspector', true),
+      themeMode: themeMode,
     );
   }
 }

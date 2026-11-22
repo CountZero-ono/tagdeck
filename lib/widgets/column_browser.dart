@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 
@@ -15,6 +16,7 @@ class ColumnBrowser extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     final dims = controller.browserDimensions;
     final sideMode = controller.browserOnSide;
 
@@ -22,19 +24,19 @@ class ColumnBrowser extends StatelessWidget {
       height: sideMode ? null : controller.browserHeight,
       width: sideMode ? controller.browserSideWidth : null,
       decoration: BoxDecoration(
-        color: const Color(0xFF12161D),
+        color: p.bgPane,
         border: Border(
           bottom: sideMode
               ? BorderSide.none
-              : const BorderSide(color: Color(0xFF282E38), width: 1),
+              : BorderSide(color: p.border, width: 1),
           right: sideMode
-              ? const BorderSide(color: Color(0xFF282E38), width: 1)
+              ? BorderSide(color: p.border, width: 1)
               : BorderSide.none,
         ),
       ),
       child: Column(
         children: [
-          _buildBrowserToolbar(),
+          _buildBrowserToolbar(p),
           Expanded(
             child: sideMode
                 ? Column(
@@ -42,7 +44,7 @@ class ColumnBrowser extends StatelessWidget {
                       for (var i = 0; i < dims.length; i++) ...[
                         Expanded(child: _buildPane(context, i)),
                         if (i + 1 < dims.length)
-                          const Divider(height: 1, color: Color(0xFF282E38)),
+                          Divider(height: 1, color: p.border),
                       ],
                     ],
                   )
@@ -102,19 +104,20 @@ class ColumnBrowser extends StatelessWidget {
     );
   }
 
-  Widget _buildBrowserToolbar() {
+  Widget _buildBrowserToolbar(TagDeckPalette p) {
     final dims = controller.browserDimensions;
     final preset = controller.activeBrowserPreset;
     final hasActiveFilters =
         controller.paneSelections.any((s) => s.isNotEmpty);
     final atMax = dims.length >= LibraryController.maxBrowserPanes;
+    final customActive = preset == BrowserPresetMode.custom;
 
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFF171B23),
-        border: Border(bottom: BorderSide(color: Color(0xFF282E38), width: 1)),
+      decoration: BoxDecoration(
+        color: p.bgPaneHeader,
+        border: Border(bottom: BorderSide(color: p.border, width: 1)),
       ),
       child: Row(
         children: [
@@ -123,13 +126,13 @@ class ColumnBrowser extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'COLUMN BROWSER',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.7,
-                      color: Color(0xFF8B949E),
+                      color: p.textMuted,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -154,7 +157,7 @@ class ColumnBrowser extends StatelessWidget {
                   PopupMenuButton<BrowserDimensionDto>(
                     tooltip:
                         'Toggle browser columns (${dims.length}/${LibraryController.maxBrowserPanes})',
-                    color: const Color(0xFF1C212B),
+                    color: p.bgMenu,
                     padding: EdgeInsets.zero,
                     onSelected: (dim) => controller.toggleBrowserDimension(dim),
                     itemBuilder: (_) {
@@ -171,10 +174,10 @@ class ColumnBrowser extends StatelessWidget {
                               SizedBox(
                                 width: 18,
                                 child: active
-                                    ? const Icon(
+                                    ? Icon(
                                         Icons.check,
                                         size: 14,
-                                        color: Color(0xFF58A6FF),
+                                        color: p.accent,
                                       )
                                     : null,
                               ),
@@ -183,9 +186,7 @@ class ColumnBrowser extends StatelessWidget {
                                 browserDimensionLabel(dim),
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: enabled
-                                      ? const Color(0xFFE6EDF3)
-                                      : const Color(0xFF6E7681),
+                                  color: enabled ? p.textPrimary : p.textFaint,
                                 ),
                               ),
                             ],
@@ -199,28 +200,23 @@ class ColumnBrowser extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: preset == BrowserPresetMode.custom
-                            ? const Color(0xFF1F3B5C)
-                            : const Color(0xFF21262F),
+                        color: customActive ? p.bgSelectedSubtle : p.bgChip,
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: preset == BrowserPresetMode.custom
-                              ? const Color(0xFF58A6FF)
-                              : const Color(0xFF333B48),
+                          color: customActive ? p.accent : p.borderStrong,
                         ),
                       ),
                       child: Text(
-                        preset == BrowserPresetMode.custom
+                        customActive
                             ? 'Columns (${dims.length}/${LibraryController.maxBrowserPanes}) • Custom ▾'
                             : 'Columns (${dims.length}/${LibraryController.maxBrowserPanes}) ▾',
                         style: TextStyle(
                           fontSize: 11,
-                          fontWeight: preset == BrowserPresetMode.custom
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: preset == BrowserPresetMode.custom
-                              ? const Color(0xFFF0F6FC)
-                              : const Color(0xFFC9D1D9),
+                          fontWeight:
+                              customActive ? FontWeight.w600 : FontWeight.w400,
+                          color: customActive
+                              ? p.textOnSelectedChip
+                              : p.textSecondary,
                         ),
                       ),
                     ),
@@ -229,7 +225,7 @@ class ColumnBrowser extends StatelessWidget {
                   Container(
                     width: 1,
                     height: 14,
-                    color: const Color(0xFF30363D),
+                    color: p.borderStrong,
                   ),
                   const SizedBox(width: 8),
                   for (var i = 0; i < dims.length; i++) ...[
@@ -283,10 +279,11 @@ class ColumnBrowser extends StatelessWidget {
     int index,
     Offset globalPosition,
   ) async {
+    final p = TagDeckPalette.of(context);
     final len = controller.browserDimensions.length;
     final action = await showMenu<String>(
       context: context,
-      color: const Color(0xFF1C212B),
+      color: p.bgMenu,
       position: RelativeRect.fromLTRB(
         globalPosition.dx,
         globalPosition.dy,
@@ -337,6 +334,7 @@ class ColumnBrowser extends StatelessWidget {
   }
 
   Widget _buildPane(BuildContext context, int index) {
+    final p = TagDeckPalette.of(context);
     final dim = controller.browserDimensions[index];
     final buckets = controller.paneBuckets[index];
     final selected = controller.paneSelections[index];
@@ -351,7 +349,7 @@ class ColumnBrowser extends StatelessWidget {
           child: Container(
             height: 26,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            color: const Color(0xFF1A1F28),
+            color: p.bgPaneSubHeader,
             child: Row(
               children: [
                 Expanded(
@@ -360,11 +358,11 @@ class ColumnBrowser extends StatelessWidget {
                       value: dim,
                       isDense: true,
                       isExpanded: true,
-                      dropdownColor: const Color(0xFF1C212B),
-                      style: const TextStyle(
+                      dropdownColor: p.bgMenu,
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFC9D1D9),
+                        color: p.textSecondary,
                       ),
                       items: BrowserDimensionDto.values
                           .map(
@@ -415,7 +413,7 @@ class ColumnBrowser extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1, color: Color(0xFF252B36)),
+        Divider(height: 1, color: p.border),
         Expanded(
           child: ListView.builder(
             itemExtent: 23,
@@ -479,11 +477,13 @@ class _BrowserRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
+
     return InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        color: selected ? const Color(0xFF214A7A) : Colors.transparent,
+        color: selected ? p.bgSelected : Colors.transparent,
         child: Row(
           children: [
             Expanded(
@@ -498,10 +498,8 @@ class _BrowserRow extends StatelessWidget {
                         fontSize: 12,
                         fontStyle: italic ? FontStyle.italic : FontStyle.normal,
                         color: selected
-                            ? const Color(0xFFF0F6FC)
-                            : (italic
-                                ? const Color(0xFF7D8590)
-                                : const Color(0xFFD0D7DE)),
+                            ? p.textOnSelected
+                            : (italic ? p.textFaint : p.textSecondary),
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w400,
                       ),
@@ -517,18 +515,17 @@ class _BrowserRow extends StatelessWidget {
                           vertical: 0,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD29922).withValues(alpha: 0.2),
+                          color: p.amberBorder.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(3),
                           border: Border.all(
-                            color: const Color(0xFFD29922)
-                                .withValues(alpha: 0.5),
+                            color: p.amberBorder.withValues(alpha: 0.55),
                           ),
                         ),
-                        child: const Text(
+                        child: Text(
                           '␣',
                           style: TextStyle(
                             fontSize: 9.5,
-                            color: Color(0xFFE3B341),
+                            color: selected ? p.textOnSelected : p.amber,
                             height: 1.1,
                           ),
                         ),
@@ -543,9 +540,7 @@ class _BrowserRow extends StatelessWidget {
               formatCount(count),
               style: TextStyle(
                 fontSize: 11,
-                color: selected
-                    ? const Color(0xFFA5D6FF)
-                    : const Color(0xFF7D8590),
+                color: selected ? p.textOnSelectedSubtle : p.textFaint,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -569,16 +564,18 @@ class _MiniActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF1F3B5C) : const Color(0xFF21262F),
+          color: active ? p.bgSelectedSubtle : p.bgChip,
           borderRadius: BorderRadius.circular(4),
           border: Border.all(
-            color: active ? const Color(0xFF58A6FF) : const Color(0xFF333B48),
+            color: active ? p.accent : p.borderStrong,
           ),
         ),
         child: Text(
@@ -586,7 +583,7 @@ class _MiniActionChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            color: active ? const Color(0xFFF0F6FC) : const Color(0xFFC9D1D9),
+            color: active ? p.textOnSelectedChip : p.textSecondary,
           ),
         ),
       ),
@@ -608,16 +605,17 @@ class _ActiveColumnPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     final hasFilter = filterCount > 0;
     final text = hasFilter ? '$label ($filterCount)' : label;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: hasFilter ? const Color(0xFF193452) : const Color(0xFF1B2028),
+        color: hasFilter ? p.bgSelectedSubtle : p.bgChipSubtle,
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: hasFilter ? const Color(0xFF388BFD) : const Color(0xFF30363D),
+          color: hasFilter ? p.accentBorder : p.border,
         ),
       ),
       child: Row(
@@ -627,9 +625,7 @@ class _ActiveColumnPill extends StatelessWidget {
             text,
             style: TextStyle(
               fontSize: 10.5,
-              color: hasFilter
-                  ? const Color(0xFFA5D6FF)
-                  : const Color(0xFF9EA7B3),
+              color: hasFilter ? p.textOnSelectedChip : p.textMuted,
               fontWeight: hasFilter ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
@@ -640,10 +636,10 @@ class _ActiveColumnPill extends StatelessWidget {
               child: InkWell(
                 onTap: onRemove,
                 borderRadius: BorderRadius.circular(3),
-                child: const Icon(
+                child: Icon(
                   Icons.close,
                   size: 11,
-                  color: Color(0xFF7D8590),
+                  color: p.textFaint,
                 ),
               ),
             ),

@@ -7,6 +7,7 @@ import 'package:tagdeck/src/rust/frb_generated.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
 import 'package:tagdeck/state/ui_prefs.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
@@ -50,17 +51,16 @@ class _TagDeckAppState extends State<TagDeckApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TagDeck',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xFF101318),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF58A6FF),
-          surface: Color(0xFF161B22),
-        ),
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => MaterialApp(
+        title: 'TagDeck',
+        debugShowCheckedModeBanner: false,
+        theme: TagDeckTheme.light(),
+        darkTheme: TagDeckTheme.dark(),
+        themeMode: _controller.themeMode,
+        home: TagDeckWorkspace(controller: _controller),
       ),
-      home: TagDeckWorkspace(controller: _controller),
     );
   }
 }
@@ -144,96 +144,106 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     }
   }
 
-  Future<void> _previewAndCommitTags() async {
-    final preview = await widget.controller.previewInspectorChanges();
+  Future<void> _runPreviewAndCommit(
+    Future<BatchPlanPreviewDto?> Function() loader,
+  ) async {
+    final preview = await loader();
     if (preview != null) {
       await _presentPreviewAndCommit(preview);
     }
   }
 
-  Future<void> _previewAndCommitTrimWhitespace() async {
-    final preview = await widget.controller.previewTrimAllWhitespace();
-    if (preview != null) {
-      await _presentPreviewAndCommit(preview);
-    }
-  }
+  Future<void> _previewAndCommitTags() =>
+      _runPreviewAndCommit(widget.controller.previewInspectorChanges);
+
+  Future<void> _previewAndCommitTrimWhitespace() =>
+      _runPreviewAndCommit(widget.controller.previewTrimAllWhitespace);
+
+  Future<void> _previewAndCommitFixDoubleSpaces() =>
+      _runPreviewAndCommit(widget.controller.previewFixDoubleSpaces);
+
+  Future<void> _previewAndCommitFixSelectedWhitespace() =>
+      _runPreviewAndCommit(widget.controller.previewFixSelectedWhitespace);
 
   Future<void> _showJournalDialog() async {
     final c = widget.controller;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B22),
-        title: const Text(
-          'Transaction & Rollback Journal',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        content: SizedBox(
-          width: 540,
-          height: 320,
-          child: c.recentBatches.isEmpty
-              ? const Center(
-                  child: Text(
-                    'No tag or file-move batches recorded yet.',
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF8B949E)),
-                  ),
-                )
-              : ListView.separated(
-                  itemCount: c.recentBatches.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 10, color: Color(0xFF282E38)),
-                  itemBuilder: (_, idx) {
-                    final b = c.recentBatches[idx];
-                    final canRollback = b.status == 'committed' ||
-                        b.status == 'partial_failure';
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                b.description,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${b.kind.toUpperCase()} • ${b.status} • ${b.entryCount} item(s)',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF8B949E),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (canRollback)
-                          OutlinedButton(
-                            onPressed: () async {
-                              Navigator.of(ctx).pop();
-                              await c.rollbackBatch(b.id);
-                            },
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 28),
-                              textStyle: const TextStyle(fontSize: 11.5),
-                            ),
-                            child: const Text('Rollback'),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+      builder: (ctx) {
+        final p = TagDeckPalette.of(ctx);
+        return AlertDialog(
+          backgroundColor: p.bgToolbar,
+          title: const Text(
+            'Transaction & Rollback Journal',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
-        ],
-      ),
+          content: SizedBox(
+            width: 540,
+            height: 320,
+            child: c.recentBatches.isEmpty
+                ? Center(
+                    child: Text(
+                      'No tag or file-move batches recorded yet.',
+                      style: TextStyle(fontSize: 12.5, color: p.textMuted),
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: c.recentBatches.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 10, color: p.border),
+                    itemBuilder: (_, idx) {
+                      final b = c.recentBatches[idx];
+                      final canRollback = b.status == 'committed' ||
+                          b.status == 'partial_failure';
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  b.description,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${b.kind.toUpperCase()} • ${b.status} • ${b.entryCount} item(s)',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: p.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (canRollback)
+                            OutlinedButton(
+                              onPressed: () async {
+                                Navigator.of(ctx).pop();
+                                await c.rollbackBatch(b.id);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 28),
+                                textStyle: const TextStyle(fontSize: 11.5),
+                              ),
+                              child: const Text('Rollback'),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -244,6 +254,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
+        final p = TagDeckPalette.of(context);
         final shortcutBindings = <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.keyB, control: true):
               c.toggleBrowser,
@@ -272,9 +283,9 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
           child: Scaffold(
             body: Column(
               children: [
-                _buildTopToolbar(c),
-                if (c.isScanning) _buildScanProgressBar(c),
-                if (c.errorMessage != null) _buildErrorBanner(c),
+                _buildTopToolbar(p, c),
+                if (c.isScanning) _buildScanProgressBar(p, c),
+                if (c.errorMessage != null) _buildErrorBanner(p, c),
                 Expanded(
                   child: Row(
                     children: [
@@ -292,8 +303,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                       ),
                       Expanded(
                         child: c.hasOpenLibrary
-                            ? _buildMainWorkspace(c)
-                            : _buildWelcomePane(),
+                            ? _buildMainWorkspace(p, c)
+                            : _buildWelcomePane(p),
                       ),
                       if (c.hasOpenLibrary && c.showInspector) ...[
                         PaneSplitter(
@@ -305,6 +316,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                         TagInspector(
                           controller: c,
                           onPreviewAndSave: _previewAndCommitTags,
+                          onFixSelectedWhitespace:
+                              _previewAndCommitFixSelectedWhitespace,
                         ),
                       ],
                     ],
@@ -318,26 +331,26 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
-  Widget _buildTopToolbar(LibraryController c) {
+  Widget _buildTopToolbar(TagDeckPalette p, LibraryController c) {
     final status = c.status;
 
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: const BoxDecoration(
-        color: Color(0xFF161B22),
+      decoration: BoxDecoration(
+        color: p.bgToolbar,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF282E38), width: 1),
+          bottom: BorderSide(color: p.border, width: 1),
         ),
       ),
       child: Row(
         children: [
-          const Text(
+          Text(
             'TagDeck',
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFFF0F6FC),
+              color: p.textPrimary,
               letterSpacing: 0.3,
             ),
           ),
@@ -346,19 +359,19 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFF1D2430),
+                color: p.bgPaneSubHeader,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: const Color(0xFF30363D)),
+                border: Border.all(color: p.borderStrong),
               ),
               child: Text(
                 '${status.localLibraryRoot} • ${formatCount(c.totalTrackCount)} tracks'
                 '${c.selectedTracks.isNotEmpty ? " (${formatCount(c.selectedTracks.length)} selected)" : ""}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
-                  color: Color(0xFFC9D1D9),
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: p.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -369,7 +382,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 c.statusBanner!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFF7EE787)),
+                style: TextStyle(fontSize: 11.5, color: p.success),
               ),
             ),
           ],
@@ -381,11 +394,10 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               controller: _searchController,
               focusNode: _searchFocusNode,
               enabled: c.hasOpenLibrary,
-              style: const TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: 12, color: p.textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search FTS5 (Ctrl+F)',
-                hintStyle:
-                    const TextStyle(fontSize: 11.5, color: Color(0xFF7D8590)),
+                hintStyle: TextStyle(fontSize: 11.5, color: p.textFaint),
                 prefixIcon: const Icon(Icons.search, size: 15),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -400,15 +412,15 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                     : null,
                 isDense: true,
                 filled: true,
-                fillColor: const Color(0xFF0D1117),
+                fillColor: p.bgInput,
                 contentPadding: const EdgeInsets.symmetric(vertical: 6),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(5),
-                  borderSide: const BorderSide(color: Color(0xFF30363D)),
+                  borderSide: BorderSide(color: p.borderStrong),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(5),
-                  borderSide: const BorderSide(color: Color(0xFF30363D)),
+                  borderSide: BorderSide(color: p.borderStrong),
                 ),
               ),
               onChanged: (val) {
@@ -424,9 +436,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             icon: Icon(
               Icons.view_column_outlined,
               size: 18,
-              color: c.showBrowser && c.hasOpenLibrary
-                  ? const Color(0xFF58A6FF)
-                  : const Color(0xFF8B949E),
+              color: c.showBrowser && c.hasOpenLibrary ? p.accent : p.textMuted,
             ),
           ),
           IconButton(
@@ -435,9 +445,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             icon: Icon(
               Icons.edit_note_outlined,
               size: 19,
-              color: c.showInspector && c.hasOpenLibrary
-                  ? const Color(0xFF58A6FF)
-                  : const Color(0xFF8B949E),
+              color:
+                  c.showInspector && c.hasOpenLibrary ? p.accent : p.textMuted,
             ),
           ),
           IconButton(
@@ -445,12 +454,30 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             onPressed: c.hasOpenLibrary ? _showJournalDialog : null,
             icon: const Icon(Icons.history, size: 18),
           ),
+          IconButton(
+            key: const ValueKey('theme-toggle-btn'),
+            tooltip: switch (c.themeMode) {
+              ThemeMode.dark => 'Theme: Dark (click to switch)',
+              ThemeMode.light => 'Theme: Light (click to switch)',
+              ThemeMode.system => 'Theme: System (click to switch)',
+            },
+            onPressed: c.cycleThemeMode,
+            icon: Icon(
+              switch (c.themeMode) {
+                ThemeMode.dark => Icons.dark_mode_outlined,
+                ThemeMode.light => Icons.light_mode_outlined,
+                ThemeMode.system => Icons.brightness_auto_outlined,
+              },
+              size: 18,
+              color: p.textMuted,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildScanProgressBar(LibraryController c) {
+  Widget _buildScanProgressBar(TagDeckPalette p, LibraryController c) {
     final prog = c.liveScanProgress;
     double? value;
     if (prog != null &&
@@ -462,24 +489,24 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     return LinearProgressIndicator(
       value: value,
       minHeight: 2,
-      backgroundColor: const Color(0xFF1B2028),
-      color: const Color(0xFF58A6FF),
+      backgroundColor: p.bgChipSubtle,
+      color: p.accent,
     );
   }
 
-  Widget _buildErrorBanner(LibraryController c) {
+  Widget _buildErrorBanner(TagDeckPalette p, LibraryController c) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: const Color(0xFF3D1418),
+      color: p.dangerBg,
       child: Row(
         children: [
-          const Icon(Icons.error_outline, size: 16, color: Color(0xFFF85149)),
+          Icon(Icons.error_outline, size: 16, color: p.danger),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               c.errorMessage!,
-              style: const TextStyle(fontSize: 12, color: Color(0xFFFFB1B0)),
+              style: TextStyle(fontSize: 12, color: p.dangerText),
             ),
           ),
           IconButton(
@@ -496,7 +523,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
-  Widget? _buildHygieneBanner(LibraryController c) {
+  Widget? _buildHygieneBanner(TagDeckPalette p, LibraryController c) {
     if (c.viewSource != LibraryViewSource.hygiene ||
         c.activeHygieneIssue == null) {
       return null;
@@ -504,24 +531,24 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     final issue = c.activeHygieneIssue!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: const BoxDecoration(
-        color: Color(0xFF231D12),
+      decoration: BoxDecoration(
+        color: p.amberBg,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF4B3B1E), width: 1),
+          bottom: BorderSide(color: p.amberBorder, width: 1),
         ),
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
             size: 16,
-            color: Color(0xFFE3B341),
+            color: p.amber,
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'Alert: ${hygieneIssueLabel(issue)} • ${formatCount(c.totalTrackCount)} track(s)',
-              style: const TextStyle(fontSize: 12, color: Color(0xFFF2CC60)),
+              style: TextStyle(fontSize: 12, color: p.amber),
             ),
           ),
           if (issue == HygieneIssueKindDto.leadingTrailingWhitespace &&
@@ -534,6 +561,18 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 textStyle: const TextStyle(fontSize: 11.5),
               ),
               child: const Text('Trim All Whitespace...'),
+            ),
+            const SizedBox(width: 6),
+          ] else if (issue == HygieneIssueKindDto.doubleSpaces &&
+              c.totalTrackCount > 0) ...[
+            FilledButton.tonal(
+              onPressed: _previewAndCommitFixDoubleSpaces,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('Fix Double Spaces...'),
             ),
             const SizedBox(width: 6),
           ],
@@ -551,7 +590,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
-  Widget _buildMainWorkspace(LibraryController c) {
+  Widget _buildMainWorkspace(TagDeckPalette p, LibraryController c) {
     final table = TrackTable(
       tracks: c.tracks,
       sortBy: c.sortBy,
@@ -560,7 +599,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       controller: _tableController,
       onSelectionChanged: c.updateSelectionByIndices,
     );
-    final hygieneBanner = _buildHygieneBanner(c);
+    final hygieneBanner = _buildHygieneBanner(p, c);
     final tableArea = hygieneBanner == null
         ? table
         : Column(
@@ -603,24 +642,24 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
-  Widget _buildWelcomePane() {
+  Widget _buildWelcomePane(TagDeckPalette p) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: const Color(0xFF161B22),
+            color: p.bgToolbar,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2B313B)),
+            border: Border.all(color: p.borderStrong),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.library_music_outlined,
                 size: 40,
-                color: Color(0xFF58A6FF),
+                color: p.accent,
               ),
               const SizedBox(height: 12),
               const Text(
@@ -628,13 +667,13 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Click Open Music Folder below or drag any folder onto the Playlists sidebar. '
                 'TagDeck stores its SQLite/FTS5 index strictly on your local SSD.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
-                  color: Color(0xFF8B949E),
+                  color: p.textMuted,
                   height: 1.4,
                 ),
               ),

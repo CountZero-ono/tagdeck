@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/main.dart';
+import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
 
 class FakeTagDeckBackend implements TagDeckBackend {
@@ -81,6 +83,8 @@ class FakeTagDeckBackend implements TagDeckBackend {
 
   TagPatchDto? lastCommittedPatch;
   List<int>? lastPreviewTrackIds;
+  List<int>? lastTrimTrackIds;
+  bool? lastCollapseDoubleSpaces;
   final List<JournalBatchSummaryDto> _batches = <JournalBatchSummaryDto>[];
 
   List<TrackRowDto> _applyFilters(
@@ -316,15 +320,19 @@ class FakeTagDeckBackend implements TagDeckBackend {
   @override
   Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
     List<int>? trackIds,
+    bool collapseDoubleSpaces = false,
     required String description,
-  }) async =>
-      BatchPlanPreviewDto(
-        planId: 'plan-trim',
-        description: description,
-        affectedTracks: BigInt.zero,
-        diffs: const <PlannedTrackDiffDto>[],
-        warnings: const <String>[],
-      );
+  }) async {
+    lastTrimTrackIds = trackIds;
+    lastCollapseDoubleSpaces = collapseDoubleSpaces;
+    return BatchPlanPreviewDto(
+      planId: 'plan-trim',
+      description: description,
+      affectedTracks: BigInt.from(trackIds?.length ?? 0),
+      diffs: const <PlannedTrackDiffDto>[],
+      warnings: const <String>[],
+    );
+  }
 
   @override
   Future<BatchCommitReportDto> commitTagBatch({required String planId}) async {
@@ -576,5 +584,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.totalTrackCount, 1);
     expect(find.text('Trim All Whitespace...'), findsOneWidget);
+
+    // Selecting the dirty track reveals Inspector Fix Selected + inline Artist Fix
+    await tester.tap(find.text('I Like It Like That'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('inspector-fix-selected')), findsOneWidget);
+    expect(find.text('Spaces'), findsOneWidget);
+    expect(find.byKey(const ValueKey('inspector-fix-artist')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('inspector-fix-artist')));
+    await tester.pumpAndSettle();
+    expect(controller.inspectorDraft.displayText(TagFieldKey.artist), 'Pete Rodriguez');
+  });
+
+  testWidgets('Theme toggle cycles Dark -> Light -> System -> Dark cleanly', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeTagDeckBackend();
+    await tester.pumpWidget(TagDeckApp(backend: backend));
+    await tester.pumpAndSettle();
+
+    MaterialApp appWidget() =>
+        tester.widget<MaterialApp>(find.byType(MaterialApp));
+
+    expect(appWidget().themeMode, ThemeMode.dark);
+    expect(
+      TagDeckPalette.of(tester.element(find.byType(TagDeckWorkspace))).bgApp,
+      TagDeckPalette.dark.bgApp,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('theme-toggle-btn')));
+    await tester.pumpAndSettle();
+    expect(appWidget().themeMode, ThemeMode.light);
+    expect(
+      TagDeckPalette.of(tester.element(find.byType(TagDeckWorkspace))).bgApp,
+      TagDeckPalette.light.bgApp,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('theme-toggle-btn')));
+    await tester.pumpAndSettle();
+    expect(appWidget().themeMode, ThemeMode.system);
+
+    await tester.tap(find.byKey(const ValueKey('theme-toggle-btn')));
+    await tester.pumpAndSettle();
+    expect(appWidget().themeMode, ThemeMode.dark);
   });
 }

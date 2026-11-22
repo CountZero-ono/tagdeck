@@ -9,9 +9,10 @@ pub mod tagging;
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use journal::{
-    commit_plan, list_journal_batches, plan_move_batch, plan_tag_batch,
-    plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation, BatchPlan,
-    BatchRollbackReport, BatchStatus, JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
+    commit_plan, list_journal_batches, plan_clean_whitespace_batch, plan_move_batch,
+    plan_tag_batch, plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation,
+    BatchPlan, BatchRollbackReport, BatchStatus, JournalBatchSummary, OpFailure, PlannedMoveOp,
+    PlannedTagOp,
 };
 pub use model::{
     AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, FieldPatch,

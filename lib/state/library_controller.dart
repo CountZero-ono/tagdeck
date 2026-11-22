@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
 import 'package:tagdeck/state/ui_prefs.dart';
@@ -98,6 +99,7 @@ class LibraryController extends ChangeNotifier {
       browserSideWidth = prefs.browserSideWidth;
       sidebarWidth = prefs.sidebarWidth;
       inspectorWidth = prefs.inspectorWidth;
+      themeMode = prefs.themeMode;
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
     } else {
       _resetPanes(standardPreset);
@@ -143,6 +145,7 @@ class LibraryController extends ChangeNotifier {
   // Pane & Column Browser state
   bool showBrowser = true;
   bool browserOnSide = false;
+  ThemeMode themeMode = ThemeMode.dark;
   double browserHeight = 240.0;
   double browserSideWidth = 340.0;
   double sidebarWidth = 240.0;
@@ -197,8 +200,25 @@ class LibraryController extends ChangeNotifier {
         browserOnSide: browserOnSide,
         showBrowser: showBrowser,
         showInspector: showInspector,
+        themeMode: themeMode,
       ),
     );
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    if (themeMode == mode) return;
+    themeMode = mode;
+    savePrefs();
+    notifyListeners();
+  }
+
+  void cycleThemeMode() {
+    final next = switch (themeMode) {
+      ThemeMode.dark => ThemeMode.light,
+      ThemeMode.light => ThemeMode.system,
+      ThemeMode.system => ThemeMode.dark,
+    };
+    setThemeMode(next);
   }
 
   void _resetPanes(List<BrowserDimensionDto> dims, {List<double>? widths}) {
@@ -729,18 +749,48 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
-  Future<BatchPlanPreviewDto?> previewTrimAllWhitespace() async {
+  Future<BatchPlanPreviewDto?> _previewWhitespaceClean({
+    List<int>? trackIds,
+    required bool collapseDoubleSpaces,
+    required String description,
+  }) async {
     errorMessage = null;
     try {
       return await backend.previewTrimWhitespaceBatch(
-        trackIds: null,
-        description: 'Trim leading & trailing whitespace across library',
+        trackIds: trackIds,
+        collapseDoubleSpaces: collapseDoubleSpaces,
+        description: description,
       );
     } catch (e) {
       errorMessage = e.toString();
       notifyListeners();
       return null;
     }
+  }
+
+  Future<BatchPlanPreviewDto?> previewTrimAllWhitespace() =>
+      _previewWhitespaceClean(
+        collapseDoubleSpaces: false,
+        description: 'Trim leading & trailing whitespace across library',
+      );
+
+  Future<BatchPlanPreviewDto?> previewFixDoubleSpaces() =>
+      _previewWhitespaceClean(
+        collapseDoubleSpaces: true,
+        description: 'Fix double spaces across library',
+      );
+
+  Future<BatchPlanPreviewDto?> previewFixSelectedWhitespace() async {
+    if (selectedTracks.isEmpty) return null;
+    final ids = selectedTracks.map((t) => t.id).toList();
+    final desc = ids.length == 1
+        ? 'Clean whitespace on ${selectedTracks.first.title ?? selectedTracks.first.relPath}'
+        : 'Clean whitespace on ${ids.length} selected tracks';
+    return _previewWhitespaceClean(
+      trackIds: ids,
+      collapseDoubleSpaces: true,
+      description: desc,
+    );
   }
 
   Future<BatchCommitReportDto?> commitPlan(String planId) async {

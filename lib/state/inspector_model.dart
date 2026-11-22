@@ -69,6 +69,31 @@ class _FieldEdit {
 }
 
 class InspectorDraft {
+  static const Set<TagFieldKey> whitespaceHygieneFields = <TagFieldKey>{
+    TagFieldKey.title,
+    TagFieldKey.artist,
+    TagFieldKey.albumArtist,
+    TagFieldKey.album,
+    TagFieldKey.genre,
+    TagFieldKey.composer,
+    TagFieldKey.conductor,
+    TagFieldKey.performer,
+    TagFieldKey.orchestra,
+    TagFieldKey.work,
+    TagFieldKey.discSubtitle,
+    TagFieldKey.grouping,
+    TagFieldKey.label,
+    TagFieldKey.catalogNumber,
+  };
+
+  static bool hasWhitespaceIssue(String? raw) {
+    if (raw == null || raw.isEmpty) return false;
+    return raw != raw.trim() || raw.contains('  ');
+  }
+
+  static String cleanWhitespace(String raw) =>
+      raw.trim().replaceAll(RegExp(r' {2,}'), ' ');
+
   InspectorDraft(this.tracks) {
     for (final key in TagFieldKey.values) {
       _initial[key] = _computeTriState(tracks, key);
@@ -81,6 +106,39 @@ class InspectorDraft {
   final Map<TagFieldKey, _FieldEdit> _edits = {};
 
   bool get hasSelection => tracks.isNotEmpty;
+
+  int get tracksWithWhitespaceIssues {
+    var count = 0;
+    for (final row in tracks) {
+      final dirty = whitespaceHygieneFields.any(
+        (key) => hasWhitespaceIssue(readFieldFromRow(row, key)),
+      );
+      if (dirty) count++;
+    }
+    return count;
+  }
+
+  bool get hasSelectionWhitespaceIssues => tracksWithWhitespaceIssues > 0;
+
+  bool fieldHasWhitespaceIssue(TagFieldKey key) {
+    if (!whitespaceHygieneFields.contains(key) || isMarkedClear(key)) {
+      return false;
+    }
+    if (isEdited(key)) {
+      return hasWhitespaceIssue(displayText(key));
+    }
+    final init = initialOf(key);
+    if (init.kind == TriStateKind.uniform) {
+      return hasWhitespaceIssue(init.uniformValue);
+    }
+    return false;
+  }
+
+  bool fixFieldWhitespace(TagFieldKey key) {
+    if (!fieldHasWhitespaceIssue(key)) return false;
+    setField(key, cleanWhitespace(displayText(key)));
+    return true;
+  }
 
   TriStateField initialOf(TagFieldKey key) =>
       _initial[key] ?? const TriStateField(kind: TriStateKind.empty);

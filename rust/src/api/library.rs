@@ -3,11 +3,11 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use tagdeck_core::{
-    commit_plan, list_journal_batches as core_list_journal_batches, plan_tag_batch,
-    plan_trim_whitespace_batch, rollback_batch, scan_library, BatchOperation, BatchPlan,
-    BrowserDimension, BrowserFilter, FieldPatch, HygieneIssueKind, HygieneSummary, LibraryConfig,
-    LibraryDb, ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions, TrackMetadata,
-    TrackQuery, TrackRecord, TrackSortField,
+    commit_plan, list_journal_batches as core_list_journal_batches, plan_clean_whitespace_batch,
+    plan_tag_batch, rollback_batch, scan_library, BatchOperation, BatchPlan, BrowserDimension,
+    BrowserFilter, FieldPatch, HygieneIssueKind, HygieneSummary, LibraryConfig, LibraryDb,
+    ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions, TrackMetadata, TrackQuery,
+    TrackRecord, TrackSortField,
 };
 
 const MAX_CACHED_PLANS: usize = 16;
@@ -828,20 +828,26 @@ pub fn preview_tag_batch(
 
 pub fn preview_trim_whitespace_batch(
     track_ids: Option<Vec<i64>>,
+    collapse_double_spaces: bool,
     description: String,
 ) -> Result<BatchPlanPreviewDto, String> {
     with_session(|session| {
         let resolved_ids = match track_ids {
             Some(ids) if !ids.is_empty() => ids,
+            _ if collapse_double_spaces => session
+                .db
+                .list_double_space_track_ids(true)
+                .map_err(|e| e.to_string())?,
             _ => session
                 .db
                 .list_whitespace_dirty_track_ids(true)
                 .map_err(|e| e.to_string())?,
         };
-        let plan = plan_trim_whitespace_batch(
+        let plan = plan_clean_whitespace_batch(
             &session.db,
             &session.config,
             &resolved_ids,
+            collapse_double_spaces,
             description,
         )
         .map_err(|e| e.to_string())?;

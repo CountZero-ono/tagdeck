@@ -170,26 +170,49 @@ pub fn plan_tag_batch(
     })
 }
 
-fn trim_field_patch(opt: &Option<String>) -> FieldPatch<String> {
+fn collapse_ascii_spaces(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut prev_space = false;
+    for ch in input.chars() {
+        if ch == ' ' {
+            if !prev_space {
+                out.push(' ');
+                prev_space = true;
+            }
+        } else {
+            out.push(ch);
+            prev_space = false;
+        }
+    }
+    out
+}
+
+fn clean_whitespace_patch(opt: &Option<String>, collapse_double_spaces: bool) -> FieldPatch<String> {
     match opt {
         Some(s) => {
             let trimmed = s.trim();
-            if trimmed == s {
+            let cleaned = if collapse_double_spaces {
+                collapse_ascii_spaces(trimmed)
+            } else {
+                trimmed.to_string()
+            };
+            if cleaned == *s {
                 FieldPatch::Keep
-            } else if trimmed.is_empty() {
+            } else if cleaned.is_empty() {
                 FieldPatch::Clear
             } else {
-                FieldPatch::Set(trimmed.to_string())
+                FieldPatch::Set(cleaned)
             }
         }
         None => FieldPatch::Keep,
     }
 }
 
-pub fn plan_trim_whitespace_batch(
+pub fn plan_clean_whitespace_batch(
     db: &LibraryDb,
     config: &LibraryConfig,
     track_ids: &[i64],
+    collapse_double_spaces: bool,
     description: impl Into<String>,
 ) -> Result<BatchPlan> {
     let mut operations = Vec::new();
@@ -210,27 +233,27 @@ pub fn plan_trim_whitespace_batch(
 
         let m = &track.metadata;
         let patch = TagPatch {
-            title: trim_field_patch(&m.title),
-            artist: trim_field_patch(&m.artist),
-            album_artist: trim_field_patch(&m.album_artist),
-            album: trim_field_patch(&m.album),
-            genre: trim_field_patch(&m.genre),
-            composer: trim_field_patch(&m.composer),
-            conductor: trim_field_patch(&m.conductor),
-            performer: trim_field_patch(&m.performer),
-            orchestra: trim_field_patch(&m.orchestra),
-            work: trim_field_patch(&m.work),
-            disc_subtitle: trim_field_patch(&m.disc_subtitle),
-            grouping: trim_field_patch(&m.grouping),
-            label: trim_field_patch(&m.label),
-            catalog_number: trim_field_patch(&m.catalog_number),
+            title: clean_whitespace_patch(&m.title, collapse_double_spaces),
+            artist: clean_whitespace_patch(&m.artist, collapse_double_spaces),
+            album_artist: clean_whitespace_patch(&m.album_artist, collapse_double_spaces),
+            album: clean_whitespace_patch(&m.album, collapse_double_spaces),
+            genre: clean_whitespace_patch(&m.genre, collapse_double_spaces),
+            composer: clean_whitespace_patch(&m.composer, collapse_double_spaces),
+            conductor: clean_whitespace_patch(&m.conductor, collapse_double_spaces),
+            performer: clean_whitespace_patch(&m.performer, collapse_double_spaces),
+            orchestra: clean_whitespace_patch(&m.orchestra, collapse_double_spaces),
+            work: clean_whitespace_patch(&m.work, collapse_double_spaces),
+            disc_subtitle: clean_whitespace_patch(&m.disc_subtitle, collapse_double_spaces),
+            grouping: clean_whitespace_patch(&m.grouping, collapse_double_spaces),
+            label: clean_whitespace_patch(&m.label, collapse_double_spaces),
+            catalog_number: clean_whitespace_patch(&m.catalog_number, collapse_double_spaces),
             ..TagPatch::default()
         };
 
         let after = patch.apply_to(&track.metadata);
         if after == track.metadata {
             warnings.push(format!(
-                "No-op whitespace trim skipped for '{}'",
+                "No-op whitespace clean skipped for '{}'",
                 track.rel_path
             ));
             continue;
@@ -251,6 +274,15 @@ pub fn plan_trim_whitespace_batch(
         operations,
         warnings,
     })
+}
+
+pub fn plan_trim_whitespace_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    plan_clean_whitespace_batch(db, config, track_ids, false, description)
 }
 
 pub fn plan_move_batch(

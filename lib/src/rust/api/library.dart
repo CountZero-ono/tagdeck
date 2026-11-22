@@ -71,9 +71,11 @@ Future<BatchPlanPreviewDto> previewTagBatch({
 
 Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
   Int64List? trackIds,
+  required bool collapseDoubleSpaces,
   required String description,
 }) => RustLib.instance.api.crateApiLibraryPreviewTrimWhitespaceBatch(
   trackIds: trackIds,
+  collapseDoubleSpaces: collapseDoubleSpaces,
   description: description,
 );
 

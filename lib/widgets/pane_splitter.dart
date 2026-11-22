@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 
 /// Draggable 6px splitter bar between adjacent panes.
 ///
@@ -29,6 +30,7 @@ class _PaneSplitterState extends State<PaneSplitter> {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     final isHorizontalBar = widget.axis == Axis.horizontal;
     final active = _hovered || _dragging;
 
@@ -85,9 +87,7 @@ class _PaneSplitterState extends State<PaneSplitter> {
               duration: const Duration(milliseconds: 90),
               height: isHorizontalBar ? (active ? 2 : 1) : double.infinity,
               width: isHorizontalBar ? double.infinity : (active ? 2 : 1),
-              color: active
-                  ? const Color(0xFF58A6FF)
-                  : const Color(0xFF282E38),
+              color: active ? p.accent : p.border,
             ),
           ),
         ),

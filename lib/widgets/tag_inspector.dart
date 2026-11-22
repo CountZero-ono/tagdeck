@@ -1,16 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/library_controller.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 
 class TagInspector extends StatefulWidget {
   const TagInspector({
     super.key,
     required this.controller,
     required this.onPreviewAndSave,
+    this.onFixSelectedWhitespace,
   });
 
   final LibraryController controller;
   final VoidCallback onPreviewAndSave;
+  final VoidCallback? onFixSelectedWhitespace;
 
   @override
   State<TagInspector> createState() => _TagInspectorState();
@@ -60,6 +63,7 @@ class _TagInspectorState extends State<TagInspector> {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     _syncControllersFromDraft();
     final draft = widget.controller.inspectorDraft;
     final count = draft.tracks.length;
@@ -67,29 +71,76 @@ class _TagInspectorState extends State<TagInspector> {
     return SizedBox(
       width: widget.controller.inspectorWidth,
       child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF13171E),
+        decoration: BoxDecoration(
+          color: p.bgSidebar,
           border: Border(
-            left: BorderSide(color: Color(0xFF282E38), width: 1),
+            left: BorderSide(color: p.border, width: 1),
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(draft, count),
-            const Divider(height: 1, color: Color(0xFF252B36)),
+            _buildHeader(p, draft, count),
+            if (draft.hasSelectionWhitespaceIssues &&
+                widget.onFixSelectedWhitespace != null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: p.amberBg,
+                  border: Border(
+                    top: BorderSide(
+                      color: p.amberBorder.withValues(alpha: 0.4),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_fix_high, size: 14, color: p.amber),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Whitespace issue in ${draft.tracksWithWhitespaceIssues} track(s)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: p.amber,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    OutlinedButton(
+                      key: const ValueKey('inspector-fix-selected'),
+                      onPressed: widget.onFixSelectedWhitespace,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 24),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        side: BorderSide(color: p.amberBorder),
+                        foregroundColor: p.amber,
+                        textStyle: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('Fix Selected...'),
+                    ),
+                  ],
+                ),
+              ),
+            Divider(height: 1, color: p.border),
             Expanded(
               child: !draft.hasSelection
-                  ? const Center(
+                  ? Center(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
                           'Select one or more tracks to inspect or bulk-edit metadata.\n\n'
                           'Shared fields appear directly; differing fields show <Keep Various>.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF7D8590),
+                            color: p.textFaint,
                             height: 1.4,
                           ),
                         ),
@@ -99,60 +150,60 @@ class _TagInspectorState extends State<TagInspector> {
                       padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
                       children: [
                         const _InspectorSectionTitle('CORE TAGS'),
-                        _buildField(TagFieldKey.title),
-                        _buildField(TagFieldKey.artist),
-                        _buildField(TagFieldKey.albumArtist),
-                        _buildField(TagFieldKey.album),
-                        _buildField(TagFieldKey.genre),
+                        _buildField(p, TagFieldKey.title),
+                        _buildField(p, TagFieldKey.artist),
+                        _buildField(p, TagFieldKey.albumArtist),
+                        _buildField(p, TagFieldKey.album),
+                        _buildField(p, TagFieldKey.genre),
                         Row(
                           children: [
-                            Expanded(child: _buildField(TagFieldKey.year)),
+                            Expanded(child: _buildField(p, TagFieldKey.year)),
                             const SizedBox(width: 8),
-                            Expanded(child: _buildField(TagFieldKey.date)),
+                            Expanded(child: _buildField(p, TagFieldKey.date)),
                           ],
                         ),
                         Row(
                           children: [
                             Expanded(
-                              child: _buildField(TagFieldKey.trackNumber),
+                              child: _buildField(p, TagFieldKey.trackNumber),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: _buildField(TagFieldKey.totalTracks),
+                              child: _buildField(p, TagFieldKey.totalTracks),
                             ),
                           ],
                         ),
                         Row(
                           children: [
                             Expanded(
-                              child: _buildField(TagFieldKey.discNumber),
+                              child: _buildField(p, TagFieldKey.discNumber),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: _buildField(TagFieldKey.totalDiscs),
+                              child: _buildField(p, TagFieldKey.totalDiscs),
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
                         const _InspectorSectionTitle('CLASSICAL & BOX SET'),
-                        _buildField(TagFieldKey.composer),
-                        _buildField(TagFieldKey.conductor),
-                        _buildField(TagFieldKey.performer),
-                        _buildField(TagFieldKey.orchestra),
-                        _buildField(TagFieldKey.work),
-                        _buildField(TagFieldKey.movement),
-                        _buildField(TagFieldKey.discSubtitle),
-                        _buildField(TagFieldKey.grouping),
+                        _buildField(p, TagFieldKey.composer),
+                        _buildField(p, TagFieldKey.conductor),
+                        _buildField(p, TagFieldKey.performer),
+                        _buildField(p, TagFieldKey.orchestra),
+                        _buildField(p, TagFieldKey.work),
+                        _buildField(p, TagFieldKey.movement),
+                        _buildField(p, TagFieldKey.discSubtitle),
+                        _buildField(p, TagFieldKey.grouping),
                         Row(
                           children: [
-                            Expanded(child: _buildField(TagFieldKey.label)),
+                            Expanded(child: _buildField(p, TagFieldKey.label)),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: _buildField(TagFieldKey.catalogNumber),
+                              child: _buildField(p, TagFieldKey.catalogNumber),
                             ),
                           ],
                         ),
-                        _buildField(TagFieldKey.comment, maxLines: 3),
+                        _buildField(p, TagFieldKey.comment, maxLines: 3),
                       ],
                     ),
             ),
@@ -162,7 +213,11 @@ class _TagInspectorState extends State<TagInspector> {
     );
   }
 
-  Widget _buildHeader(InspectorDraft draft, int count) {
+  Widget _buildHeader(
+    TagDeckPalette p,
+    InspectorDraft draft,
+    int count,
+  ) {
     final canSave =
         draft.hasSelection && draft.isDirty && !draft.hasValidationErrors;
     final title = switch (count) {
@@ -173,7 +228,7 @@ class _TagInspectorState extends State<TagInspector> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      color: const Color(0xFF171C24),
+      color: p.bgPaneHeader,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -181,11 +236,11 @@ class _TagInspectorState extends State<TagInspector> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.7,
-                  color: Color(0xFFC9D1D9),
+                  color: p.textSecondary,
                 ),
               ),
               const Spacer(),
@@ -225,12 +280,17 @@ class _TagInspectorState extends State<TagInspector> {
     );
   }
 
-  Widget _buildField(TagFieldKey key, {int maxLines = 1}) {
+  Widget _buildField(
+    TagDeckPalette p,
+    TagFieldKey key, {
+    int maxLines = 1,
+  }) {
     final draft = widget.controller.inspectorDraft;
     final init = draft.initialOf(key);
     final edited = draft.isEdited(key);
     final cleared = draft.isMarkedClear(key);
     final errorText = draft.validationError(key);
+    final dirtySpaces = draft.fieldHasWhitespaceIssue(key);
 
     final String hintText;
     if (cleared) {
@@ -256,20 +316,43 @@ class _TagInspectorState extends State<TagInspector> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: edited ? FontWeight.w600 : FontWeight.w500,
-                    color: edited
-                        ? const Color(0xFF79C0FF)
-                        : const Color(0xFF9EA7B3),
+                    color: edited ? p.accentText : p.textMuted,
                   ),
                 ),
               ),
               const SizedBox(width: 4),
               if (init.kind == TriStateKind.various && !edited)
-                const _FieldPill(label: 'Various', color: Color(0xFF6E7681))
+                _FieldPill(label: 'Various', color: p.textFaint)
               else if (cleared)
-                const _FieldPill(label: 'Clear', color: Color(0xFFF85149))
+                _FieldPill(label: 'Clear', color: p.danger)
               else if (edited)
-                const _FieldPill(label: 'Edited', color: Color(0xFF388BFD)),
+                _FieldPill(label: 'Edited', color: p.accentBorder),
+              if (dirtySpaces) ...[
+                const SizedBox(width: 4),
+                _FieldPill(label: 'Spaces', color: p.amber),
+              ],
               const Spacer(),
+              if (dirtySpaces)
+                InkWell(
+                  key: ValueKey('inspector-fix-${key.name}'),
+                  onTap: () {
+                    setState(() {
+                      draft.fixFieldWhitespace(key);
+                      _controllers[key]!.text = draft.displayText(key);
+                    });
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text(
+                      'Fix',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.amber,
+                      ),
+                    ),
+                  ),
+                ),
               if (edited)
                 InkWell(
                   onTap: () {
@@ -278,13 +361,13 @@ class _TagInspectorState extends State<TagInspector> {
                       _controllers[key]!.text = draft.displayText(key);
                     });
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 3),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: Text(
                       'Undo',
                       style: TextStyle(
                         fontSize: 10.5,
-                        color: Color(0xFF8B949E),
+                        color: p.textMuted,
                       ),
                     ),
                   ),
@@ -298,10 +381,10 @@ class _TagInspectorState extends State<TagInspector> {
                       _controllers[key]!.text = '';
                     });
                   },
-                  child: const Icon(
+                  child: Icon(
                     Icons.clear,
                     size: 13,
-                    color: Color(0xFF7D8590),
+                    color: p.textFaint,
                   ),
                 ),
             ],
@@ -311,42 +394,38 @@ class _TagInspectorState extends State<TagInspector> {
             key: ValueKey('inspector-${key.name}'),
             controller: _controllers[key],
             maxLines: maxLines,
-            style: const TextStyle(fontSize: 12, color: Color(0xFFE6EDF3)),
+            style: TextStyle(fontSize: 12, color: p.textPrimary),
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: TextStyle(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
-                color: cleared
-                    ? const Color(0xFFF85149)
-                    : const Color(0xFF7D8590),
+                color: cleared ? p.danger : p.textFaint,
               ),
               errorText: errorText,
               errorStyle: const TextStyle(fontSize: 10.5),
               isDense: true,
               filled: true,
-              fillColor: const Color(0xFF0E1218),
+              fillColor: p.bgInput,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(5),
                 borderSide: BorderSide(
-                  color: edited
-                      ? const Color(0xFF388BFD)
-                      : const Color(0xFF282E38),
+                  color: edited ? p.accentBorder : p.border,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(5),
-                borderSide: const BorderSide(color: Color(0xFF58A6FF)),
+                borderSide: BorderSide(color: p.accent),
               ),
               errorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(5),
-                borderSide: const BorderSide(color: Color(0xFFF85149)),
+                borderSide: BorderSide(color: p.danger),
               ),
               focusedErrorBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(5),
-                borderSide: const BorderSide(color: Color(0xFFF85149)),
+                borderSide: BorderSide(color: p.danger),
               ),
             ),
             onChanged: (value) {
@@ -368,15 +447,16 @@ class _InspectorSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
-          color: Color(0xFF8B949E),
+          color: p.textMuted,
         ),
       ),
     );

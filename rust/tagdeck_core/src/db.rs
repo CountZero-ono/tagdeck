@@ -675,11 +675,26 @@ impl LibraryDb {
     }
 
     pub fn list_whitespace_dirty_track_ids(&self, include_staging: bool) -> Result<Vec<i64>> {
-        let ws = hygiene_where_clause(HygieneIssueKind::LeadingTrailingWhitespace, include_staging);
+        self.list_track_ids_matching_hygiene(
+            HygieneIssueKind::LeadingTrailingWhitespace,
+            include_staging,
+        )
+    }
+
+    pub fn list_double_space_track_ids(&self, include_staging: bool) -> Result<Vec<i64>> {
+        self.list_track_ids_matching_hygiene(HygieneIssueKind::DoubleSpaces, include_staging)
+    }
+
+    fn list_track_ids_matching_hygiene(
+        &self,
+        issue: HygieneIssueKind,
+        include_staging: bool,
+    ) -> Result<Vec<i64>> {
+        let clause = hygiene_where_clause(issue, include_staging);
         let sql = if include_staging {
-            format!("SELECT t.id FROM tracks t WHERE {ws} ORDER BY t.id ASC")
+            format!("SELECT t.id FROM tracks t WHERE {clause} ORDER BY t.id ASC")
         } else {
-            format!("SELECT t.id FROM tracks t WHERE t.in_staging = 0 AND {ws} ORDER BY t.id ASC")
+            format!("SELECT t.id FROM tracks t WHERE t.in_staging = 0 AND {clause} ORDER BY t.id ASC")
         };
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map([], |row| row.get::<_, i64>(0))?;

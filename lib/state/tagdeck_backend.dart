@@ -75,6 +75,7 @@ abstract class TagDeckBackend {
 
   Future<frb.BatchPlanPreviewDto> previewTrimWhitespaceBatch({
     List<int>? trackIds,
+    bool collapseDoubleSpaces = false,
     required String description,
   });
 
@@ -184,10 +185,12 @@ class FrbTagDeckBackend implements TagDeckBackend {
   @override
   Future<frb.BatchPlanPreviewDto> previewTrimWhitespaceBatch({
     List<int>? trackIds,
+    bool collapseDoubleSpaces = false,
     required String description,
   }) =>
       frb.previewTrimWhitespaceBatch(
         trackIds: trackIds == null ? null : Int64List.fromList(trackIds),
+        collapseDoubleSpaces: collapseDoubleSpaces,
         description: description,
       );
 

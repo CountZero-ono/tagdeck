@@ -179,4 +179,34 @@ void main() {
     expect(formatCount(46387), '46,387');
     expect(formatCount(1234567), '1,234,567');
   });
+
+  test('InspectorDraft detects and fixes per-field and selection whitespace issues', () {
+    final dirtyRow = _makeRow(
+      id: 1,
+      title: 'I Like  It Like That',
+      artist: ' Pete Rodriguez ',
+    );
+    final cleanRow = _makeRow(id: 2, title: 'So What', artist: 'Miles Davis');
+
+    final single = InspectorDraft(<TrackRowDto>[dirtyRow]);
+    expect(single.hasSelectionWhitespaceIssues, isTrue);
+    expect(single.tracksWithWhitespaceIssues, 1);
+    expect(single.fieldHasWhitespaceIssue(TagFieldKey.artist), isTrue);
+    expect(single.fieldHasWhitespaceIssue(TagFieldKey.title), isTrue);
+    expect(single.fieldHasWhitespaceIssue(TagFieldKey.album), isFalse);
+
+    expect(single.fixFieldWhitespace(TagFieldKey.artist), isTrue);
+    expect(single.displayText(TagFieldKey.artist), 'Pete Rodriguez');
+    expect(single.fieldHasWhitespaceIssue(TagFieldKey.artist), isFalse);
+    expect(single.isDirty, isTrue);
+
+    expect(single.fixFieldWhitespace(TagFieldKey.title), isTrue);
+    expect(single.displayText(TagFieldKey.title), 'I Like It Like That');
+
+    final multi = InspectorDraft(<TrackRowDto>[dirtyRow, cleanRow]);
+    expect(multi.hasSelectionWhitespaceIssues, isTrue);
+    expect(multi.tracksWithWhitespaceIssues, 1);
+    // Multi-selection shows <Keep Various>, so per-field inline Fix stays false until edited
+    expect(multi.fieldHasWhitespaceIssue(TagFieldKey.artist), isFalse);
+  });
 }

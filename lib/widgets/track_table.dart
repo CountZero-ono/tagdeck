@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
+import 'package:tagdeck/theme/tagdeck_theme.dart';
 
 class TableSelectionState {
   bool _allSelected = false;
@@ -399,25 +400,25 @@ class _TrackTableState extends State<TrackTable> {
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 
-  Widget _buildHeader(double contentWidth) {
+  Widget _buildHeader(TagDeckPalette p, double contentWidth) {
     return Container(
       height: _headerHeight,
       width: contentWidth,
-      decoration: const BoxDecoration(
-        color: Color(0xFF1E222A),
+      decoration: BoxDecoration(
+        color: p.bgTableHeader,
         border: Border(
-          bottom: BorderSide(color: Color(0xFF313844), width: 1),
+          bottom: BorderSide(color: p.border, width: 1),
         ),
       ),
       child: Row(
         children: [
-          for (var i = 0; i < _columns.length; i++) _buildHeaderCell(i),
+          for (var i = 0; i < _columns.length; i++) _buildHeaderCell(p, i),
         ],
       ),
     );
   }
 
-  Widget _buildHeaderCell(int colIndex) {
+  Widget _buildHeaderCell(TagDeckPalette p, int colIndex) {
     final col = _columns[colIndex];
     final isSorted = widget.sortBy == col.sortField;
 
@@ -444,9 +445,7 @@ class _TrackTableState extends State<TrackTable> {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isSorted
-                              ? const Color(0xFF79C0FF)
-                              : const Color(0xFFC9D1D9),
+                          color: isSorted ? p.accentText : p.textSecondary,
                           letterSpacing: 0.2,
                         ),
                       ),
@@ -458,7 +457,7 @@ class _TrackTableState extends State<TrackTable> {
                             ? Icons.arrow_drop_up
                             : Icons.arrow_drop_down,
                         size: 16,
-                        color: const Color(0xFF79C0FF),
+                        color: p.accentText,
                       ),
                     ],
                   ],
@@ -487,7 +486,7 @@ class _TrackTableState extends State<TrackTable> {
                   child: Container(
                     width: 1,
                     height: 16,
-                    color: const Color(0xFF39414E),
+                    color: p.borderStrong,
                   ),
                 ),
               ),
@@ -499,6 +498,7 @@ class _TrackTableState extends State<TrackTable> {
   }
 
   Widget _buildCell(
+    TagDeckPalette p,
     String text,
     _ColumnSpec col, {
     bool tabular = false,
@@ -519,7 +519,7 @@ class _TrackTableState extends State<TrackTable> {
             softWrap: false,
             style: TextStyle(
               fontSize: 12.5,
-              color: color ?? const Color(0xFFE6EDF3),
+              color: color ?? p.textPrimary,
               fontFeatures:
                   tabular ? const [FontFeature.tabularFigures()] : null,
             ),
@@ -529,19 +529,24 @@ class _TrackTableState extends State<TrackTable> {
     );
   }
 
-  Widget _buildRow(int index, double contentWidth) {
+  Widget _buildRow(TagDeckPalette p, int index, double contentWidth) {
     final t = widget.tracks[index];
     final selected = _selection.isSelected(index);
     final focused = _selection.focusedIndex == index;
 
     final Color bgColor;
     if (selected) {
-      bgColor = const Color(0xFF214A7A);
+      bgColor = p.bgSelected;
     } else if (index.isEven) {
-      bgColor = const Color(0xFF14171D);
+      bgColor = p.bgRowEven;
     } else {
-      bgColor = const Color(0xFF181C23);
+      bgColor = p.bgRowOdd;
     }
+
+    final primaryFg = selected ? p.textOnSelected : p.textPrimary;
+    final secondaryFg = selected ? p.textOnSelected : p.textSecondary;
+    final mutedFg = selected ? p.textOnSelectedSubtle : p.textMuted;
+    final formatFg = selected ? p.textOnSelectedSubtle : p.accentText;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -552,68 +557,48 @@ class _TrackTableState extends State<TrackTable> {
         decoration: BoxDecoration(
           color: bgColor,
           border: focused
-              ? const Border(
-                  top: BorderSide(color: Color(0xFF58A6FF), width: 0.75),
-                  bottom: BorderSide(color: Color(0xFF58A6FF), width: 0.75),
+              ? Border(
+                  top: BorderSide(color: p.accent, width: 0.75),
+                  bottom: BorderSide(color: p.accent, width: 0.75),
                 )
               : null,
         ),
         child: Row(
           children: [
             _buildCell(
+              p,
               t.trackNumber?.toString() ?? '',
               _columns[0],
               tabular: true,
-              color: const Color(0xFF8B949E),
+              color: mutedFg,
             ),
             _buildCell(
+              p,
               t.discNumber?.toString() ?? '',
               _columns[1],
               tabular: true,
-              color: const Color(0xFF8B949E),
+              color: mutedFg,
             ),
-            _buildCell(t.title ?? t.relPath, _columns[2]),
+            _buildCell(p, t.title ?? t.relPath, _columns[2], color: primaryFg),
+            _buildCell(p, t.artist ?? '', _columns[3], color: secondaryFg),
+            _buildCell(p, t.album ?? '', _columns[4], color: secondaryFg),
+            _buildCell(p, t.composer ?? '', _columns[5], color: secondaryFg),
+            _buildCell(p, t.conductor ?? '', _columns[6], color: mutedFg),
+            _buildCell(p, t.genre ?? '', _columns[7], color: mutedFg),
             _buildCell(
-              t.artist ?? '',
-              _columns[3],
-              color: const Color(0xFFD0D7DE),
-            ),
-            _buildCell(
-              t.album ?? '',
-              _columns[4],
-              color: const Color(0xFFB1BAC4),
-            ),
-            _buildCell(
-              t.composer ?? '',
-              _columns[5],
-              color: const Color(0xFFB1BAC4),
-            ),
-            _buildCell(
-              t.conductor ?? '',
-              _columns[6],
-              color: const Color(0xFF9EA7B3),
-            ),
-            _buildCell(
-              t.genre ?? '',
-              _columns[7],
-              color: const Color(0xFF9EA7B3),
-            ),
-            _buildCell(
+              p,
               t.year?.toString() ?? '',
               _columns[8],
               tabular: true,
-              color: const Color(0xFF9EA7B3),
+              color: mutedFg,
             ),
+            _buildCell(p, t.format, _columns[9], color: formatFg),
             _buildCell(
-              t.format,
-              _columns[9],
-              color: const Color(0xFF79C0FF),
-            ),
-            _buildCell(
+              p,
               _formatDurationMs(t.durationMs),
               _columns[10],
               tabular: true,
-              color: const Color(0xFF8B949E),
+              color: mutedFg,
             ),
           ],
         ),
@@ -623,6 +608,8 @@ class _TrackTableState extends State<TrackTable> {
 
   @override
   Widget build(BuildContext context) {
+    final p = TagDeckPalette.of(context);
+
     return Focus(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
@@ -640,7 +627,7 @@ class _TrackTableState extends State<TrackTable> {
                 scrollDirection: Axis.horizontal,
                 physics: const NeverScrollableScrollPhysics(),
                 controller: _headerHController,
-                child: _buildHeader(contentWidth),
+                child: _buildHeader(p, contentWidth),
               ),
               Expanded(
                 child: Scrollbar(
@@ -656,12 +643,12 @@ class _TrackTableState extends State<TrackTable> {
                       width: contentWidth,
                       height: bodyHeight,
                       child: widget.tracks.isEmpty
-                          ? const Center(
+                          ? Center(
                               child: Text(
                                 'No tracks match the current filters.',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF7D8590),
+                                  color: p.textFaint,
                                 ),
                               ),
                             )
@@ -670,7 +657,7 @@ class _TrackTableState extends State<TrackTable> {
                               itemExtent: _rowHeight,
                               itemCount: widget.tracks.length,
                               itemBuilder: (context, index) =>
-                                  _buildRow(index, contentWidth),
+                                  _buildRow(p, index, contentWidth),
                             ),
                     ),
                   ),

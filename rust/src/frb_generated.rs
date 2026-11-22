@@ -600,12 +600,14 @@ fn wire__crate__api__library__preview_trim_whitespace_batch_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_track_ids = <Option<Vec<i64>>>::sse_decode(&mut deserializer);
+            let api_collapse_double_spaces = <bool>::sse_decode(&mut deserializer);
             let api_description = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::preview_trim_whitespace_batch(
                         api_track_ids,
+                        api_collapse_double_spaces,
                         api_description,
                     )?;
                     std::result::Result::Ok(output_ok)
