@@ -905,6 +905,51 @@ impl LibraryDb {
         }
         Ok(out)
     }
+
+    pub fn list_tracks_in_playlist(&self, playlist_id: i64) -> Result<Vec<TrackRecord>> {
+        let sql = format!(
+            "{SELECT_TRACK_COLUMNS} FROM tracks t \
+             INNER JOIN playlist_tracks pt ON pt.track_id = t.id \
+             WHERE pt.playlist_id = ?1 \
+             ORDER BY pt.position ASC, t.id ASC"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![playlist_id], row_to_track_record)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    pub fn update_track_artwork_and_stat(
+        &self,
+        track_id: i64,
+        has_artwork: bool,
+        artwork_count: u32,
+        file_size: u64,
+        mtime_secs: i64,
+        mtime_nanos: u32,
+    ) -> Result<()> {
+        let affected = self.conn.execute(
+            "UPDATE tracks SET has_artwork = ?2, artwork_count = ?3, file_size = ?4, \
+             mtime_secs = ?5, mtime_nanos = ?6 WHERE id = ?1",
+            params![
+                track_id,
+                if has_artwork { 1i64 } else { 0i64 },
+                artwork_count as i64,
+                file_size as i64,
+                mtime_secs,
+                mtime_nanos as i64,
+            ],
+        )?;
+        if affected == 0 {
+            return Err(TagDeckError::Journal(format!(
+                "Track id {track_id} not found during artwork update"
+            )));
+        }
+        Ok(())
+    }
 }
 
 const SELECT_TRACK_COLUMNS: &str = "\

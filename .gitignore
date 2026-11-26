@@ -28,3 +28,7 @@ desktop.ini
 .vscode/
 *.swp
 *~
+graphify-out/
+dist/
+.flatpak-builder/
+packaging/flatpak/repo/

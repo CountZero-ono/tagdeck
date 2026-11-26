@@ -13,6 +13,7 @@ class SidebarPane extends StatefulWidget {
     required this.onPathsDropped,
     required this.onImportToStaging,
     required this.onRescan,
+    this.onExportPlaylist,
   });
 
   final LibraryController controller;
@@ -20,6 +21,7 @@ class SidebarPane extends StatefulWidget {
   final ValueChanged<List<String>> onPathsDropped;
   final VoidCallback onImportToStaging;
   final VoidCallback onRescan;
+  final ValueChanged<PlaylistDto>? onExportPlaylist;
 
   @override
   State<SidebarPane> createState() => _SidebarPaneState();
@@ -241,6 +243,9 @@ class _SidebarPaneState extends State<SidebarPane> {
                                 LibraryViewSource.playlist,
                                 playlistId: pl.id,
                               ),
+                              onExport: widget.onExportPlaylist == null
+                                  ? null
+                                  : () => widget.onExportPlaylist!(pl),
                               onDelete: () => c.deletePlaylistById(pl.id),
                             );
                           },
@@ -431,13 +436,30 @@ class _SidebarPaneState extends State<SidebarPane> {
                         borderRadius: BorderRadius.circular(5),
                         border: Border.all(color: p.borderStrong),
                       ),
-                      child: Icon(
-                        primary.hasArtwork
-                            ? Icons.album
-                            : Icons.music_note_outlined,
-                        size: 20,
-                        color: primary.hasArtwork ? p.accent : p.textMuted,
-                      ),
+                      child: c.selectedTrackCoverArt != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: Image.memory(
+                                c.selectedTrackCoverArt!.bytes,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Icon(
+                                  Icons.album,
+                                  size: 20,
+                                  color: p.accent,
+                                ),
+                              ),
+                            )
+                          : Icon(
+                              primary.hasArtwork
+                                  ? Icons.album
+                                  : Icons.music_note_outlined,
+                              size: 20,
+                              color: primary.hasArtwork
+                                  ? p.accent
+                                  : p.textMuted,
+                            ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -601,12 +623,14 @@ class _PlaylistRow extends StatelessWidget {
     required this.playlist,
     required this.selected,
     required this.onTap,
+    this.onExport,
     required this.onDelete,
   });
 
   final PlaylistDto playlist;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onExport;
   final VoidCallback onDelete;
 
   @override
@@ -646,6 +670,15 @@ class _PlaylistRow extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+            if (onExport != null)
+              IconButton(
+                tooltip: 'Export .m3u8',
+                onPressed: onExport,
+                icon: const Icon(Icons.ios_share, size: 13),
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: EdgeInsets.zero,
+                color: p.textFaint,
+              ),
             IconButton(
               tooltip: 'Delete playlist',
               onPressed: onDelete,

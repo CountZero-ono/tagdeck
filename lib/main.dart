@@ -10,8 +10,11 @@ import 'package:tagdeck/state/ui_prefs.dart';
 import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/box_set_wizard_dialog.dart';
+import 'package:tagdeck/widgets/cloud_tag_dialog.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
+import 'package:tagdeck/widgets/cover_art_dialog.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
+import 'package:tagdeck/widgets/integrations_dialog.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 import 'package:tagdeck/widgets/sidebar_pane.dart';
 import 'package:tagdeck/widgets/tag_inspector.dart';
@@ -83,14 +86,28 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'SearchField');
 
+  static bool _safeDirExists(String path) {
+    try {
+      return Directory(path).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static String _basenameLabel(String rawPath) {
+    final trimmed = rawPath.trim().replaceAll(RegExp(r'[/\\]+$'), '');
+    if (trimmed.isEmpty) return rawPath.trim();
+    final parts = trimmed.split(RegExp(r'[/\\]'));
+    final last = parts.isEmpty ? '' : parts.last.trim();
+    return last.isEmpty ? trimmed : last;
+  }
+
   @override
   void initState() {
     super.initState();
     final c = widget.controller;
     final lastRoot = c.lastLibraryRoot;
-    if (!c.hasOpenLibrary &&
-        lastRoot != null &&
-        Directory(lastRoot).existsSync()) {
+    if (!c.hasOpenLibrary && lastRoot != null && _safeDirExists(lastRoot)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           c.openCachedLibrary(lastRoot);
@@ -119,7 +136,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     final c = widget.controller;
     if (!c.hasOpenLibrary) {
       for (final path in paths) {
-        if (Directory(path).existsSync()) {
+        if (_safeDirExists(path)) {
           await c.openAndScanLibrary(path);
           break;
         }
@@ -172,6 +189,80 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     await _runPreviewAndCommit(
       () => c.previewAutoFileTracks(ids, description: desc),
     );
+  }
+
+  Future<void> _openCloudTagDialog() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty || !mounted) return;
+    final patches = await showDialog<List<PerTrackTagPatchDto>>(
+      context: context,
+      builder: (_) => CloudTagDialog(controller: c, tracks: targetTracks),
+    );
+    if (patches != null && patches.isNotEmpty) {
+      await _runPreviewAndCommit(
+        () => c.previewCloudMerge(
+          patches,
+          description: 'Cloud tag merge (${patches.length} track(s))',
+        ),
+      );
+    }
+  }
+
+  Future<void> _openCoverArtDialog() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty || !mounted) return;
+    await showDialog<CoverArtApplyReportDto>(
+      context: context,
+      builder: (_) => CoverArtDialog(controller: c, tracks: targetTracks),
+    );
+  }
+
+  Future<void> _openIntegrationsDialog() async {
+    if (!mounted) return;
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => IntegrationsDialog(controller: widget.controller),
+    );
+  }
+
+  Future<void> _exportPlaylistM3u8(PlaylistDto pl) async {
+    final c = widget.controller;
+    final useServer = (c.serverLibraryRoot ?? '').trim().isNotEmpty;
+    final loc = await getSaveLocation(
+      suggestedName: '${pl.name}.m3u8',
+      acceptedTypeGroups: const <XTypeGroup>[
+        XTypeGroup(label: 'M3U8 Playlist', extensions: <String>['m3u8']),
+      ],
+    );
+    if (loc != null && loc.path.isNotEmpty) {
+      await c.exportPlaylistM3u8(
+        playlistId: pl.id,
+        destPath: loc.path,
+        useServerPaths: useServer,
+      );
+    }
+  }
+
+  Future<void> _exportTracksM3u8() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty) return;
+    final useServer = (c.serverLibraryRoot ?? '').trim().isNotEmpty;
+    final loc = await getSaveLocation(
+      suggestedName: 'selection.m3u8',
+      acceptedTypeGroups: const <XTypeGroup>[
+        XTypeGroup(label: 'M3U8 Playlist', extensions: <String>['m3u8']),
+      ],
+    );
+    if (loc != null && loc.path.isNotEmpty) {
+      await c.exportTracksM3u8(
+        trackIds: targetTracks.map((t) => t.id).toList(),
+        destPath: loc.path,
+        useServerPaths: useServer,
+      );
+    }
   }
 
   Future<void> _openWatchFolderDialog() async {
@@ -468,6 +559,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                         onPathsDropped: _handlePathsDropped,
                         onImportToStaging: _pickAndImportToStaging,
                         onRescan: c.rescanLibrary,
+                        onExportPlaylist: _exportPlaylistM3u8,
                       ),
                       PaneSplitter(
                         key: const ValueKey('splitter-sidebar'),
@@ -642,9 +734,42 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             icon: const Icon(Icons.drive_file_move_outlined, size: 18),
           ),
           IconButton(
+            key: const ValueKey('toolbar-cloud-tag-btn'),
+            tooltip: 'Cloud Tagging (MusicBrainz / Discogs / AcoustID)...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _openCloudTagDialog
+                    : null,
+            icon: const Icon(Icons.cloud_sync_outlined, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-cover-art-btn'),
+            tooltip: 'Fetch Cover Art...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _openCoverArtDialog
+                    : null,
+            icon: const Icon(Icons.image_outlined, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-export-m3u8-btn'),
+            tooltip: 'Export Selection to .m3u8...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _exportTracksM3u8
+                    : null,
+            icon: const Icon(Icons.playlist_play, size: 19),
+          ),
+          IconButton(
             tooltip: 'Journal & Rollback History',
             onPressed: c.hasOpenLibrary ? _showJournalDialog : null,
             icon: const Icon(Icons.history, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-integrations-btn'),
+            tooltip: 'Cloud Tagging & LMS Settings...',
+            onPressed: _openIntegrationsDialog,
+            icon: const Icon(Icons.tune, size: 18),
           ),
           IconButton(
             key: const ValueKey('theme-toggle-btn'),
@@ -789,13 +914,15 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
 
     final targets = _actionTargetTracks(c);
     final activePlaylistName = c.isViewingStagingPlaylist
-        ? c.playlists
-            .firstWhere((pl) => pl.id == c.activePlaylistId)
-            .name
+        ? (c.playlists
+                  .where((pl) => pl.id == c.activePlaylistId)
+                  .firstOrNull
+                  ?.name ??
+              'Staging Playlist')
         : 'Staging Quarantine';
     final watchName = c.stagingWatchFolder == null
         ? 'Set Watch Folder'
-        : c.stagingWatchFolder!.split(Platform.pathSeparator).last;
+        : _basenameLabel(c.stagingWatchFolder!);
 
     return Container(
       width: double.infinity,

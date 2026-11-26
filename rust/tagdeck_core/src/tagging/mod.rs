@@ -52,6 +52,27 @@ pub fn write_track_patch(
     }
 }
 
+pub fn read_embedded_front_cover(path: &Path) -> Result<Option<(String, Vec<u8>)>> {
+    if is_flac_file(path) {
+        flac_inplace::read_flac_front_cover(path)
+    } else {
+        lofty_io::read_non_flac_front_cover(path)
+    }
+}
+
+pub fn write_embedded_front_cover(
+    path: &Path,
+    mime: &str,
+    data: &[u8],
+    options: &TagWriteOptions,
+) -> Result<TagWriteOutcome> {
+    if is_flac_file(path) {
+        flac_inplace::write_flac_front_cover(path, mime, data, options)
+    } else {
+        lofty_io::write_non_flac_front_cover(path, mime, data, options)
+    }
+}
+
 fn is_flac_file(path: &Path) -> bool {
     if path
         .extension()

@@ -44,6 +44,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CloudFetchReleaseRequestDto
+  dco_decode_box_autoadd_cloud_fetch_release_request_dto(dynamic raw);
+
+  @protected
+  CloudSearchRequestDto dco_decode_box_autoadd_cloud_search_request_dto(
+    dynamic raw,
+  );
+
+  @protected
   HygieneIssueKindDto dco_decode_box_autoadd_hygiene_issue_kind_dto(
     dynamic raw,
   );
@@ -55,13 +64,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  LmsConfigDto dco_decode_box_autoadd_lms_config_dto(dynamic raw);
+
+  @protected
   TagPatchDto dco_decode_box_autoadd_tag_patch_dto(dynamic raw);
+
+  @protected
+  TrackCoverArtDto dco_decode_box_autoadd_track_cover_art_dto(dynamic raw);
 
   @protected
   TrackQueryDto dco_decode_box_autoadd_track_query_dto(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_8(dynamic raw);
@@ -80,6 +98,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowserFilterDto dco_decode_browser_filter_dto(dynamic raw);
+
+  @protected
+  CloudFetchReleaseRequestDto dco_decode_cloud_fetch_release_request_dto(
+    dynamic raw,
+  );
+
+  @protected
+  CloudProviderDto dco_decode_cloud_provider_dto(dynamic raw);
+
+  @protected
+  CloudReleaseDetailDto dco_decode_cloud_release_detail_dto(dynamic raw);
+
+  @protected
+  CloudReleaseSummaryDto dco_decode_cloud_release_summary_dto(dynamic raw);
+
+  @protected
+  CloudSearchRequestDto dco_decode_cloud_search_request_dto(dynamic raw);
+
+  @protected
+  CloudTrackCandidateDto dco_decode_cloud_track_candidate_dto(dynamic raw);
+
+  @protected
+  CoverArtApplyReportDto dco_decode_cover_art_apply_report_dto(dynamic raw);
+
+  @protected
+  CoverArtCandidateDto dco_decode_cover_art_candidate_dto(dynamic raw);
+
+  @protected
+  CoverArtModeDto dco_decode_cover_art_mode_dto(dynamic raw);
+
+  @protected
+  ExtraTagEntryDto dco_decode_extra_tag_entry_dto(dynamic raw);
+
+  @protected
+  FpcalcStatusDto dco_decode_fpcalc_status_dto(dynamic raw);
 
   @protected
   HygieneIssueKindDto dco_decode_hygiene_issue_kind_dto(dynamic raw);
@@ -118,7 +171,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<BrowserFilterDto> dco_decode_list_browser_filter_dto(dynamic raw);
 
   @protected
+  List<CloudReleaseSummaryDto> dco_decode_list_cloud_release_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<CloudTrackCandidateDto> dco_decode_list_cloud_track_candidate_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<CoverArtCandidateDto> dco_decode_list_cover_art_candidate_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<ExtraTagEntryDto> dco_decode_list_extra_tag_entry_dto(dynamic raw);
+
+  @protected
   List<JournalBatchSummaryDto> dco_decode_list_journal_batch_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<PerTrackTagPatchDto> dco_decode_list_per_track_tag_patch_dto(
     dynamic raw,
   );
 
@@ -147,6 +223,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TrackRowDto> dco_decode_list_track_row_dto(dynamic raw);
 
   @protected
+  LmsConfigDto dco_decode_lms_config_dto(dynamic raw);
+
+  @protected
+  LmsServerStatusDto dco_decode_lms_server_status_dto(dynamic raw);
+
+  @protected
+  M3u8ExportReportDto dco_decode_m_3_u_8_export_report_dto(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -161,7 +246,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  TrackCoverArtDto? dco_decode_opt_box_autoadd_track_cover_art_dto(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_8(dynamic raw);
@@ -171,6 +262,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PatchKindDto dco_decode_patch_kind_dto(dynamic raw);
+
+  @protected
+  PerTrackTagPatchDto dco_decode_per_track_tag_patch_dto(dynamic raw);
 
   @protected
   PlannedMoveDiffDto dco_decode_planned_move_diff_dto(dynamic raw);
@@ -201,6 +295,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagPatchDto dco_decode_tag_patch_dto(dynamic raw);
+
+  @protected
+  TrackCoverArtDto dco_decode_track_cover_art_dto(dynamic raw);
 
   @protected
   TrackPageDto dco_decode_track_page_dto(dynamic raw);
@@ -259,6 +356,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  CloudFetchReleaseRequestDto
+  sse_decode_box_autoadd_cloud_fetch_release_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudSearchRequestDto sse_decode_box_autoadd_cloud_search_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   HygieneIssueKindDto sse_decode_box_autoadd_hygiene_issue_kind_dto(
     SseDeserializer deserializer,
   );
@@ -270,7 +378,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  LmsConfigDto sse_decode_box_autoadd_lms_config_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TagPatchDto sse_decode_box_autoadd_tag_patch_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  TrackCoverArtDto sse_decode_box_autoadd_track_cover_art_dto(
     SseDeserializer deserializer,
   );
 
@@ -281,6 +399,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
@@ -305,6 +426,53 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BrowserFilterDto sse_decode_browser_filter_dto(SseDeserializer deserializer);
+
+  @protected
+  CloudFetchReleaseRequestDto sse_decode_cloud_fetch_release_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudProviderDto sse_decode_cloud_provider_dto(SseDeserializer deserializer);
+
+  @protected
+  CloudReleaseDetailDto sse_decode_cloud_release_detail_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudReleaseSummaryDto sse_decode_cloud_release_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudSearchRequestDto sse_decode_cloud_search_request_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CloudTrackCandidateDto sse_decode_cloud_track_candidate_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoverArtApplyReportDto sse_decode_cover_art_apply_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoverArtCandidateDto sse_decode_cover_art_candidate_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CoverArtModeDto sse_decode_cover_art_mode_dto(SseDeserializer deserializer);
+
+  @protected
+  ExtraTagEntryDto sse_decode_extra_tag_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  FpcalcStatusDto sse_decode_fpcalc_status_dto(SseDeserializer deserializer);
 
   @protected
   HygieneIssueKindDto sse_decode_hygiene_issue_kind_dto(
@@ -355,7 +523,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<CloudReleaseSummaryDto> sse_decode_list_cloud_release_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CloudTrackCandidateDto> sse_decode_list_cloud_track_candidate_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CoverArtCandidateDto> sse_decode_list_cover_art_candidate_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ExtraTagEntryDto> sse_decode_list_extra_tag_entry_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<JournalBatchSummaryDto> sse_decode_list_journal_batch_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PerTrackTagPatchDto> sse_decode_list_per_track_tag_patch_dto(
     SseDeserializer deserializer,
   );
 
@@ -390,6 +583,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TrackRowDto> sse_decode_list_track_row_dto(SseDeserializer deserializer);
 
   @protected
+  LmsConfigDto sse_decode_lms_config_dto(SseDeserializer deserializer);
+
+  @protected
+  LmsServerStatusDto sse_decode_lms_server_status_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  M3u8ExportReportDto sse_decode_m_3_u_8_export_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -404,7 +610,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  TrackCoverArtDto? sse_decode_opt_box_autoadd_track_cover_art_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_8(SseDeserializer deserializer);
@@ -414,6 +628,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PatchKindDto sse_decode_patch_kind_dto(SseDeserializer deserializer);
+
+  @protected
+  PerTrackTagPatchDto sse_decode_per_track_tag_patch_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PlannedMoveDiffDto sse_decode_planned_move_diff_dto(
@@ -448,6 +667,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagPatchDto sse_decode_tag_patch_dto(SseDeserializer deserializer);
+
+  @protected
+  TrackCoverArtDto sse_decode_track_cover_art_dto(SseDeserializer deserializer);
 
   @protected
   TrackPageDto sse_decode_track_page_dto(SseDeserializer deserializer);
@@ -512,6 +734,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_cloud_fetch_release_request_dto(
+    CloudFetchReleaseRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_cloud_search_request_dto(
+    CloudSearchRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_hygiene_issue_kind_dto(
     HygieneIssueKindDto self,
     SseSerializer serializer,
@@ -527,8 +761,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_lms_config_dto(
+    LmsConfigDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_tag_patch_dto(
     TagPatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_track_cover_art_dto(
+    TrackCoverArtDto self,
     SseSerializer serializer,
   );
 
@@ -540,6 +786,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
@@ -571,6 +820,72 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_browser_filter_dto(
     BrowserFilterDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_fetch_release_request_dto(
+    CloudFetchReleaseRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_provider_dto(
+    CloudProviderDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_release_detail_dto(
+    CloudReleaseDetailDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_release_summary_dto(
+    CloudReleaseSummaryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_search_request_dto(
+    CloudSearchRequestDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cloud_track_candidate_dto(
+    CloudTrackCandidateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cover_art_apply_report_dto(
+    CoverArtApplyReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cover_art_candidate_dto(
+    CoverArtCandidateDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cover_art_mode_dto(
+    CoverArtModeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_extra_tag_entry_dto(
+    ExtraTagEntryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_fpcalc_status_dto(
+    FpcalcStatusDto self,
     SseSerializer serializer,
   );
 
@@ -635,8 +950,38 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_cloud_release_summary_dto(
+    List<CloudReleaseSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cloud_track_candidate_dto(
+    List<CloudTrackCandidateDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cover_art_candidate_dto(
+    List<CoverArtCandidateDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_extra_tag_entry_dto(
+    List<ExtraTagEntryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_journal_batch_summary_dto(
     List<JournalBatchSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_per_track_tag_patch_dto(
+    List<PerTrackTagPatchDto> self,
     SseSerializer serializer,
   );
 
@@ -689,6 +1034,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_lms_config_dto(LmsConfigDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lms_server_status_dto(
+    LmsServerStatusDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_m_3_u_8_export_report_dto(
+    M3u8ExportReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -707,7 +1067,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_track_cover_art_dto(
+    TrackCoverArtDto? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_8(int? self, SseSerializer serializer);
@@ -720,6 +1089,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_patch_kind_dto(PatchKindDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_per_track_tag_patch_dto(
+    PerTrackTagPatchDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_planned_move_diff_dto(
@@ -768,6 +1143,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_tag_patch_dto(TagPatchDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_track_cover_art_dto(
+    TrackCoverArtDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_track_page_dto(TrackPageDto self, SseSerializer serializer);

@@ -323,6 +323,167 @@ pub fn write_flac_patch_inplace(
         data: vorbis_payload,
     });
 
+    write_flac_blocks_with_padding(file, path, metadata_start, metadata_end, new_blocks, options)
+}
+
+pub fn read_flac_front_cover(path: &Path) -> Result<Option<(String, Vec<u8>)>> {
+    let mut file = File::open(path)?;
+    let (_, blocks, _) = read_flac_blocks(&mut file, path)?;
+    let mut fallback: Option<(String, Vec<u8>)> = None;
+
+    for block in blocks {
+        if block.block_type != BLOCK_PICTURE {
+            continue;
+        }
+        if let Ok((pic_type, mime, data)) = parse_flac_picture_block(&block.data, path) {
+            if pic_type == 3 {
+                return Ok(Some((mime, data)));
+            }
+            if fallback.is_none() {
+                fallback = Some((mime, data));
+            }
+        }
+    }
+
+    Ok(fallback)
+}
+
+pub fn write_flac_front_cover(
+    path: &Path,
+    mime: &str,
+    data: &[u8],
+    options: &TagWriteOptions,
+) -> Result<TagWriteOutcome> {
+    let picture_payload = encode_flac_picture_block(mime, data, 3, path)?;
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+    let (metadata_start, blocks, metadata_end) = read_flac_blocks(&mut file, path)?;
+
+    let mut streaminfo: Option<FlacBlock> = None;
+    let mut kept_blocks: Vec<FlacBlock> = Vec::new();
+
+    for block in blocks {
+        match block.block_type {
+            BLOCK_STREAMINFO if streaminfo.is_none() => streaminfo = Some(block),
+            BLOCK_PADDING => {}
+            BLOCK_PICTURE => {
+                let keep = match parse_flac_picture_block(&block.data, path) {
+                    Ok((pic_type, _, _)) => pic_type != 3,
+                    Err(_) => false,
+                };
+                if keep {
+                    kept_blocks.push(block);
+                }
+            }
+            _ => kept_blocks.push(block),
+        }
+    }
+
+    let streaminfo = streaminfo.ok_or_else(|| TagDeckError::AudioWrite {
+        path: path.to_path_buf(),
+        message: "FLAC file missing mandatory STREAMINFO block".to_string(),
+    })?;
+
+    let mut new_blocks = Vec::with_capacity(kept_blocks.len() + 2);
+    new_blocks.push(streaminfo);
+    new_blocks.extend(kept_blocks);
+    new_blocks.push(FlacBlock {
+        block_type: BLOCK_PICTURE,
+        data: picture_payload,
+    });
+
+    write_flac_blocks_with_padding(file, path, metadata_start, metadata_end, new_blocks, options)
+}
+
+fn parse_flac_picture_block(data: &[u8], path: &Path) -> Result<(u32, String, Vec<u8>)> {
+    let mut pos = 0usize;
+    let pic_type = read_be_u32(data, &mut pos, path)?;
+    let mime_len = read_be_u32(data, &mut pos, path)? as usize;
+    if pos.saturating_add(mime_len) > data.len() {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Truncated FLAC PICTURE MIME type".to_string(),
+        });
+    }
+    let mime = String::from_utf8_lossy(&data[pos..pos + mime_len]).into_owned();
+    pos += mime_len;
+
+    let desc_len = read_be_u32(data, &mut pos, path)? as usize;
+    if pos.saturating_add(desc_len).saturating_add(20) > data.len() {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Truncated FLAC PICTURE description/dimensions".to_string(),
+        });
+    }
+    pos += desc_len;
+    // Skip width, height, depth, colors (4 * u32 = 16 bytes)
+    pos += 16;
+
+    let img_len = read_be_u32(data, &mut pos, path)? as usize;
+    if pos.saturating_add(img_len) > data.len() {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Truncated FLAC PICTURE payload".to_string(),
+        });
+    }
+    Ok((pic_type, mime, data[pos..pos + img_len].to_vec()))
+}
+
+pub fn encode_flac_picture_block(
+    mime: &str,
+    data: &[u8],
+    picture_type: u32,
+    path: &Path,
+) -> Result<Vec<u8>> {
+    let mime_bytes = mime.as_bytes();
+    let total_len = 32usize
+        .saturating_add(mime_bytes.len())
+        .saturating_add(data.len());
+    if total_len > MAX_BLOCK_PAYLOAD {
+        return Err(TagDeckError::AudioWrite {
+            path: path.to_path_buf(),
+            message: format!("FLAC PICTURE block exceeds 16MiB limit ({total_len} bytes)"),
+        });
+    }
+    let mut out = Vec::with_capacity(total_len);
+    out.extend_from_slice(&picture_type.to_be_bytes());
+    out.extend_from_slice(&(mime_bytes.len() as u32).to_be_bytes());
+    out.extend_from_slice(mime_bytes);
+    out.extend_from_slice(&0u32.to_be_bytes()); // empty description
+    out.extend_from_slice(&0u32.to_be_bytes()); // width
+    out.extend_from_slice(&0u32.to_be_bytes()); // height
+    out.extend_from_slice(&0u32.to_be_bytes()); // color depth
+    out.extend_from_slice(&0u32.to_be_bytes()); // indexed colors
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(data);
+    Ok(out)
+}
+
+fn read_be_u32(data: &[u8], pos: &mut usize, path: &Path) -> Result<u32> {
+    if *pos + 4 > data.len() {
+        return Err(TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: "Unexpected EOF in FLAC PICTURE block".to_string(),
+        });
+    }
+    let val = u32::from_be_bytes([
+        data[*pos],
+        data[*pos + 1],
+        data[*pos + 2],
+        data[*pos + 3],
+    ]);
+    *pos += 4;
+    Ok(val)
+}
+
+fn write_flac_blocks_with_padding(
+    mut file: File,
+    path: &Path,
+    metadata_start: u64,
+    metadata_end: u64,
+    mut new_blocks: Vec<FlacBlock>,
+    options: &TagWriteOptions,
+) -> Result<TagWriteOutcome> {
+
     let new_blocks_len: u64 = new_blocks.iter().map(|b| 4 + b.data.len() as u64).sum();
     let available_region = metadata_end - metadata_start;
 

@@ -481,6 +481,94 @@ class FakeTagDeckBackend implements TagDeckBackend {
         warnings: const <String>[],
         blockingIssues: const <String>[],
       );
+
+  @override
+  Future<LibraryStatusDto> setServerLibraryRoot({
+    String? serverLibraryRoot,
+  }) async =>
+      _lastStatus!;
+
+  @override
+  Future<FpcalcStatusDto> detectFpcalc({String? customPath}) async =>
+      const FpcalcStatusDto(
+        available: false,
+        message: 'unavailable',
+      );
+
+  @override
+  Future<List<CloudReleaseSummaryDto>> cloudSearchReleases({
+    required CloudSearchRequestDto request,
+  }) async =>
+      const <CloudReleaseSummaryDto>[];
+
+  @override
+  Future<CloudReleaseDetailDto> cloudFetchRelease({
+    required CloudFetchReleaseRequestDto request,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CloudReleaseSummaryDto>> cloudIdentifyTrackAcoustid({
+    required int trackId,
+    required String acoustidApiKey,
+    String? fpcalcPath,
+  }) async =>
+      const <CloudReleaseSummaryDto>[];
+
+  @override
+  Future<BatchPlanPreviewDto> previewCloudMergeBatch({
+    required List<PerTrackTagPatchDto> items,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<CoverArtCandidateDto>> fetchCoverArtCandidates({
+    required CloudProviderDto provider,
+    required String releaseId,
+    String? discogsToken,
+  }) async =>
+      const <CoverArtCandidateDto>[];
+
+  @override
+  Future<CoverArtApplyReportDto> applyCoverArtFromUrl({
+    required List<int> trackIds,
+    required String imageUrl,
+    required CoverArtModeDto mode,
+    String? discogsToken,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<TrackCoverArtDto?> readTrackCoverArt({required int trackId}) async =>
+      null;
+
+  @override
+  Future<LmsServerStatusDto> lmsPing({required LmsConfigDto config}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> lmsTriggerRescan({
+    required LmsConfigDto config,
+    required bool wipeCache,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<M3u8ExportReportDto> exportPlaylistM3u8({
+    required int playlistId,
+    required String destPath,
+    required bool useServerPaths,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<M3u8ExportReportDto> exportTracksM3u8({
+    required List<int> trackIds,
+    required String destPath,
+    required bool useServerPaths,
+  }) =>
+      throw UnimplementedError();
 }
 
 void main() {

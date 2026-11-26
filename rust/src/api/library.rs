@@ -3,13 +3,26 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use tagdeck_core::{
-    commit_plan, ingest_paths_to_staging as core_ingest_paths_to_staging,
-    list_journal_batches as core_list_journal_batches, plan_auto_file_batch, plan_box_set_batch,
-    plan_clean_whitespace_batch, plan_tag_batch, rollback_batch, scan_library,
-    scan_watch_folder_to_staging as core_scan_watch_folder, BatchOperation, BatchPlan,
-    BoxSetBatchSpec, BoxSetDiscSpec, BrowserDimension, BrowserFilter, FieldPatch, HygieneIssueKind,
-    HygieneSummary, LibraryConfig, LibraryDb, SanitizeOptions, ScanOptions, ScanProgress,
-    SortDirection, TagPatch, TagWriteOptions, TrackMetadata, TrackQuery, TrackRecord,
+    cloud::{
+        acoustid::{detect_fpcalc as core_detect_fpcalc, identify_track_acoustid},
+        artwork::{
+            apply_cover_art, download_cover_art,
+            fetch_cover_art_candidates as core_fetch_cover_art_candidates,
+            read_track_cover_art as core_read_track_cover_art,
+        },
+        discogs, musicbrainz,
+    },
+    commit_plan, export_tracks_to_m3u8, ingest_paths_to_staging as core_ingest_paths_to_staging,
+    list_journal_batches as core_list_journal_batches, lms_ping as core_lms_ping,
+    lms_trigger_rescan as core_lms_trigger_rescan, plan_auto_file_batch, plan_box_set_batch,
+    plan_clean_whitespace_batch, plan_per_track_tag_batch, plan_tag_batch, rollback_batch,
+    scan_library, scan_watch_folder_to_staging as core_scan_watch_folder, BatchOperation,
+    BatchPlan, BoxSetBatchSpec, BoxSetDiscSpec, BrowserDimension, BrowserFilter, CloudConfig,
+    CloudProvider, CloudReleaseDetail, CloudReleaseSummary, CloudSearchQuery, CloudTrackCandidate,
+    CoverArtApplyReport, CoverArtCandidate, CoverArtMode, FieldPatch, FpcalcStatus,
+    HygieneIssueKind, HygieneSummary, LibraryConfig, LibraryDb, LmsConfig, LmsRescanMode,
+    LmsServerStatus, M3u8ExportReport, SanitizeOptions, ScanOptions, ScanProgress, SortDirection,
+    TagPatch, TagWriteOptions, TrackCoverArt, TrackMetadata, TrackQuery, TrackRecord,
     TrackSortField,
 };
 
@@ -605,6 +618,337 @@ pub struct JournalBatchSummaryDto {
     pub entry_count: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloudProviderDto {
+    MusicBrainz,
+    Discogs,
+    AcoustId,
+}
+
+impl From<CloudProviderDto> for CloudProvider {
+    fn from(value: CloudProviderDto) -> Self {
+        match value {
+            CloudProviderDto::MusicBrainz => Self::MusicBrainz,
+            CloudProviderDto::Discogs => Self::Discogs,
+            CloudProviderDto::AcoustId => Self::AcoustId,
+        }
+    }
+}
+
+impl From<CloudProvider> for CloudProviderDto {
+    fn from(value: CloudProvider) -> Self {
+        match value {
+            CloudProvider::MusicBrainz => Self::MusicBrainz,
+            CloudProvider::Discogs => Self::Discogs,
+            CloudProvider::AcoustId => Self::AcoustId,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoverArtModeDto {
+    SidecarFrontFile,
+    EmbedInAudio,
+}
+
+impl From<CoverArtModeDto> for CoverArtMode {
+    fn from(value: CoverArtModeDto) -> Self {
+        match value {
+            CoverArtModeDto::SidecarFrontFile => Self::SidecarFrontFile,
+            CoverArtModeDto::EmbedInAudio => Self::EmbedInAudio,
+        }
+    }
+}
+
+impl From<CoverArtMode> for CoverArtModeDto {
+    fn from(value: CoverArtMode) -> Self {
+        match value {
+            CoverArtMode::SidecarFrontFile => Self::SidecarFrontFile,
+            CoverArtMode::EmbedInAudio => Self::EmbedInAudio,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FpcalcStatusDto {
+    pub available: bool,
+    pub resolved_path: Option<String>,
+    pub version: Option<String>,
+    pub message: String,
+}
+
+impl From<FpcalcStatus> for FpcalcStatusDto {
+    fn from(s: FpcalcStatus) -> Self {
+        Self {
+            available: s.available,
+            resolved_path: s.resolved_path,
+            version: s.version,
+            message: s.message,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CloudSearchRequestDto {
+    pub provider: CloudProviderDto,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub catalog_number: Option<String>,
+    pub query: Option<String>,
+    pub limit: u32,
+    pub discogs_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CloudFetchReleaseRequestDto {
+    pub provider: CloudProviderDto,
+    pub release_id: String,
+    pub discogs_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CloudReleaseSummaryDto {
+    pub provider: CloudProviderDto,
+    pub release_id: String,
+    pub title: String,
+    pub artist: String,
+    pub date: Option<String>,
+    pub country: Option<String>,
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    pub disc_count: u32,
+    pub track_count: u32,
+    pub score: u32,
+}
+
+impl From<CloudReleaseSummary> for CloudReleaseSummaryDto {
+    fn from(s: CloudReleaseSummary) -> Self {
+        Self {
+            provider: s.provider.into(),
+            release_id: s.release_id,
+            title: s.title,
+            artist: s.artist,
+            date: s.date,
+            country: s.country,
+            label: s.label,
+            catalog_number: s.catalog_number,
+            disc_count: s.disc_count,
+            track_count: s.track_count,
+            score: s.score,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CloudTrackCandidateDto {
+    pub disc_number: u32,
+    pub track_number: u32,
+    pub total_tracks_on_disc: Option<u32>,
+    pub disc_subtitle: Option<String>,
+    pub title: String,
+    pub artist: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub composer: Option<String>,
+    pub conductor: Option<String>,
+    pub orchestra: Option<String>,
+    pub performer: Option<String>,
+    pub work: Option<String>,
+    pub recording_mbid: Option<String>,
+}
+
+impl From<CloudTrackCandidate> for CloudTrackCandidateDto {
+    fn from(t: CloudTrackCandidate) -> Self {
+        Self {
+            disc_number: t.disc_number,
+            track_number: t.track_number,
+            total_tracks_on_disc: t.total_tracks_on_disc,
+            disc_subtitle: t.disc_subtitle,
+            title: t.title,
+            artist: t.artist,
+            duration_ms: t.duration_ms,
+            composer: t.composer,
+            conductor: t.conductor,
+            orchestra: t.orchestra,
+            performer: t.performer,
+            work: t.work,
+            recording_mbid: t.recording_mbid,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CoverArtCandidateDto {
+    pub provider: CloudProviderDto,
+    pub image_url: String,
+    pub thumbnail_url: Option<String>,
+    pub is_front: bool,
+    pub types: Vec<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+impl From<CoverArtCandidate> for CoverArtCandidateDto {
+    fn from(c: CoverArtCandidate) -> Self {
+        Self {
+            provider: c.provider.into(),
+            image_url: c.image_url,
+            thumbnail_url: c.thumbnail_url,
+            is_front: c.is_front,
+            types: c.types,
+            width: c.width,
+            height: c.height,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CloudReleaseDetailDto {
+    pub provider: CloudProviderDto,
+    pub release_id: String,
+    pub title: String,
+    pub album_artist: String,
+    pub date: Option<String>,
+    pub year: Option<i32>,
+    pub genre: Option<String>,
+    pub label: Option<String>,
+    pub catalog_number: Option<String>,
+    pub total_discs: u32,
+    pub country: Option<String>,
+    pub release_mbid: Option<String>,
+    pub artist_mbid: Option<String>,
+    pub tracks: Vec<CloudTrackCandidateDto>,
+    pub cover_art_urls: Vec<CoverArtCandidateDto>,
+}
+
+impl From<CloudReleaseDetail> for CloudReleaseDetailDto {
+    fn from(d: CloudReleaseDetail) -> Self {
+        Self {
+            provider: d.provider.into(),
+            release_id: d.release_id,
+            title: d.title,
+            album_artist: d.album_artist,
+            date: d.date,
+            year: d.year,
+            genre: d.genre,
+            label: d.label,
+            catalog_number: d.catalog_number,
+            total_discs: d.total_discs,
+            country: d.country,
+            release_mbid: d.release_mbid,
+            artist_mbid: d.artist_mbid,
+            tracks: d.tracks.into_iter().map(Into::into).collect(),
+            cover_art_urls: d.cover_art_urls.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ExtraTagEntryDto {
+    pub key: String,
+    pub values: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PerTrackTagPatchDto {
+    pub track_id: i64,
+    pub patch: TagPatchDto,
+    pub extra_set: Vec<ExtraTagEntryDto>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CoverArtApplyReportDto {
+    pub mode: CoverArtModeDto,
+    pub files_written: u64,
+    pub tracks_updated: u64,
+    pub in_place_flac_writes: u64,
+    pub output_paths: Vec<String>,
+}
+
+impl From<CoverArtApplyReport> for CoverArtApplyReportDto {
+    fn from(r: CoverArtApplyReport) -> Self {
+        Self {
+            mode: r.mode.into(),
+            files_written: r.files_written as u64,
+            tracks_updated: r.tracks_updated as u64,
+            in_place_flac_writes: r.in_place_flac_writes as u64,
+            output_paths: r.output_paths,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct TrackCoverArtDto {
+    pub mime: String,
+    pub bytes: Vec<u8>,
+    pub source: String,
+}
+
+impl From<TrackCoverArt> for TrackCoverArtDto {
+    fn from(a: TrackCoverArt) -> Self {
+        Self {
+            mime: a.mime,
+            bytes: a.bytes,
+            source: a.source,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct LmsConfigDto {
+    pub base_url: String,
+    pub username: Option<String>,
+    pub password: Option<String>,
+}
+
+impl From<LmsConfigDto> for LmsConfig {
+    fn from(c: LmsConfigDto) -> Self {
+        Self {
+            base_url: c.base_url,
+            username: c.username,
+            password: c.password,
+            timeout_secs: 5,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct LmsServerStatusDto {
+    pub version: Option<String>,
+    pub total_songs: Option<u64>,
+    pub total_albums: Option<u64>,
+    pub total_artists: Option<u64>,
+    pub rescanning: bool,
+}
+
+impl From<LmsServerStatus> for LmsServerStatusDto {
+    fn from(s: LmsServerStatus) -> Self {
+        Self {
+            version: s.version,
+            total_songs: s.total_songs,
+            total_albums: s.total_albums,
+            total_artists: s.total_artists,
+            rescanning: s.rescanning,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct M3u8ExportReportDto {
+    pub output_path: String,
+    pub track_count: u64,
+    pub used_server_paths: bool,
+}
+
+impl From<M3u8ExportReport> for M3u8ExportReportDto {
+    fn from(r: M3u8ExportReport) -> Self {
+        Self {
+            output_path: r.output_path,
+            track_count: r.track_count as u64,
+            used_server_paths: r.used_server_paths,
+        }
+    }
+}
+
 fn build_library_status(session: &AppSession) -> Result<LibraryStatusDto, String> {
     let total_tracks = session
         .db
@@ -1165,6 +1509,217 @@ pub fn delete_playlist(playlist_id: i64) -> Result<(), String> {
     })
 }
 
+pub fn set_server_library_root(
+    server_library_root: Option<String>,
+) -> Result<LibraryStatusDto, String> {
+    with_session(|session| {
+        session.config.server_library_root = server_library_root
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        build_library_status(session)
+    })
+}
+
+pub fn detect_fpcalc(custom_path: Option<String>) -> FpcalcStatusDto {
+    core_detect_fpcalc(custom_path.as_deref()).into()
+}
+
+pub fn cloud_search_releases(
+    request: CloudSearchRequestDto,
+) -> Result<Vec<CloudReleaseSummaryDto>, String> {
+    let cfg = CloudConfig {
+        discogs_token: request.discogs_token,
+        ..CloudConfig::default()
+    };
+    let query = CloudSearchQuery {
+        artist: request.artist,
+        album: request.album,
+        catalog_number: request.catalog_number,
+        query: request.query,
+        limit: request.limit,
+    };
+    let res = match request.provider {
+        CloudProviderDto::MusicBrainz | CloudProviderDto::AcoustId => {
+            musicbrainz::search_releases(&cfg, &query)
+        }
+        CloudProviderDto::Discogs => discogs::search_releases(&cfg, &query),
+    };
+    res.map(|items| items.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
+pub fn cloud_fetch_release(
+    request: CloudFetchReleaseRequestDto,
+) -> Result<CloudReleaseDetailDto, String> {
+    let cfg = CloudConfig {
+        discogs_token: request.discogs_token,
+        ..CloudConfig::default()
+    };
+    let res = match request.provider {
+        CloudProviderDto::MusicBrainz | CloudProviderDto::AcoustId => {
+            musicbrainz::fetch_release_detail(&cfg, &request.release_id)
+        }
+        CloudProviderDto::Discogs => discogs::fetch_release_detail(&cfg, &request.release_id),
+    };
+    res.map(Into::into).map_err(|e| e.to_string())
+}
+
+pub fn cloud_identify_track_acoustid(
+    track_id: i64,
+    acoustid_api_key: String,
+    fpcalc_path: Option<String>,
+) -> Result<Vec<CloudReleaseSummaryDto>, String> {
+    let abs_path = with_session(|session| {
+        let track = session
+            .db
+            .get_track_by_id(track_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Track id {track_id} not found"))?;
+        session
+            .config
+            .resolve_rel_path(&track.rel_path)
+            .map_err(|e| e.to_string())
+    })?;
+
+    let cfg = CloudConfig {
+        acoustid_api_key: Some(acoustid_api_key),
+        fpcalc_path,
+        ..CloudConfig::default()
+    };
+    identify_track_acoustid(&cfg, &abs_path)
+        .map(|items| items.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
+pub fn preview_cloud_merge_batch(
+    items: Vec<PerTrackTagPatchDto>,
+    description: String,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let mut patches = Vec::with_capacity(items.len());
+        for item in items {
+            let mut core_patch = TagPatch::try_from(item.patch)?;
+            for extra in item.extra_set {
+                let key = extra.key.trim().to_ascii_uppercase();
+                if !key.is_empty() && !extra.values.is_empty() {
+                    core_patch.extra_set.insert(key, extra.values);
+                }
+            }
+            patches.push((item.track_id, core_patch));
+        }
+        let plan = plan_per_track_tag_batch(&session.db, &session.config, &patches, description)
+            .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn fetch_cover_art_candidates(
+    provider: CloudProviderDto,
+    release_id: String,
+    discogs_token: Option<String>,
+) -> Result<Vec<CoverArtCandidateDto>, String> {
+    let cfg = CloudConfig {
+        discogs_token,
+        ..CloudConfig::default()
+    };
+    core_fetch_cover_art_candidates(&cfg, provider.into(), &release_id)
+        .map(|items| items.into_iter().map(Into::into).collect())
+        .map_err(|e| e.to_string())
+}
+
+pub fn apply_cover_art_from_url(
+    track_ids: Vec<i64>,
+    image_url: String,
+    mode: CoverArtModeDto,
+    discogs_token: Option<String>,
+) -> Result<CoverArtApplyReportDto, String> {
+    let cfg = CloudConfig {
+        discogs_token,
+        ..CloudConfig::default()
+    };
+    let (mime, bytes) = download_cover_art(&cfg, &image_url).map_err(|e| e.to_string())?;
+    with_session(|session| {
+        apply_cover_art(
+            &session.db,
+            &session.config,
+            &track_ids,
+            &mime,
+            &bytes,
+            mode.into(),
+            &TagWriteOptions::default(),
+        )
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+    })
+}
+
+pub fn read_track_cover_art(track_id: i64) -> Result<Option<TrackCoverArtDto>, String> {
+    with_session(|session| {
+        core_read_track_cover_art(&session.db, &session.config, track_id)
+            .map(|opt| opt.map(Into::into))
+            .map_err(|e| e.to_string())
+    })
+}
+
+pub fn lms_ping(config: LmsConfigDto) -> Result<LmsServerStatusDto, String> {
+    let cfg: LmsConfig = config.into();
+    core_lms_ping(&cfg)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn lms_trigger_rescan(config: LmsConfigDto, wipe_cache: bool) -> Result<String, String> {
+    let cfg: LmsConfig = config.into();
+    let mode = if wipe_cache {
+        LmsRescanMode::WipeCache
+    } else {
+        LmsRescanMode::Incremental
+    };
+    core_lms_trigger_rescan(&cfg, mode).map_err(|e| e.to_string())
+}
+
+pub fn export_playlist_m3u8(
+    playlist_id: i64,
+    dest_path: String,
+    use_server_paths: bool,
+) -> Result<M3u8ExportReportDto, String> {
+    with_session(|session| {
+        let tracks = session
+            .db
+            .list_tracks_in_playlist(playlist_id)
+            .map_err(|e| e.to_string())?;
+        export_tracks_to_m3u8(
+            &session.config,
+            &tracks,
+            &PathBuf::from(dest_path.trim()),
+            use_server_paths,
+        )
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+    })
+}
+
+pub fn export_tracks_m3u8(
+    track_ids: Vec<i64>,
+    dest_path: String,
+    use_server_paths: bool,
+) -> Result<M3u8ExportReportDto, String> {
+    with_session(|session| {
+        let tracks = session
+            .db
+            .get_tracks_by_ids(&track_ids)
+            .map_err(|e| e.to_string())?;
+        export_tracks_to_m3u8(
+            &session.config,
+            &tracks,
+            &PathBuf::from(dest_path.trim()),
+            use_server_paths,
+        )
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+    })
+}
+
 fn compute_metadata_diff(before: &TrackMetadata, after: &TrackMetadata) -> Vec<TagFieldDiffDto> {
     let mut diffs = Vec::new();
     push_diff(&mut diffs, "Title", before.title.clone(), after.title.clone());
@@ -1244,6 +1799,18 @@ fn compute_metadata_diff(before: &TrackMetadata, after: &TrackMetadata) -> Vec<T
         after.catalog_number.clone(),
     );
     push_diff(&mut diffs, "Comment", before.comment.clone(), after.comment.clone());
+
+    for key in before
+        .extra_tags
+        .keys()
+        .chain(after.extra_tags.keys())
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        let b_val = before.extra_tags.get(key).map(|v| v.join("; "));
+        let a_val = after.extra_tags.get(key).map(|v| v.join("; "));
+        push_diff(&mut diffs, key, b_val, a_val);
+    }
+
     diffs
 }
 

@@ -10,6 +10,7 @@ use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4Codec, Mp4File};
 use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
 use lofty::ogg::{OggPictureStorage, OpusFile, VorbisFile};
+use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::{MergeTag, SplitTag};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, Tag, TagType};
@@ -320,6 +321,121 @@ pub fn write_non_flac_patch(
             })?;
         }
     }
+
+    let bytes_written = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    Ok(TagWriteOutcome {
+        in_place: false,
+        bytes_written,
+        padding_remaining: None,
+        audio_offset: None,
+    })
+}
+
+pub fn read_non_flac_front_cover(path: &Path) -> Result<Option<(String, Vec<u8>)>> {
+    let parse_opts = ParseOptions::new()
+        .read_properties(false)
+        .read_cover_art(true)
+        .parsing_mode(ParsingMode::Relaxed);
+
+    let tagged = Probe::open(path)
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?
+        .guess_file_type()
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?
+        .options(parse_opts)
+        .read()
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+
+    let tag = match tagged.primary_tag().or_else(|| tagged.first_tag()) {
+        Some(t) => t,
+        None => return Ok(None),
+    };
+
+    let pic = tag
+        .pictures()
+        .iter()
+        .find(|p| p.pic_type() == PictureType::CoverFront)
+        .or_else(|| tag.pictures().first());
+
+    Ok(pic.map(|p| {
+        let mime = p
+            .mime_type()
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_else(|| "image/jpeg".to_string());
+        (mime, p.data().to_vec())
+    }))
+}
+
+pub fn write_non_flac_front_cover(
+    path: &Path,
+    mime: &str,
+    data: &[u8],
+    options: &TagWriteOptions,
+) -> Result<TagWriteOutcome> {
+    let parse_opts = ParseOptions::new()
+        .read_properties(false)
+        .read_cover_art(true)
+        .parsing_mode(ParsingMode::Relaxed);
+    let write_opts = WriteOptions::new()
+        .use_id3v23(false)
+        .preferred_padding(options.preferred_padding);
+
+    let probe = Probe::open(path)
+        .map_err(|e| TagDeckError::AudioWrite {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?
+        .guess_file_type()
+        .map_err(|e| TagDeckError::AudioWrite {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+
+    let file_type = probe.file_type().ok_or_else(|| TagDeckError::UnsupportedFormat {
+        path: path.to_path_buf(),
+        detail: "Unknown audio format".to_string(),
+    })?;
+
+    let mut tagged = probe
+        .options(parse_opts)
+        .read()
+        .map_err(|e| TagDeckError::AudioWrite {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+
+    let tag_type = file_type.primary_tag_type();
+    if tagged.tag(tag_type).is_none() {
+        tagged.insert_tag(Tag::new(tag_type));
+    }
+
+    let mime_type = match mime.to_ascii_lowercase().as_str() {
+        "image/png" => MimeType::Png,
+        "image/webp" => MimeType::Unknown("image/webp".to_string()),
+        _ => MimeType::Jpeg,
+    };
+    let pic = Picture::unchecked(data.to_vec())
+        .pic_type(PictureType::CoverFront)
+        .mime_type(mime_type)
+        .build();
+
+    if let Some(tag) = tagged.tag_mut(tag_type) {
+        tag.remove_picture_type(PictureType::CoverFront);
+        tag.push_picture(pic);
+    }
+
+    tagged.save_to_path(path, write_opts).map_err(|e| TagDeckError::AudioWrite {
+        path: path.to_path_buf(),
+        message: e.to_string(),
+    })?;
 
     let bytes_written = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     Ok(TagWriteOutcome {
@@ -665,11 +781,12 @@ fn apply_id3_txxx_patch(id3: &mut Id3v2Tag, patch: &TagPatch) {
     for (k, vals) in &patch.extra_set {
         let upper = k.to_ascii_uppercase();
         remove_id3_txxx(id3, &upper);
-        if let Some(first) = vals.first() {
+        if !vals.is_empty() {
+            let joined = vals.join("; ");
             id3.insert(Frame::UserText(ExtendedTextFrame::new(
                 TextEncoding::UTF8,
                 Cow::Owned(upper),
-                Cow::Owned(first.clone()),
+                Cow::Owned(joined),
             )));
         }
     }

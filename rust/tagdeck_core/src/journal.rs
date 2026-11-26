@@ -174,6 +174,62 @@ pub fn plan_tag_batch(
     })
 }
 
+/// Plans a single atomic journal batch with a distinct `TagPatch` per track ID
+/// (used for cloud diff-and-merge where each track receives its own matched title,
+/// track/disc number, work, and provider IDs).
+pub fn plan_per_track_tag_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_patches: &[(i64, TagPatch)],
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    let mut seen_tracks = HashSet::new();
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+
+    for (track_id, patch) in track_patches {
+        if !seen_tracks.insert(*track_id) {
+            return Err(TagDeckError::InvalidConfig(format!(
+                "Duplicate track id {track_id} in per-track tag batch"
+            )));
+        }
+
+        let track = db.get_track_by_id(*track_id)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+        })?;
+
+        let abs_path = config.resolve_rel_path(&track.rel_path)?;
+        if !abs_path.exists() {
+            return Err(TagDeckError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Track file missing on disk: {}", abs_path.display()),
+            )));
+        }
+
+        let after = patch.apply_to(&track.metadata);
+        if after == track.metadata {
+            warnings.push(format!("No-op tag edit skipped for '{}'", track.rel_path));
+            continue;
+        }
+
+        operations.push(BatchOperation::Tag(Box::new(PlannedTagOp {
+            track_id: *track_id,
+            rel_path: track.rel_path,
+            before: track.metadata,
+            after,
+            patch: patch.clone(),
+        })));
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: description.into(),
+        operations,
+        warnings,
+        blocking_issues: Vec::new(),
+    })
+}
+
 fn collapse_ascii_spaces(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut prev_space = false;

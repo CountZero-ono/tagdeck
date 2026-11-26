@@ -1,12 +1,19 @@
+pub mod cloud;
 pub mod db;
 pub mod error;
 pub mod ingest;
 pub mod journal;
+pub mod lms;
 pub mod model;
 pub mod path_engine;
 pub mod scanner;
 pub mod tagging;
 
+pub use cloud::{
+    CloudConfig, CloudProvider, CloudReleaseDetail, CloudReleaseSummary, CloudSearchQuery,
+    CloudTrackCandidate, CoverArtApplyReport, CoverArtCandidate, CoverArtMode, FpcalcStatus,
+    TrackCoverArt,
+};
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use ingest::{
@@ -15,9 +22,14 @@ pub use ingest::{
 };
 pub use journal::{
     commit_plan, list_journal_batches, plan_auto_file_batch, plan_box_set_batch,
-    plan_clean_whitespace_batch, plan_move_batch, plan_tag_batch, plan_trim_whitespace_batch,
-    rollback_batch, BatchCommitReport, BatchOperation, BatchPlan, BatchRollbackReport, BatchStatus,
-    BoxSetBatchSpec, BoxSetDiscSpec, JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
+    plan_clean_whitespace_batch, plan_move_batch, plan_per_track_tag_batch, plan_tag_batch,
+    plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation, BatchPlan,
+    BatchRollbackReport, BatchStatus, BoxSetBatchSpec, BoxSetDiscSpec, JournalBatchSummary,
+    OpFailure, PlannedMoveOp, PlannedTagOp,
+};
+pub use lms::{
+    export_tracks_to_m3u8, lms_ping, lms_trigger_rescan, LmsConfig, LmsRescanMode, LmsServerStatus,
+    M3u8ExportReport,
 };
 pub use model::{
     AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, FieldPatch,

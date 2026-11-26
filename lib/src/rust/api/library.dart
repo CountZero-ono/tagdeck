@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`, `ScanActiveGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<LibraryStatusDto> openLibrary({
   required String localLibraryRoot,
@@ -129,6 +129,96 @@ Future<PlaylistDto> createPlaylist({
 
 Future<void> deletePlaylist({required PlatformInt64 playlistId}) =>
     RustLib.instance.api.crateApiLibraryDeletePlaylist(playlistId: playlistId);
+
+Future<LibraryStatusDto> setServerLibraryRoot({String? serverLibraryRoot}) =>
+    RustLib.instance.api.crateApiLibrarySetServerLibraryRoot(
+      serverLibraryRoot: serverLibraryRoot,
+    );
+
+Future<FpcalcStatusDto> detectFpcalc({String? customPath}) =>
+    RustLib.instance.api.crateApiLibraryDetectFpcalc(customPath: customPath);
+
+Future<List<CloudReleaseSummaryDto>> cloudSearchReleases({
+  required CloudSearchRequestDto request,
+}) => RustLib.instance.api.crateApiLibraryCloudSearchReleases(request: request);
+
+Future<CloudReleaseDetailDto> cloudFetchRelease({
+  required CloudFetchReleaseRequestDto request,
+}) => RustLib.instance.api.crateApiLibraryCloudFetchRelease(request: request);
+
+Future<List<CloudReleaseSummaryDto>> cloudIdentifyTrackAcoustid({
+  required PlatformInt64 trackId,
+  required String acoustidApiKey,
+  String? fpcalcPath,
+}) => RustLib.instance.api.crateApiLibraryCloudIdentifyTrackAcoustid(
+  trackId: trackId,
+  acoustidApiKey: acoustidApiKey,
+  fpcalcPath: fpcalcPath,
+);
+
+Future<BatchPlanPreviewDto> previewCloudMergeBatch({
+  required List<PerTrackTagPatchDto> items,
+  required String description,
+}) => RustLib.instance.api.crateApiLibraryPreviewCloudMergeBatch(
+  items: items,
+  description: description,
+);
+
+Future<List<CoverArtCandidateDto>> fetchCoverArtCandidates({
+  required CloudProviderDto provider,
+  required String releaseId,
+  String? discogsToken,
+}) => RustLib.instance.api.crateApiLibraryFetchCoverArtCandidates(
+  provider: provider,
+  releaseId: releaseId,
+  discogsToken: discogsToken,
+);
+
+Future<CoverArtApplyReportDto> applyCoverArtFromUrl({
+  required Int64List trackIds,
+  required String imageUrl,
+  required CoverArtModeDto mode,
+  String? discogsToken,
+}) => RustLib.instance.api.crateApiLibraryApplyCoverArtFromUrl(
+  trackIds: trackIds,
+  imageUrl: imageUrl,
+  mode: mode,
+  discogsToken: discogsToken,
+);
+
+Future<TrackCoverArtDto?> readTrackCoverArt({required PlatformInt64 trackId}) =>
+    RustLib.instance.api.crateApiLibraryReadTrackCoverArt(trackId: trackId);
+
+Future<LmsServerStatusDto> lmsPing({required LmsConfigDto config}) =>
+    RustLib.instance.api.crateApiLibraryLmsPing(config: config);
+
+Future<String> lmsTriggerRescan({
+  required LmsConfigDto config,
+  required bool wipeCache,
+}) => RustLib.instance.api.crateApiLibraryLmsTriggerRescan(
+  config: config,
+  wipeCache: wipeCache,
+);
+
+Future<M3u8ExportReportDto> exportPlaylistM3U8({
+  required PlatformInt64 playlistId,
+  required String destPath,
+  required bool useServerPaths,
+}) => RustLib.instance.api.crateApiLibraryExportPlaylistM3U8(
+  playlistId: playlistId,
+  destPath: destPath,
+  useServerPaths: useServerPaths,
+);
+
+Future<M3u8ExportReportDto> exportTracksM3U8({
+  required Int64List trackIds,
+  required String destPath,
+  required bool useServerPaths,
+}) => RustLib.instance.api.crateApiLibraryExportTracksM3U8(
+  trackIds: trackIds,
+  destPath: destPath,
+  useServerPaths: useServerPaths,
+);
 
 class BatchCommitReportDto {
   final String batchId;
@@ -397,6 +487,406 @@ class BrowserFilterDto {
           values == other.values;
 }
 
+class CloudFetchReleaseRequestDto {
+  final CloudProviderDto provider;
+  final String releaseId;
+  final String? discogsToken;
+
+  const CloudFetchReleaseRequestDto({
+    required this.provider,
+    required this.releaseId,
+    this.discogsToken,
+  });
+
+  @override
+  int get hashCode =>
+      provider.hashCode ^ releaseId.hashCode ^ discogsToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudFetchReleaseRequestDto &&
+          runtimeType == other.runtimeType &&
+          provider == other.provider &&
+          releaseId == other.releaseId &&
+          discogsToken == other.discogsToken;
+}
+
+enum CloudProviderDto { musicBrainz, discogs, acoustId }
+
+class CloudReleaseDetailDto {
+  final CloudProviderDto provider;
+  final String releaseId;
+  final String title;
+  final String albumArtist;
+  final String? date;
+  final int? year;
+  final String? genre;
+  final String? label;
+  final String? catalogNumber;
+  final int totalDiscs;
+  final String? country;
+  final String? releaseMbid;
+  final String? artistMbid;
+  final List<CloudTrackCandidateDto> tracks;
+  final List<CoverArtCandidateDto> coverArtUrls;
+
+  const CloudReleaseDetailDto({
+    required this.provider,
+    required this.releaseId,
+    required this.title,
+    required this.albumArtist,
+    this.date,
+    this.year,
+    this.genre,
+    this.label,
+    this.catalogNumber,
+    required this.totalDiscs,
+    this.country,
+    this.releaseMbid,
+    this.artistMbid,
+    required this.tracks,
+    required this.coverArtUrls,
+  });
+
+  @override
+  int get hashCode =>
+      provider.hashCode ^
+      releaseId.hashCode ^
+      title.hashCode ^
+      albumArtist.hashCode ^
+      date.hashCode ^
+      year.hashCode ^
+      genre.hashCode ^
+      label.hashCode ^
+      catalogNumber.hashCode ^
+      totalDiscs.hashCode ^
+      country.hashCode ^
+      releaseMbid.hashCode ^
+      artistMbid.hashCode ^
+      tracks.hashCode ^
+      coverArtUrls.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudReleaseDetailDto &&
+          runtimeType == other.runtimeType &&
+          provider == other.provider &&
+          releaseId == other.releaseId &&
+          title == other.title &&
+          albumArtist == other.albumArtist &&
+          date == other.date &&
+          year == other.year &&
+          genre == other.genre &&
+          label == other.label &&
+          catalogNumber == other.catalogNumber &&
+          totalDiscs == other.totalDiscs &&
+          country == other.country &&
+          releaseMbid == other.releaseMbid &&
+          artistMbid == other.artistMbid &&
+          tracks == other.tracks &&
+          coverArtUrls == other.coverArtUrls;
+}
+
+class CloudReleaseSummaryDto {
+  final CloudProviderDto provider;
+  final String releaseId;
+  final String title;
+  final String artist;
+  final String? date;
+  final String? country;
+  final String? label;
+  final String? catalogNumber;
+  final int discCount;
+  final int trackCount;
+  final int score;
+
+  const CloudReleaseSummaryDto({
+    required this.provider,
+    required this.releaseId,
+    required this.title,
+    required this.artist,
+    this.date,
+    this.country,
+    this.label,
+    this.catalogNumber,
+    required this.discCount,
+    required this.trackCount,
+    required this.score,
+  });
+
+  @override
+  int get hashCode =>
+      provider.hashCode ^
+      releaseId.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      date.hashCode ^
+      country.hashCode ^
+      label.hashCode ^
+      catalogNumber.hashCode ^
+      discCount.hashCode ^
+      trackCount.hashCode ^
+      score.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudReleaseSummaryDto &&
+          runtimeType == other.runtimeType &&
+          provider == other.provider &&
+          releaseId == other.releaseId &&
+          title == other.title &&
+          artist == other.artist &&
+          date == other.date &&
+          country == other.country &&
+          label == other.label &&
+          catalogNumber == other.catalogNumber &&
+          discCount == other.discCount &&
+          trackCount == other.trackCount &&
+          score == other.score;
+}
+
+class CloudSearchRequestDto {
+  final CloudProviderDto provider;
+  final String? artist;
+  final String? album;
+  final String? catalogNumber;
+  final String? query;
+  final int limit;
+  final String? discogsToken;
+
+  const CloudSearchRequestDto({
+    required this.provider,
+    this.artist,
+    this.album,
+    this.catalogNumber,
+    this.query,
+    required this.limit,
+    this.discogsToken,
+  });
+
+  @override
+  int get hashCode =>
+      provider.hashCode ^
+      artist.hashCode ^
+      album.hashCode ^
+      catalogNumber.hashCode ^
+      query.hashCode ^
+      limit.hashCode ^
+      discogsToken.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudSearchRequestDto &&
+          runtimeType == other.runtimeType &&
+          provider == other.provider &&
+          artist == other.artist &&
+          album == other.album &&
+          catalogNumber == other.catalogNumber &&
+          query == other.query &&
+          limit == other.limit &&
+          discogsToken == other.discogsToken;
+}
+
+class CloudTrackCandidateDto {
+  final int discNumber;
+  final int trackNumber;
+  final int? totalTracksOnDisc;
+  final String? discSubtitle;
+  final String title;
+  final String? artist;
+  final BigInt? durationMs;
+  final String? composer;
+  final String? conductor;
+  final String? orchestra;
+  final String? performer;
+  final String? work;
+  final String? recordingMbid;
+
+  const CloudTrackCandidateDto({
+    required this.discNumber,
+    required this.trackNumber,
+    this.totalTracksOnDisc,
+    this.discSubtitle,
+    required this.title,
+    this.artist,
+    this.durationMs,
+    this.composer,
+    this.conductor,
+    this.orchestra,
+    this.performer,
+    this.work,
+    this.recordingMbid,
+  });
+
+  @override
+  int get hashCode =>
+      discNumber.hashCode ^
+      trackNumber.hashCode ^
+      totalTracksOnDisc.hashCode ^
+      discSubtitle.hashCode ^
+      title.hashCode ^
+      artist.hashCode ^
+      durationMs.hashCode ^
+      composer.hashCode ^
+      conductor.hashCode ^
+      orchestra.hashCode ^
+      performer.hashCode ^
+      work.hashCode ^
+      recordingMbid.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudTrackCandidateDto &&
+          runtimeType == other.runtimeType &&
+          discNumber == other.discNumber &&
+          trackNumber == other.trackNumber &&
+          totalTracksOnDisc == other.totalTracksOnDisc &&
+          discSubtitle == other.discSubtitle &&
+          title == other.title &&
+          artist == other.artist &&
+          durationMs == other.durationMs &&
+          composer == other.composer &&
+          conductor == other.conductor &&
+          orchestra == other.orchestra &&
+          performer == other.performer &&
+          work == other.work &&
+          recordingMbid == other.recordingMbid;
+}
+
+class CoverArtApplyReportDto {
+  final CoverArtModeDto mode;
+  final BigInt filesWritten;
+  final BigInt tracksUpdated;
+  final BigInt inPlaceFlacWrites;
+  final List<String> outputPaths;
+
+  const CoverArtApplyReportDto({
+    required this.mode,
+    required this.filesWritten,
+    required this.tracksUpdated,
+    required this.inPlaceFlacWrites,
+    required this.outputPaths,
+  });
+
+  @override
+  int get hashCode =>
+      mode.hashCode ^
+      filesWritten.hashCode ^
+      tracksUpdated.hashCode ^
+      inPlaceFlacWrites.hashCode ^
+      outputPaths.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoverArtApplyReportDto &&
+          runtimeType == other.runtimeType &&
+          mode == other.mode &&
+          filesWritten == other.filesWritten &&
+          tracksUpdated == other.tracksUpdated &&
+          inPlaceFlacWrites == other.inPlaceFlacWrites &&
+          outputPaths == other.outputPaths;
+}
+
+class CoverArtCandidateDto {
+  final CloudProviderDto provider;
+  final String imageUrl;
+  final String? thumbnailUrl;
+  final bool isFront;
+  final List<String> types;
+  final int? width;
+  final int? height;
+
+  const CoverArtCandidateDto({
+    required this.provider,
+    required this.imageUrl,
+    this.thumbnailUrl,
+    required this.isFront,
+    required this.types,
+    this.width,
+    this.height,
+  });
+
+  @override
+  int get hashCode =>
+      provider.hashCode ^
+      imageUrl.hashCode ^
+      thumbnailUrl.hashCode ^
+      isFront.hashCode ^
+      types.hashCode ^
+      width.hashCode ^
+      height.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CoverArtCandidateDto &&
+          runtimeType == other.runtimeType &&
+          provider == other.provider &&
+          imageUrl == other.imageUrl &&
+          thumbnailUrl == other.thumbnailUrl &&
+          isFront == other.isFront &&
+          types == other.types &&
+          width == other.width &&
+          height == other.height;
+}
+
+enum CoverArtModeDto { sidecarFrontFile, embedInAudio }
+
+class ExtraTagEntryDto {
+  final String key;
+  final List<String> values;
+
+  const ExtraTagEntryDto({required this.key, required this.values});
+
+  @override
+  int get hashCode => key.hashCode ^ values.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExtraTagEntryDto &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          values == other.values;
+}
+
+class FpcalcStatusDto {
+  final bool available;
+  final String? resolvedPath;
+  final String? version;
+  final String message;
+
+  const FpcalcStatusDto({
+    required this.available,
+    this.resolvedPath,
+    this.version,
+    required this.message,
+  });
+
+  @override
+  int get hashCode =>
+      available.hashCode ^
+      resolvedPath.hashCode ^
+      version.hashCode ^
+      message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FpcalcStatusDto &&
+          runtimeType == other.runtimeType &&
+          available == other.available &&
+          resolvedPath == other.resolvedPath &&
+          version == other.version &&
+          message == other.message;
+}
+
 enum HygieneIssueKindDto {
   leadingTrailingWhitespace,
   doubleSpaces,
@@ -590,7 +1080,111 @@ class LibraryStatusDto {
           stagingTracks == other.stagingTracks;
 }
 
+class LmsConfigDto {
+  final String baseUrl;
+  final String? username;
+  final String? password;
+
+  const LmsConfigDto({required this.baseUrl, this.username, this.password});
+
+  @override
+  int get hashCode => baseUrl.hashCode ^ username.hashCode ^ password.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LmsConfigDto &&
+          runtimeType == other.runtimeType &&
+          baseUrl == other.baseUrl &&
+          username == other.username &&
+          password == other.password;
+}
+
+class LmsServerStatusDto {
+  final String? version;
+  final BigInt? totalSongs;
+  final BigInt? totalAlbums;
+  final BigInt? totalArtists;
+  final bool rescanning;
+
+  const LmsServerStatusDto({
+    this.version,
+    this.totalSongs,
+    this.totalAlbums,
+    this.totalArtists,
+    required this.rescanning,
+  });
+
+  @override
+  int get hashCode =>
+      version.hashCode ^
+      totalSongs.hashCode ^
+      totalAlbums.hashCode ^
+      totalArtists.hashCode ^
+      rescanning.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LmsServerStatusDto &&
+          runtimeType == other.runtimeType &&
+          version == other.version &&
+          totalSongs == other.totalSongs &&
+          totalAlbums == other.totalAlbums &&
+          totalArtists == other.totalArtists &&
+          rescanning == other.rescanning;
+}
+
+class M3u8ExportReportDto {
+  final String outputPath;
+  final BigInt trackCount;
+  final bool usedServerPaths;
+
+  const M3u8ExportReportDto({
+    required this.outputPath,
+    required this.trackCount,
+    required this.usedServerPaths,
+  });
+
+  @override
+  int get hashCode =>
+      outputPath.hashCode ^ trackCount.hashCode ^ usedServerPaths.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is M3u8ExportReportDto &&
+          runtimeType == other.runtimeType &&
+          outputPath == other.outputPath &&
+          trackCount == other.trackCount &&
+          usedServerPaths == other.usedServerPaths;
+}
+
 enum PatchKindDto { keep, set_, clear }
+
+class PerTrackTagPatchDto {
+  final PlatformInt64 trackId;
+  final TagPatchDto patch;
+  final List<ExtraTagEntryDto> extraSet;
+
+  const PerTrackTagPatchDto({
+    required this.trackId,
+    required this.patch,
+    required this.extraSet,
+  });
+
+  @override
+  int get hashCode => trackId.hashCode ^ patch.hashCode ^ extraSet.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PerTrackTagPatchDto &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          patch == other.patch &&
+          extraSet == other.extraSet;
+}
 
 class PlannedMoveDiffDto {
   final PlatformInt64 trackId;
@@ -925,6 +1519,30 @@ class TagPatchDto {
           label == other.label &&
           catalogNumber == other.catalogNumber &&
           comment == other.comment;
+}
+
+class TrackCoverArtDto {
+  final String mime;
+  final Uint8List bytes;
+  final String source;
+
+  const TrackCoverArtDto({
+    required this.mime,
+    required this.bytes,
+    required this.source,
+  });
+
+  @override
+  int get hashCode => mime.hashCode ^ bytes.hashCode ^ source.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrackCoverArtDto &&
+          runtimeType == other.runtimeType &&
+          mime == other.mime &&
+          bytes == other.bytes &&
+          source == other.source;
 }
 
 class TrackPageDto {

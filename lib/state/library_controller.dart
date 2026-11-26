@@ -102,6 +102,15 @@ class LibraryController extends ChangeNotifier {
       themeMode = prefs.themeMode;
       stagingWatchFolder = prefs.stagingWatchFolder;
       watchFolderAutoPoll = prefs.watchFolderAutoPoll;
+      serverLibraryRoot = prefs.serverLibraryRoot;
+      lmsUrl = prefs.lmsUrl;
+      lmsUsername = prefs.lmsUsername;
+      lmsPassword = prefs.lmsPassword;
+      lmsAutoRescan = prefs.lmsAutoRescan;
+      discogsToken = prefs.discogsToken;
+      acoustidApiKey = prefs.acoustidApiKey;
+      fpcalcPath = prefs.fpcalcPath;
+      defaultCoverArtMode = prefs.defaultCoverArtMode;
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
     } else {
       _resetPanes(standardPreset);
@@ -128,6 +137,7 @@ class LibraryController extends ChangeNotifier {
   Timer? _searchDebounce;
   Timer? _watchTimer;
   int _refreshNonce = 0;
+  int _coverArtNonce = 0;
   bool _disposed = false;
 
   LibraryStatusDto? status;
@@ -142,6 +152,19 @@ class LibraryController extends ChangeNotifier {
   String? lastLibraryRoot;
   String? stagingWatchFolder;
   bool watchFolderAutoPoll = false;
+
+  // Phase 4: Cloud & LMS integrations
+  String? serverLibraryRoot;
+  String? lmsUrl;
+  String? lmsUsername;
+  String? lmsPassword;
+  bool lmsAutoRescan = false;
+  String? discogsToken;
+  String? acoustidApiKey;
+  String? fpcalcPath;
+  CoverArtModeDto defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile;
+  TrackCoverArtDto? selectedTrackCoverArt;
+  int? _loadedCoverArtTrackId;
 
   // Sidebar navigation
   LibraryViewSource viewSource = LibraryViewSource.allTracks;
@@ -241,6 +264,15 @@ class LibraryController extends ChangeNotifier {
         themeMode: themeMode,
         stagingWatchFolder: stagingWatchFolder,
         watchFolderAutoPoll: watchFolderAutoPoll,
+        serverLibraryRoot: serverLibraryRoot,
+        lmsUrl: lmsUrl,
+        lmsUsername: lmsUsername,
+        lmsPassword: lmsPassword,
+        lmsAutoRescan: lmsAutoRescan,
+        discogsToken: discogsToken,
+        acoustidApiKey: acoustidApiKey,
+        fpcalcPath: fpcalcPath,
+        defaultCoverArtMode: defaultCoverArtMode,
       ),
     );
   }
@@ -317,12 +349,16 @@ class LibraryController extends ChangeNotifier {
 
     try {
       final dbPath = _dbPathResolver();
+      final effectiveServerRoot = serverLibraryRoot ?? this.serverLibraryRoot;
       status = await backend.openLibrary(
         localLibraryRoot: localLibraryRoot,
         dbPath: dbPath,
-        serverLibraryRoot: serverLibraryRoot,
+        serverLibraryRoot: effectiveServerRoot,
       );
       lastLibraryRoot = localLibraryRoot;
+      if (serverLibraryRoot != null) {
+        this.serverLibraryRoot = serverLibraryRoot;
+      }
       savePrefs();
       playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
@@ -351,12 +387,16 @@ class LibraryController extends ChangeNotifier {
 
     try {
       final dbPath = _dbPathResolver();
+      final effectiveServerRoot = serverLibraryRoot ?? this.serverLibraryRoot;
       status = await backend.openLibrary(
         localLibraryRoot: localLibraryRoot,
         dbPath: dbPath,
-        serverLibraryRoot: serverLibraryRoot,
+        serverLibraryRoot: effectiveServerRoot,
       );
       lastLibraryRoot = localLibraryRoot;
+      if (serverLibraryRoot != null) {
+        this.serverLibraryRoot = serverLibraryRoot;
+      }
       savePrefs();
       playlists = await backend.listPlaylists();
       recentBatches = await backend.listJournalBatches(limit: 10);
@@ -637,6 +677,7 @@ class LibraryController extends ChangeNotifier {
     selectedTracks = picked;
     inspectorDraft = InspectorDraft(picked);
     notifyListeners();
+    _loadSelectedCoverArt(primarySelectedTrack);
   }
 
   Future<void> refreshAll({required int fromPane}) async {
@@ -746,6 +787,7 @@ class LibraryController extends ChangeNotifier {
       focusedTrackIndex = null;
     }
     inspectorDraft = InspectorDraft(updatedSelected);
+    _loadSelectedCoverArt(primarySelectedTrack, force: true);
   }
 
   List<BrowserFilterDto> _filtersUpTo(int endExclusive) {
@@ -983,6 +1025,12 @@ class LibraryController extends ChangeNotifier {
           '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)'
           '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
       await refreshAll(fromPane: 0);
+      if (report.applied > BigInt.zero &&
+          lmsAutoRescan &&
+          lmsUrl != null &&
+          lmsUrl!.trim().isNotEmpty) {
+        unawaited(_triggerAutoLmsRescan());
+      }
       return report;
     } catch (e) {
       errorMessage = e.toString();
@@ -1013,6 +1061,262 @@ class LibraryController extends ChangeNotifier {
           '${report.failed > BigInt.zero ? ' • ${report.failed} failed' : ''}';
       await refreshAll(fromPane: 0);
       return report;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<void> _loadSelectedCoverArt(
+    TrackRowDto? primary, {
+    bool force = false,
+  }) async {
+    if (primary == null) {
+      _coverArtNonce++;
+      _loadedCoverArtTrackId = null;
+      if (selectedTrackCoverArt != null) {
+        selectedTrackCoverArt = null;
+        notifyListeners();
+      }
+      return;
+    }
+    if (!force && _loadedCoverArtTrackId == primary.id) return;
+    final nonce = ++_coverArtNonce;
+    try {
+      final art = await backend.readTrackCoverArt(trackId: primary.id);
+      if (nonce != _coverArtNonce || _disposed) return;
+      _loadedCoverArtTrackId = primary.id;
+      selectedTrackCoverArt = art;
+      notifyListeners();
+    } catch (_) {
+      if (nonce != _coverArtNonce || _disposed) return;
+      selectedTrackCoverArt = null;
+      notifyListeners();
+    }
+  }
+
+  String? _cleanOpt(String? raw) {
+    final t = raw?.trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
+  LmsConfigDto? get currentLmsConfig {
+    final url = _cleanOpt(lmsUrl);
+    if (url == null) return null;
+    return LmsConfigDto(
+      baseUrl: url,
+      username: _cleanOpt(lmsUsername),
+      password: lmsPassword == null || lmsPassword!.isEmpty ? null : lmsPassword,
+    );
+  }
+
+  Future<void> updateIntegrationsSettings({
+    String? serverLibraryRoot,
+    String? lmsUrl,
+    String? lmsUsername,
+    String? lmsPassword,
+    required bool lmsAutoRescan,
+    String? discogsToken,
+    String? acoustidApiKey,
+    String? fpcalcPath,
+    required CoverArtModeDto defaultCoverArtMode,
+  }) async {
+    this.serverLibraryRoot = _cleanOpt(serverLibraryRoot);
+    this.lmsUrl = _cleanOpt(lmsUrl);
+    this.lmsUsername = _cleanOpt(lmsUsername);
+    this.lmsPassword =
+        (lmsPassword == null || lmsPassword.isEmpty) ? null : lmsPassword;
+    this.lmsAutoRescan = lmsAutoRescan;
+    this.discogsToken = _cleanOpt(discogsToken);
+    this.acoustidApiKey = _cleanOpt(acoustidApiKey);
+    this.fpcalcPath = _cleanOpt(fpcalcPath);
+    this.defaultCoverArtMode = defaultCoverArtMode;
+    savePrefs();
+    if (hasOpenLibrary) {
+      try {
+        status = await backend.setServerLibraryRoot(
+          serverLibraryRoot: this.serverLibraryRoot,
+        );
+      } catch (e) {
+        errorMessage = e.toString();
+        notifyListeners();
+        rethrow;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _triggerAutoLmsRescan() async {
+    final cfg = currentLmsConfig;
+    if (cfg == null) return;
+    try {
+      await backend.lmsTriggerRescan(config: cfg, wipeCache: false);
+      if (!_disposed) {
+        statusBanner = '${statusBanner ?? 'Committed'} • LMS rescan triggered';
+        notifyListeners();
+      }
+    } catch (e) {
+      if (!_disposed) {
+        statusBanner =
+            '${statusBanner ?? 'Committed'} • LMS rescan skipped ($e)';
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<FpcalcStatusDto> detectFpcalc() =>
+      backend.detectFpcalc(customPath: fpcalcPath);
+
+  Future<List<CloudReleaseSummaryDto>> cloudSearchReleases({
+    required CloudProviderDto provider,
+    String? artist,
+    String? album,
+    String? catalogNumber,
+    String? query,
+    int limit = 15,
+  }) =>
+      backend.cloudSearchReleases(
+        request: CloudSearchRequestDto(
+          provider: provider,
+          artist: artist,
+          album: album,
+          catalogNumber: catalogNumber,
+          query: query,
+          limit: limit,
+          discogsToken: discogsToken,
+        ),
+      );
+
+  Future<CloudReleaseDetailDto> cloudFetchRelease({
+    required CloudProviderDto provider,
+    required String releaseId,
+  }) =>
+      backend.cloudFetchRelease(
+        request: CloudFetchReleaseRequestDto(
+          provider: provider,
+          releaseId: releaseId,
+          discogsToken: discogsToken,
+        ),
+      );
+
+  Future<List<CloudReleaseSummaryDto>> cloudIdentifyTrackAcoustid(int trackId) {
+    final key = _cleanOpt(acoustidApiKey);
+    if (key == null) {
+      return Future<List<CloudReleaseSummaryDto>>.error(
+        'AcoustID API Key is not configured (open Cloud & LMS Settings).',
+      );
+    }
+    return backend.cloudIdentifyTrackAcoustid(
+      trackId: trackId,
+      acoustidApiKey: key,
+      fpcalcPath: fpcalcPath,
+    );
+  }
+
+  Future<BatchPlanPreviewDto?> previewCloudMerge(
+    List<PerTrackTagPatchDto> items, {
+    required String description,
+  }) async {
+    if (items.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.previewCloudMergeBatch(
+        items: items,
+        description: description,
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<CoverArtCandidateDto>> fetchCoverArtCandidates({
+    required CloudProviderDto provider,
+    required String releaseId,
+  }) =>
+      backend.fetchCoverArtCandidates(
+        provider: provider,
+        releaseId: releaseId,
+        discogsToken: discogsToken,
+      );
+
+  Future<CoverArtApplyReportDto?> applyCoverArt({
+    required List<int> trackIds,
+    required String imageUrl,
+    required CoverArtModeDto mode,
+  }) async {
+    errorMessage = null;
+    try {
+      final rep = await backend.applyCoverArtFromUrl(
+        trackIds: trackIds,
+        imageUrl: imageUrl,
+        mode: mode,
+        discogsToken: discogsToken,
+      );
+      if (mode == CoverArtModeDto.embedInAudio) {
+        await refreshAll(fromPane: 0);
+      } else {
+        await _loadSelectedCoverArt(primarySelectedTrack, force: true);
+      }
+      statusBanner = mode == CoverArtModeDto.sidecarFrontFile
+          ? 'Saved front cover (${rep.filesWritten} folder(s))'
+          : 'Embedded cover art into ${rep.tracksUpdated} track(s) (${rep.inPlaceFlacWrites} FLAC in-place)';
+      notifyListeners();
+      return rep;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<LmsServerStatusDto> lmsPing(LmsConfigDto cfg) =>
+      backend.lmsPing(config: cfg);
+
+  Future<String> lmsTriggerRescan(LmsConfigDto cfg, {bool wipeCache = false}) =>
+      backend.lmsTriggerRescan(config: cfg, wipeCache: wipeCache);
+
+  Future<M3u8ExportReportDto?> exportPlaylistM3u8({
+    required int playlistId,
+    required String destPath,
+    required bool useServerPaths,
+  }) async {
+    errorMessage = null;
+    try {
+      final rep = await backend.exportPlaylistM3u8(
+        playlistId: playlistId,
+        destPath: destPath,
+        useServerPaths: useServerPaths,
+      );
+      statusBanner =
+          'Exported ${formatCount(rep.trackCount.toInt())} track(s) to ${rep.outputPath}';
+      notifyListeners();
+      return rep;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<M3u8ExportReportDto?> exportTracksM3u8({
+    required List<int> trackIds,
+    required String destPath,
+    required bool useServerPaths,
+  }) async {
+    errorMessage = null;
+    try {
+      final rep = await backend.exportTracksM3u8(
+        trackIds: trackIds,
+        destPath: destPath,
+        useServerPaths: useServerPaths,
+      );
+      statusBanner =
+          'Exported ${formatCount(rep.trackCount.toInt())} track(s) to ${rep.outputPath}';
+      notifyListeners();
+      return rep;
     } catch (e) {
       errorMessage = e.toString();
       notifyListeners();

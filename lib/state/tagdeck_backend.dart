@@ -13,13 +13,28 @@ export 'package:tagdeck/src/rust/api/library.dart'
         BrowserBucketDto,
         BrowserDimensionDto,
         BrowserFilterDto,
+        CloudFetchReleaseRequestDto,
+        CloudProviderDto,
+        CloudReleaseDetailDto,
+        CloudReleaseSummaryDto,
+        CloudSearchRequestDto,
+        CloudTrackCandidateDto,
+        CoverArtApplyReportDto,
+        CoverArtCandidateDto,
+        CoverArtModeDto,
+        ExtraTagEntryDto,
+        FpcalcStatusDto,
         HygieneIssueKindDto,
         HygieneSummaryDto,
         IngestReportDto,
         IntPatchDto,
         JournalBatchSummaryDto,
         LibraryStatusDto,
+        LmsConfigDto,
+        LmsServerStatusDto,
+        M3u8ExportReportDto,
         PatchKindDto,
+        PerTrackTagPatchDto,
         PlannedMoveDiffDto,
         PlannedTrackDiffDto,
         PlaylistDto,
@@ -29,6 +44,7 @@ export 'package:tagdeck/src/rust/api/library.dart'
         StringPatchDto,
         TagFieldDiffDto,
         TagPatchDto,
+        TrackCoverArtDto,
         TrackPageDto,
         TrackQueryDto,
         TrackRowDto,
@@ -126,6 +142,65 @@ abstract class TagDeckBackend {
 
   Future<frb.BatchPlanPreviewDto> previewBoxSetBatch({
     required frb.BoxSetBatchRequestDto request,
+  });
+
+  Future<frb.LibraryStatusDto> setServerLibraryRoot({
+    String? serverLibraryRoot,
+  });
+
+  Future<frb.FpcalcStatusDto> detectFpcalc({String? customPath});
+
+  Future<List<frb.CloudReleaseSummaryDto>> cloudSearchReleases({
+    required frb.CloudSearchRequestDto request,
+  });
+
+  Future<frb.CloudReleaseDetailDto> cloudFetchRelease({
+    required frb.CloudFetchReleaseRequestDto request,
+  });
+
+  Future<List<frb.CloudReleaseSummaryDto>> cloudIdentifyTrackAcoustid({
+    required int trackId,
+    required String acoustidApiKey,
+    String? fpcalcPath,
+  });
+
+  Future<frb.BatchPlanPreviewDto> previewCloudMergeBatch({
+    required List<frb.PerTrackTagPatchDto> items,
+    required String description,
+  });
+
+  Future<List<frb.CoverArtCandidateDto>> fetchCoverArtCandidates({
+    required frb.CloudProviderDto provider,
+    required String releaseId,
+    String? discogsToken,
+  });
+
+  Future<frb.CoverArtApplyReportDto> applyCoverArtFromUrl({
+    required List<int> trackIds,
+    required String imageUrl,
+    required frb.CoverArtModeDto mode,
+    String? discogsToken,
+  });
+
+  Future<frb.TrackCoverArtDto?> readTrackCoverArt({required int trackId});
+
+  Future<frb.LmsServerStatusDto> lmsPing({required frb.LmsConfigDto config});
+
+  Future<String> lmsTriggerRescan({
+    required frb.LmsConfigDto config,
+    required bool wipeCache,
+  });
+
+  Future<frb.M3u8ExportReportDto> exportPlaylistM3u8({
+    required int playlistId,
+    required String destPath,
+    required bool useServerPaths,
+  });
+
+  Future<frb.M3u8ExportReportDto> exportTracksM3u8({
+    required List<int> trackIds,
+    required String destPath,
+    required bool useServerPaths,
   });
 }
 
@@ -281,6 +356,112 @@ class FrbTagDeckBackend implements TagDeckBackend {
     required frb.BoxSetBatchRequestDto request,
   }) =>
       frb.previewBoxSetBatch(request: request);
+
+  @override
+  Future<frb.LibraryStatusDto> setServerLibraryRoot({
+    String? serverLibraryRoot,
+  }) =>
+      frb.setServerLibraryRoot(serverLibraryRoot: serverLibraryRoot);
+
+  @override
+  Future<frb.FpcalcStatusDto> detectFpcalc({String? customPath}) =>
+      frb.detectFpcalc(customPath: customPath);
+
+  @override
+  Future<List<frb.CloudReleaseSummaryDto>> cloudSearchReleases({
+    required frb.CloudSearchRequestDto request,
+  }) =>
+      frb.cloudSearchReleases(request: request);
+
+  @override
+  Future<frb.CloudReleaseDetailDto> cloudFetchRelease({
+    required frb.CloudFetchReleaseRequestDto request,
+  }) =>
+      frb.cloudFetchRelease(request: request);
+
+  @override
+  Future<List<frb.CloudReleaseSummaryDto>> cloudIdentifyTrackAcoustid({
+    required int trackId,
+    required String acoustidApiKey,
+    String? fpcalcPath,
+  }) =>
+      frb.cloudIdentifyTrackAcoustid(
+        trackId: trackId,
+        acoustidApiKey: acoustidApiKey,
+        fpcalcPath: fpcalcPath,
+      );
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewCloudMergeBatch({
+    required List<frb.PerTrackTagPatchDto> items,
+    required String description,
+  }) =>
+      frb.previewCloudMergeBatch(items: items, description: description);
+
+  @override
+  Future<List<frb.CoverArtCandidateDto>> fetchCoverArtCandidates({
+    required frb.CloudProviderDto provider,
+    required String releaseId,
+    String? discogsToken,
+  }) =>
+      frb.fetchCoverArtCandidates(
+        provider: provider,
+        releaseId: releaseId,
+        discogsToken: discogsToken,
+      );
+
+  @override
+  Future<frb.CoverArtApplyReportDto> applyCoverArtFromUrl({
+    required List<int> trackIds,
+    required String imageUrl,
+    required frb.CoverArtModeDto mode,
+    String? discogsToken,
+  }) =>
+      frb.applyCoverArtFromUrl(
+        trackIds: Int64List.fromList(trackIds),
+        imageUrl: imageUrl,
+        mode: mode,
+        discogsToken: discogsToken,
+      );
+
+  @override
+  Future<frb.TrackCoverArtDto?> readTrackCoverArt({required int trackId}) =>
+      frb.readTrackCoverArt(trackId: trackId);
+
+  @override
+  Future<frb.LmsServerStatusDto> lmsPing({required frb.LmsConfigDto config}) =>
+      frb.lmsPing(config: config);
+
+  @override
+  Future<String> lmsTriggerRescan({
+    required frb.LmsConfigDto config,
+    required bool wipeCache,
+  }) =>
+      frb.lmsTriggerRescan(config: config, wipeCache: wipeCache);
+
+  @override
+  Future<frb.M3u8ExportReportDto> exportPlaylistM3u8({
+    required int playlistId,
+    required String destPath,
+    required bool useServerPaths,
+  }) =>
+      frb.exportPlaylistM3U8(
+        playlistId: playlistId,
+        destPath: destPath,
+        useServerPaths: useServerPaths,
+      );
+
+  @override
+  Future<frb.M3u8ExportReportDto> exportTracksM3u8({
+    required List<int> trackIds,
+    required String destPath,
+    required bool useServerPaths,
+  }) =>
+      frb.exportTracksM3U8(
+        trackIds: Int64List.fromList(trackIds),
+        destPath: destPath,
+        useServerPaths: useServerPaths,
+      );
 }
 
 /// Resolves the local-SSD SQLite index path strictly in OS user app-data

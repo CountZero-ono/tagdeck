@@ -39,4 +39,10 @@ pub enum TagDeckError {
 
     #[error("Invalid configuration: {0}")]
     InvalidConfig(String),
+
+    #[error("Network request failed: {0}")]
+    Network(String),
+
+    #[error("External tool error: {0}")]
+    ExternalTool(String),
 }

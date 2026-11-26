@@ -27,6 +27,15 @@ class UiPrefs {
     this.themeMode = ThemeMode.dark,
     this.stagingWatchFolder,
     this.watchFolderAutoPoll = false,
+    this.serverLibraryRoot,
+    this.lmsUrl,
+    this.lmsUsername,
+    this.lmsPassword,
+    this.lmsAutoRescan = false,
+    this.discogsToken,
+    this.acoustidApiKey,
+    this.fpcalcPath,
+    this.defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile,
   }) : browserDimensions =
            browserDimensions ??
            <BrowserDimensionDto>[
@@ -58,6 +67,15 @@ class UiPrefs {
   final ThemeMode themeMode;
   final String? stagingWatchFolder;
   final bool watchFolderAutoPoll;
+  final String? serverLibraryRoot;
+  final String? lmsUrl;
+  final String? lmsUsername;
+  final String? lmsPassword;
+  final bool lmsAutoRescan;
+  final String? discogsToken;
+  final String? acoustidApiKey;
+  final String? fpcalcPath;
+  final CoverArtModeDto defaultCoverArtMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'lastLibraryRoot': lastLibraryRoot,
@@ -73,6 +91,15 @@ class UiPrefs {
     'themeMode': themeMode.name,
     'stagingWatchFolder': stagingWatchFolder,
     'watchFolderAutoPoll': watchFolderAutoPoll,
+    'serverLibraryRoot': serverLibraryRoot,
+    'lmsUrl': lmsUrl,
+    'lmsUsername': lmsUsername,
+    'lmsPassword': lmsPassword,
+    'lmsAutoRescan': lmsAutoRescan,
+    'discogsToken': discogsToken,
+    'acoustidApiKey': acoustidApiKey,
+    'fpcalcPath': fpcalcPath,
+    'defaultCoverArtMode': defaultCoverArtMode.name,
   };
 
   factory UiPrefs.fromJson(Map<String, dynamic> json) {
@@ -139,6 +166,17 @@ class UiPrefs {
             ? rawWatch.trim()
             : null;
 
+    String? optStr(String key) {
+      final raw = json[key];
+      if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+      return null;
+    }
+
+    final rawCoverMode = json['defaultCoverArtMode']?.toString();
+    final defaultCoverArtMode = rawCoverMode == CoverArtModeDto.embedInAudio.name
+        ? CoverArtModeDto.embedInAudio
+        : CoverArtModeDto.sidecarFrontFile;
+
     return UiPrefs(
       lastLibraryRoot: lastRoot,
       browserDimensions: dims,
@@ -153,6 +191,15 @@ class UiPrefs {
       themeMode: themeMode,
       stagingWatchFolder: stagingWatchFolder,
       watchFolderAutoPoll: boolOr('watchFolderAutoPoll', false),
+      serverLibraryRoot: optStr('serverLibraryRoot'),
+      lmsUrl: optStr('lmsUrl'),
+      lmsUsername: optStr('lmsUsername'),
+      lmsPassword: optStr('lmsPassword'),
+      lmsAutoRescan: boolOr('lmsAutoRescan', false),
+      discogsToken: optStr('discogsToken'),
+      acoustidApiKey: optStr('acoustidApiKey'),
+      fpcalcPath: optStr('fpcalcPath'),
+      defaultCoverArtMode: defaultCoverArtMode,
     );
   }
 }
@@ -194,5 +241,10 @@ void saveUiPrefsSync(String path, UiPrefs prefs) {
     final tmp = File('$path.tmp');
     tmp.writeAsStringSync(jsonEncode(prefs.toJson()));
     tmp.renameSync(path);
+    if (!Platform.isWindows) {
+      try {
+        Process.runSync('chmod', <String>['600', path]);
+      } catch (_) {}
+    }
   } catch (_) {}
 }
