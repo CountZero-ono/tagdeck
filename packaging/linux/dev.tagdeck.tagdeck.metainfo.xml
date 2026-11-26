@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.tagdeck.tagdeck</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>TagDeck</name>
+  <summary>Native, GPU-accelerated music library organizer and bulk tag studio</summary>
+  <description>
+    <p>
+      TagDeck is a fast, audio-free desktop music library organizer and bulk tag studio
+      for Linux, macOS, and Windows. Built with a Flutter desktop UI and a pure Rust tagging
+      and SQLite FTS5 indexing engine, it handles 100,000+ track libraries smoothly over
+      local disks or NAS/SMB shares.
+    </p>
+    <ul>
+      <li>Customizable N-pane cascading Column Browser (Standard and Classical presets)</li>
+      <li>Header-only multi-format tagging with RFC 9639 in-place FLAC padding preservation</li>
+      <li>Mandatory dry-run preview and persistent LIFO rollback journal for all writes and moves</li>
+      <li>Staging ingest, atomic auto-filer, and Classical Box Set Wizard</li>
+      <li>Surgical MusicBrainz, Discogs, and AcoustID diff-and-merge with Cover Art Fetcher</li>
+      <li>Optional Lyrion Music Server (LMS) JSON-RPC rescan and path-mapped .m3u8 export</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">dev.tagdeck.tagdeck.desktop</launchable>
+  <provides>
+    <binary>tagdeck</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="1.0.0" date="2026-11-26">
+      <description>
+        <p>Initial cross-platform desktop release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

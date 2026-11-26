@@ -1,0 +1,33 @@
+app-id: dev.tagdeck.tagdeck
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: tagdeck
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  - --filesystem=host
+modules:
+  - name: tagdeck
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/tagdeck /app/bin /app/share/applications /app/share/icons/hicolor/scalable/apps /app/share/metainfo
+      - cp -a bundle/. /app/tagdeck/
+      - printf '#!/bin/sh\nexec /app/tagdeck/tagdeck "$@"\n' > /app/bin/tagdeck
+      - chmod +x /app/bin/tagdeck
+      - install -Dm644 dev.tagdeck.tagdeck.desktop /app/share/applications/dev.tagdeck.tagdeck.desktop
+      - install -Dm644 dev.tagdeck.tagdeck.svg /app/share/icons/hicolor/scalable/apps/dev.tagdeck.tagdeck.svg
+      - install -Dm644 dev.tagdeck.tagdeck.metainfo.xml /app/share/metainfo/dev.tagdeck.tagdeck.metainfo.xml
+    sources:
+      - type: dir
+        path: ../../build/linux/x64/release/bundle
+        dest: bundle
+      - type: file
+        path: ../linux/dev.tagdeck.tagdeck.desktop
+      - type: file
+        path: ../linux/dev.tagdeck.tagdeck.svg
+      - type: file
+        path: ../linux/dev.tagdeck.tagdeck.metainfo.xml

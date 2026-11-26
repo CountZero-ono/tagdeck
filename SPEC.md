@@ -1,8 +1,8 @@
 ---
 title: "Swinsian-Class Tag Studio & Library Organizer (Linux / macOS / Windows)"
-status: pending
+status: done
 date_created: '2026-10-21'
-date_updated: '2026-11-21'
+date_updated: '2026-11-26'
 tags:
   - project
   - homelab
@@ -61,4 +61,4 @@ Build a native, GPU-accelerated, audio-free music library organizer and bulk tag
 - [x] **Phase 2 (Core UI):** Wire `flutter_rust_bridge`, customizable N-pane cascading Column Browser, virtualized 100k-row Track Table, and Multi-Track `<Keep Various>` Inspector + Dry-Run Preview / Rollback (**DONE — 2026-11-22**, Muse review fixes applied).
 - [x] **Phase 3 (Ingest & Box Sets):** Implement drag-to-playlist + watch-folder staging buffer, atomic auto-filer with dry-run diff modal, and Classical/Box Set Wizard (**DONE — 2026-11-22**).
 - [x] **Phase 4 (Cloud & LMS):** Implement MusicBrainz/Discogs/AcoustID smart diff-and-merge modal, `front.jpg` art fetcher, and configurable LMS JSON-RPC + mapped `.m3u8` exporter (**DONE — 2026-11-23**).
-- [ ] **Phase 5 (Distribution):** Add GitHub Actions multi-OS release matrix (Linux AppImage/Flatpak, macOS `.dmg`, Windows installer).
+- [x] **Phase 5 (Distribution):** Add GitHub Actions multi-OS release matrix (Linux AppImage/Flatpak, macOS `.dmg`, Windows installer) (**DONE — 2026-11-26**).

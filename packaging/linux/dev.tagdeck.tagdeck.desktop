@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=TagDeck
+GenericName=Music Library Organizer & Bulk Tag Studio
+Comment=Native, GPU-accelerated, audio-free music library organizer and bulk tag studio
+Exec=tagdeck %F
+Icon=dev.tagdeck.tagdeck
+Terminal=false
+Categories=AudioVideo;Audio;Music;Utility;
+Keywords=music;tags;flac;mp3;id3;vorbis;metadata;musicbrainz;discogs;lms;swinsian;
+StartupWMClass=dev.tagdeck.tagdeck
+StartupNotify=true

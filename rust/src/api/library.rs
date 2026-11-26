@@ -1875,8 +1875,11 @@ mod tests {
         }
     }
 
+    static TEST_SESSION_GUARD: Mutex<()> = Mutex::new(());
+
     #[test]
     fn frb_library_session_scan_query_preview_commit_and_rollback() {
+        let _guard = TEST_SESSION_GUARD.lock().unwrap_or_else(|e| e.into_inner());
         let lib_dir = TempDir::new().unwrap();
         let db_dir = TempDir::new().unwrap();
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1953,6 +1956,7 @@ mod tests {
 
     #[test]
     fn frb_phase3_ingest_boxset_and_autofile_flow() {
+        let _guard = TEST_SESSION_GUARD.lock().unwrap_or_else(|e| e.into_inner());
         let lib_dir = TempDir::new().unwrap();
         let db_dir = TempDir::new().unwrap();
         let drop_dir = TempDir::new().unwrap();
