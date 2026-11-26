@@ -470,7 +470,7 @@ void main() {
       final path = '${dir.path}/ui_prefs.json';
       final prefs = UiPrefs(
         serverLibraryRoot: '/srv/music',
-        lmsUrl: 'http://homemusic:9000',
+        lmsUrl: 'http://lms.local:9000',
         lmsUsername: 'fuad',
         lmsPassword: 'pw',
         lmsAutoRescan: true,
@@ -482,7 +482,7 @@ void main() {
       saveUiPrefsSync(path, prefs);
       final loaded = loadUiPrefsSync(path);
       expect(loaded.serverLibraryRoot, '/srv/music');
-      expect(loaded.lmsUrl, 'http://homemusic:9000');
+      expect(loaded.lmsUrl, 'http://lms.local:9000');
       expect(loaded.lmsUsername, 'fuad');
       expect(loaded.lmsPassword, 'pw');
       expect(loaded.lmsAutoRescan, isTrue);
@@ -633,7 +633,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).at(0), '/srv/music');
-    await tester.enterText(find.byType(TextField).at(1), 'http://homemusic:9000');
+    await tester.enterText(find.byType(TextField).at(1), 'http://lms.local:9000');
     await tester.tap(find.byKey(const ValueKey('lms-test-btn')));
     await tester.pumpAndSettle();
     expect(find.textContaining('LMS 9.0.1'), findsOneWidget);

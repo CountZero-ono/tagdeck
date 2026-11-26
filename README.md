@@ -1,5 +1,9 @@
 # TagDeck
 
+[![CI](https://github.com/CountZero-ono/tagdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/CountZero-ono/tagdeck/actions/workflows/ci.yml)
+[![Release](https://github.com/CountZero-ono/tagdeck/actions/workflows/release.yml/badge.svg)](https://github.com/CountZero-ono/tagdeck/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
+
 A native, GPU-accelerated, audio-free music library organizer and bulk tag studio for **Linux, macOS, and Windows**.
 
 TagDeck is built for large local and NAS/SMB music archives (100,000+ FLAC/MP3/M4A/Opus tracks) with faithful Swinsian-style multi-pane browsing, header-only in-place tagging, mandatory dry-run previews, and a persistent rollback journal.
@@ -22,13 +26,17 @@ TagDeck is built for large local and NAS/SMB music archives (100,000+ FLAC/MP3/M
 - **Core Engine:** Pure Rust crate (`rust/tagdeck_core`) bridged via `flutter_rust_bridge`
 - **Index:** Local-SSD SQLite3 + FTS5 (`rusqlite`, never stored on SMB/NAS shares) with SMB-tuned incremental `(path, mtime, size)` scanning
 
+See [SPEC.md](SPEC.md) for the full design specification and [CHANGELOG.md](CHANGELOG.md) for release history.
+
 ## Installation
 
-Prebuilt release artifacts are published via GitHub Actions (`.github/workflows/release.yml`) on every `v*` tag:
+Download the latest prebuilt release from the [GitHub Releases](https://github.com/CountZero-ono/tagdeck/releases) page:
 
-- **Linux:** `.AppImage`, `.flatpak`, and portable `.tar.gz`
+- **Linux:** `.AppImage`, `.flatpak`, or portable `.tar.gz`
 - **macOS (Apple Silicon):** `.dmg`
-- **Windows (x64):** Inno Setup installer (`-setup.exe`) and portable `.zip`
+- **Windows (x64):** Inno Setup installer (`-setup.exe`) or portable `.zip`
+
+Verify downloads against the attached `SHA256SUMS.txt`.
 
 ## Building from Source
 
@@ -63,3 +71,11 @@ flutter build linux --release   # or macos / windows
 flutter build linux --release
 DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.0.0
 ```
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+## License
+
+Licensed under the [MIT License](LICENSE).

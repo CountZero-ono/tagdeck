@@ -5,18 +5,15 @@ date_created: '2026-10-21'
 date_updated: '2026-11-26'
 tags:
   - project
-  - homelab
-  - homemusic
+  - lms
   - tag-editor
   - swinsian
   - flutter
   - rust
   - cross-platform
-  - agent-backlog
-  - status/pending
 ---
 # Target / Context
-Build a native, GPU-accelerated, audio-free music library organizer and bulk tag studio for **Linux, macOS, and Windows**—a modern cross-platform successor to Swinsian designed both as a personal daily driver (1.3TB FLAC library on TrueNAS + Lyrion Music Server on `homemusic:9000`) and as a polished public open-source release (~25–35MB native binaries, zero audio engine bloat).
+Build a native, GPU-accelerated, audio-free music library organizer and bulk tag studio for **Linux, macOS, and Windows**—a modern cross-platform successor to Swinsian designed for both large NAS/SMB FLAC archives (with optional Lyrion Music Server integration) and public open-source release (~25–35MB native binaries, zero audio engine bloat).
 
 # Architecture (Lane B: Flutter Desktop + Rust Core)
 1. **Decoupled Rust Core (`tagdeck_core` via `flutter_rust_bridge`):**
@@ -47,12 +44,12 @@ Build a native, GPU-accelerated, audio-free music library organizer and bulk tag
    - Side-by-side diff preview (disk tags vs incoming cloud tags) with selective checkbox merging so `COMPOSER`/`CONDUCTOR` tags are never blindly clobbered.
    - High-res cover art fetcher saving to `front.jpg` (or embedded, configurable).
 4. **LMS Living-Room Reflex (Optional Plugin/Integration):**
-   - Configurable post-save JSON-RPC rescan webhook (e.g., `http://192.168.1.41:9000/jsonrpc.js`).
+   - Configurable post-save JSON-RPC rescan webhook (e.g., `http://lms.local:9000/jsonrpc.js`).
    - `.m3u8` playlist export using `local_library_root` ➜ `server_library_root` path translation.
 
 # Phase 0: Mandatory 30-Minute Feasibility Spike (Go / No-Go Gate)
-- [x] Scaffold minimal Flutter Desktop + Rust (`flutter_rust_bridge`) workspace on SER7 Linux (`Flutter 3.50.1`, `rustc 1.100.0`, `FRB 2.13.0` — 100k tracks over FFI in `144ms`).
-- [x] Verify external OS folder drag-and-drop from Linux file manager into Flutter on Wayland (`umbriel`): **solo `desktop_drop` PASS** (`super_drag_and_drop` dropped due to GTK3 `FlView` `gtk_drag_dest_set` overwrite collision); `file_selector` fallback verified.
+- [x] Scaffold minimal Flutter Desktop + Rust (`flutter_rust_bridge`) workspace on Linux (`Flutter 3.50.1`, `rustc 1.100.0`, `FRB 2.13.0` — 100k tracks over FFI in `144ms`).
+- [x] Verify external OS folder drag-and-drop from Linux file manager into Flutter on Wayland: **solo `desktop_drop` PASS** (`super_drag_and_drop` dropped due to GTK3 `FlView` `gtk_drag_dest_set` overwrite collision); `file_selector` fallback verified.
 - [x] Prototype custom virtualized 100,000-row track table (fixed `itemExtent`, resizable headers, `Shift`/`Ctrl`/`Cmd` range & multi-select) and verify Impeller scroll feel (**PASS**).
 
 # Actionable Tasks

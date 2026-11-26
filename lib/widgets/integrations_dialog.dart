@@ -221,7 +221,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
                 controller: _lmsUrlCtrl,
                 decoration: const InputDecoration(
                   labelText: 'LMS Base URL',
-                  hintText: 'http://homemusic:9000',
+                  hintText: 'http://lms.local:9000',
                   isDense: true,
                 ),
               ),

@@ -22,6 +22,8 @@
     </ul>
   </description>
   <launchable type="desktop-id">dev.tagdeck.tagdeck.desktop</launchable>
+  <url type="homepage">https://github.com/CountZero-ono/tagdeck</url>
+  <url type="bugtracker">https://github.com/CountZero-ono/tagdeck/issues</url>
   <provides>
     <binary>tagdeck</binary>
   </provides>
