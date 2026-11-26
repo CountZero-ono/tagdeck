@@ -101,13 +101,15 @@ jobs:
           path: dist/*
 
   build-macos:
-    name: Build macOS (DMG)
+    name: Build macOS (Universal DMG)
     needs: resolve-version
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -118,12 +120,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Build macOS release
+      - name: Build macOS Universal release (arm64 + x86_64)
         run: |
           flutter pub get
           flutter build macos --release --build-name="${{ needs.resolve-version.outputs.version }}"
+          lipo -info build/macos/Build/Products/Release/tagdeck.app/Contents/MacOS/tagdeck
 
-      - name: Package DMG
+      - name: Package Universal DMG
         run: |
           mkdir -p dist dmg_stage
           APP_PATH="build/macos/Build/Products/Release/tagdeck.app"
@@ -133,7 +136,7 @@ jobs:
             -volname "TagDeck" \
             -srcfolder dmg_stage \
             -ov -format UDZO \
-            "dist/TagDeck-${{ needs.resolve-version.outputs.version }}-macos-arm64.dmg"
+            "dist/TagDeck-${{ needs.resolve-version.outputs.version }}-macos-universal.dmg"
 
       - uses: actions/upload-artifact@v4
         with:

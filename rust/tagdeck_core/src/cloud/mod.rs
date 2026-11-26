@@ -16,7 +16,7 @@ pub const DEFAULT_MUSICBRAINZ_BASE_URL: &str = "https://musicbrainz.org";
 pub const DEFAULT_COVER_ART_BASE_URL: &str = "https://coverartarchive.org";
 pub const DEFAULT_DISCOGS_BASE_URL: &str = "https://api.discogs.com";
 pub const DEFAULT_ACOUSTID_BASE_URL: &str = "https://api.acoustid.org";
-pub const DEFAULT_USER_AGENT: &str = "TagDeck/1.0.0 ( https://github.com/tagdeck/tagdeck )";
+pub const DEFAULT_USER_AGENT: &str = "TagDeck/1.0.0 (https://github.com/CountZero-ono/tagdeck)";
 pub const MAX_COVER_ART_BYTES: usize = 25 * 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

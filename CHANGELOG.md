@@ -25,4 +25,4 @@ All notable changes to TagDeck are documented in this file.
   - Cover Art Archive & Discogs artwork fetcher (`front.jpg` sidecar default + optional embedded `CoverFront`).
   - Configurable Lyrion Music Server (LMS) JSON-RPC ping/rescan and path-mapped `#EXTM3U` `.m3u8` playlist export.
 - **Cross-Platform Distribution:**
-  - GitHub Actions CI (`ci.yml`) and multi-OS release pipeline (`release.yml`) for Linux (`.AppImage`, `.flatpak`, `.tar.gz`), macOS (`.dmg`), and Windows (Inno Setup `-setup.exe`, portable `.zip`).
+  - GitHub Actions CI (`ci.yml`) and multi-OS release pipeline (`release.yml`) for Linux (`.AppImage`, `.flatpak`, `.tar.gz`), macOS Universal (`arm64` + `x86_64` `.dmg`, macOS 12+), and Windows (Inno Setup `-setup.exe`, portable `.zip`).

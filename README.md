@@ -33,7 +33,7 @@ See [SPEC.md](SPEC.md) for the full design specification and [CHANGELOG.md](CHAN
 Download the latest prebuilt release from the [GitHub Releases](https://github.com/CountZero-ono/tagdeck/releases) page:
 
 - **Linux:** `.AppImage`, `.flatpak`, or portable `.tar.gz`
-- **macOS (Apple Silicon):** `.dmg`
+- **macOS (Universal — Apple Silicon & Intel, macOS 12+):** `.dmg`
 - **Windows (x64):** Inno Setup installer (`-setup.exe`) or portable `.zip`
 
 Verify downloads against the attached `SHA256SUMS.txt`.
