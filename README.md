@@ -4,78 +4,92 @@
 [![Release](https://github.com/CountZero-ono/tagdeck/actions/workflows/release.yml/badge.svg)](https://github.com/CountZero-ono/tagdeck/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 
-A native, GPU-accelerated, audio-free music library organizer and bulk tag studio for **Linux, macOS, and Windows**.
+**For people who care how their music collection looks, not only how it sounds.**
 
-TagDeck is built for large local and NAS/SMB music archives (100,000+ FLAC/MP3/M4A/Opus tracks) with faithful Swinsian-style multi-pane browsing, header-only in-place tagging, mandatory dry-run previews, and a persistent rollback journal.
+You spent years building your collection: the rips, the box sets, the out-of-print pressings, the bootleg that took three weeks to track down. Then you open your music player and find *"Track 07"*, three spellings of *Shostakovich*, and an opera spread across forty "albums".
 
-## Features
+TagDeck is a quiet, fast workspace for putting it right. It doesn't play music. It looks after the information around your music (names, credits, covers, order) so that every player you use shows your collection the way you see it.
 
-- **Customizable N-Pane Column Browser:** Up to 8 cascading panes across 17 SQLite-indexed dimensions (`Genre`, `Artist`, `Album Artist`, `Composer`, `Conductor`, `Performer`, `Orchestra`, `Work`, `Album`, `Disc Subtitle`, `Grouping`, `Year`, `Catalog Number`, `Label`, `Format`, `Top Folder`, `Audio Spec`) with `Standard` / `Classical` presets, top or side layout, and `Ctrl/Cmd+B` toggle.
-- **100k+ Row Virtualized Track Table:** Smooth GPU-accelerated scrolling, sortable/resizable columns, full `Shift` / `Ctrl` / `Cmd` multi-selection, and Light / Dark / System themes.
-- **`<Keep Various>` Multi-Track Inspector & Hygiene Radar:** Bulk edit tags across arbitrary selections, spot leading/trailing/double whitespace across your library, and clean them safely in one batch.
-- **Header-Only Tagging & In-Place FLAC Padding:** Pure Rust `lofty` + custom RFC 9639 in-place FLAC padding writer (`METADATA_BLOCK_PADDING`) — zero audio decoding, no full-file rewrites over SMB when padding fits.
-- **Dry-Run Preview & LIFO Rollback Journal:** Every bulk tag write, whitespace fix, auto-file move, box set transform, or cloud merge previews exact diffs and collisions before touching disk, and can be rolled back atomically.
-- **Staging Ingest & Atomic Auto-Filer:** Drag folders onto the Sidebar Playlists section (or use the File Picker / non-destructive Watch Folder) to quarantine into `<library_root>/.tagdeck_staging/`, tag cleanly, and auto-file via same-mount atomic `rename()` with Windows-safe filename sanitization, NFC Unicode normalization, and two-step case-only renames.
-- **Classical & Box Set Wizard:** Batch-structure mega box sets (`ALBUM`, `DISCSUBTITLE`, `DISCNUMBER`/`TOTALDISCS`, `GROUPING`) for clean Lyrion Music Server (LMS) Material Skin accordions.
-- **Surgical Cloud Tagging & Cover Art:** MusicBrainz, Discogs, and AcoustID (`fpcalc` auto-discovery with graceful fallback) side-by-side diff-and-merge with classical fields protected as fill-empty-only by default, plus Cover Art Archive / Discogs art fetching (`front.jpg` sidecar or embedded `CoverFront`).
-- **Lyrion Music Server (LMS) Integration:** Configurable JSON-RPC ping & incremental/full rescan, plus atomic `#EXTM3U` `.m3u8` playlist export with `local_library_root` → `server_library_root` POSIX path mapping.
+Free and open source, for **Linux, macOS, and Windows**.
 
-## Architecture
+![TagDeck browsing a 46,000-track collection](docs/screenshots/01-library.png)
 
-- **UI:** Flutter Desktop (`material_ui`, Impeller GPU renderer)
-- **Core Engine:** Pure Rust crate (`rust/tagdeck_core`) bridged via `flutter_rust_bridge`
-- **Index:** Local-SSD SQLite3 + FTS5 (`rusqlite`, never stored on SMB/NAS shares) with SMB-tuned incremental `(path, mtime, size)` scanning
+---
 
-See [SPEC.md](SPEC.md) for the full design specification and [CHANGELOG.md](CHANGELOG.md) for release history.
+## What it feels like
 
-## Installation
+**Browse the way you think.** Narrow your library by genre, then composer, then conductor or ensemble, then work, in side-by-side columns that update as you click. Classical listeners get a layout made for them: composer, work, orchestra, performer. If you've used Swinsian or the old iTunes column browser, you'll feel at home right away.
 
-Download the latest prebuilt release from the [GitHub Releases](https://github.com/CountZero-ono/tagdeck/releases) page:
+![Four-column classical and opera browsing in TagDeck](docs/screenshots/02-classical.png)
 
-- **Linux:** `.AppImage`, `.flatpak`, or portable `.tar.gz`
-- **macOS (Universal — Apple Silicon & Intel, macOS 12+):** `.dmg`
-- **Windows (x64):** Inno Setup installer (`-setup.exe`) or portable `.zip`
+**Fix a hundred albums as easily as one.** Select a whole discography, change the artist name once, and you're done. Fields that differ across your selection stay as they are until you decide otherwise.
 
-Verify downloads against the attached `SHA256SUMS.txt`.
+**Nothing changes until you say so.** Before any edit touches your files, TagDeck shows you a clear before-and-after preview of every track that will change. Changed your mind afterwards? Every batch can be undone, even days later.
 
-## Building from Source
+![Dry-run preview before saving a bulk edit](docs/screenshots/04-preview.png)
 
-### Prerequisites
+**Let the world's music catalogues help.** Look up albums on MusicBrainz and Discogs, or identify a mystery track by its audio fingerprint. You see your version and theirs side by side, and you choose what to keep. Your carefully entered classical credits are protected by default.
 
-- Flutter SDK (stable, Dart 3.14+)
-- Rust toolchain (`rustup`, stable)
-- **Linux:** `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev`
-- **macOS:** Xcode Command Line Tools
-- **Windows:** Visual Studio Build Tools with C++ desktop workload
-- **Optional:** `fpcalc` (Chromaprint) on `PATH` for AcoustID audio fingerprinting
+![Side-by-side catalogue lookup and merge](docs/screenshots/03-catalogue-lookup.png)
 
-### Run & Test
+**Covers that belong.** Find and add proper album art in one step.
+
+**Tame the box sets.** That 60-CD anthology becomes a single tidy album with named discs, instead of sixty strangers in your library.
+
+**A tidy front door for new music.** Drop a fresh download onto TagDeck. It waits in a holding area while you tag it, then files itself neatly into your library, with sensible folder and file names on every system.
+
+**Catches the small stuff.** Stray spaces, double spaces, near-duplicate names: the invisible mess that splits one artist into two. TagDeck finds it in the sidebar and cleans it in one go.
+
+**Big libraries welcome.** Built for collections of 100,000 tracks and more, whether they live on your computer or on a home network drive. Scrolling stays smooth and searching is instant.
+
+**Plays well with your music server.** If you use Lyrion Music Server (formerly Logitech Media Server / Squeezebox), TagDeck can tell it to refresh after you make changes, and export your playlists straight to it.
+
+Works with FLAC, MP3, AAC/ALAC (M4A), and Opus.
+
+---
+
+## Get TagDeck
+
+Download the latest version from the [Releases page](https://github.com/CountZero-ono/tagdeck/releases):
+
+| Your computer | Download |
+|---|---|
+| **Mac** (Apple Silicon or Intel, macOS 12+) | `.dmg` |
+| **Windows** (64-bit) | `-setup.exe` installer, or portable `.zip` |
+| **Linux** | `.AppImage` (easiest), `.flatpak`, or `.tar.gz` |
+
+---
+
+## Why "doesn't play music"?
+
+On purpose. You already have a player you love: a hi-fi streamer, Roon, Lyrion, foobar2000, your phone. TagDeck doesn't try to replace it. It makes sure that whatever you listen through, the right names, the right covers, and the right order show up.
+
+---
+
+## For developers
+
+TagDeck is a Flutter desktop app with a Rust core. Build instructions, architecture notes, and the full design spec are in [SPEC.md](SPEC.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Release history is in [CHANGELOG.md](CHANGELOG.md).
+
+<details>
+<summary>Quick build from source</summary>
+
+**Prerequisites:** Flutter SDK (stable, Dart 3.14+), Rust (`rustup`, stable).
+Linux also needs `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev`; macOS needs Xcode Command Line Tools; Windows needs Visual Studio Build Tools (C++ desktop workload). Optional: `fpcalc` (Chromaprint) on `PATH` for audio fingerprinting.
 
 ```bash
-# Rust core tests & clippy
 cargo test --manifest-path rust/Cargo.toml --workspace
-cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
-
-# Flutter analyze & tests
-flutter pub get
-flutter analyze
-flutter test
-
-# Build native release binary
+flutter pub get && flutter analyze && flutter test
 flutter build linux --release   # or macos / windows
 ```
 
-### Local Linux AppImage Packaging
+Linux AppImage:
 
 ```bash
-flutter build linux --release
 DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.0.0
 ```
 
-## Contributing
-
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+</details>
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Free and open source under the [MIT License](LICENSE).
