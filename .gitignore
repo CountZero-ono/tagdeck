@@ -32,3 +32,7 @@ graphify-out/
 dist/
 .flatpak-builder/
 packaging/flatpak/repo/
+
+# Local agent memory & personal-library screenshot driver
+.antigravity.md
+integration_test/readme_screenshots_test.dart
