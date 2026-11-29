@@ -58,6 +58,10 @@ Download the latest version from the [Releases page](https://github.com/CountZer
 | **Windows** (64-bit) | `-setup.exe` installer, or portable `.zip` |
 | **Linux** | `.AppImage` (easiest), `.flatpak`, or `.tar.gz` |
 
+> **First open on macOS or Windows:** TagDeck is free, MIT-licensed, and built in public via GitHub Actions (with `SHA256SUMS.txt` on every release), without paid Apple or Microsoft signing subscriptions.
+> - **macOS:** Drag `TagDeck.app` to Applications, then open **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr /Applications/TagDeck.app` once in Terminal).
+> - **Windows:** If SmartScreen appears, click **More info → Run anyway** once.
+
 ---
 
 ## Why "doesn't play music"?
