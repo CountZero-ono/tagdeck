@@ -1,0 +1,48 @@
+# Maintainer: CountZero <https://count-zero.org>
+pkgname=tagdeck-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Quiet, fast desktop tag studio and library organizer for large music collections"
+arch=('x86_64')
+url="https://count-zero.org/tagdeck"
+license=('MIT')
+depends=('gtk3' 'libepoxy' 'xz' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2')
+optdepends=(
+  'chromaprint: audio fingerprinting via AcoustID (fpcalc)'
+)
+provides=('tagdeck')
+conflicts=('tagdeck')
+options=('!strip')
+source=(
+  "TagDeck-${pkgver}-linux-x86_64.tar.gz::https://github.com/CountZero-ono/tagdeck/releases/download/v${pkgver}/TagDeck-${pkgver}-linux-x86_64.tar.gz"
+  "LICENSE-${pkgver}::https://raw.githubusercontent.com/CountZero-ono/tagdeck/v${pkgver}/LICENSE"
+  "dev.tagdeck.tagdeck.desktop::https://raw.githubusercontent.com/CountZero-ono/tagdeck/v${pkgver}/packaging/linux/dev.tagdeck.tagdeck.desktop"
+  "dev.tagdeck.tagdeck.svg::https://raw.githubusercontent.com/CountZero-ono/tagdeck/v${pkgver}/packaging/linux/dev.tagdeck.tagdeck.svg"
+  "dev.tagdeck.tagdeck.metainfo.xml::https://raw.githubusercontent.com/CountZero-ono/tagdeck/v${pkgver}/packaging/linux/dev.tagdeck.tagdeck.metainfo.xml"
+)
+noextract=("TagDeck-${pkgver}-linux-x86_64.tar.gz")
+sha256sums=(
+  'c1b61feae9889093cf020d5ee048b08e89fde0aa3ab0781e0dffd2027269791b'
+  'c24c73370fc37ac41dc8a5918353aaf2614d1acec77c13c4db26d7adee62738e'
+  '357d47f73c4d80dc122b99f788079f43dd94752ea9ff9420668eec064ea47437'
+  '4ab75475da42f0ae9d4441fb83074f1a646a16811357e5582b5fc8ec0d7e9df2'
+  '58003170bff15ad22708eb0a28bf96ed7ba31ad5b0d1baf13ae30b24e1c6da3e'
+)
+
+package() {
+  install -dm755 "${pkgdir}/opt/tagdeck"
+  tar -xzf "${srcdir}/TagDeck-${pkgver}-linux-x86_64.tar.gz" -C "${pkgdir}/opt/tagdeck"
+
+  install -dm755 "${pkgdir}/usr/bin"
+  printf '#!/bin/sh\nexec /opt/tagdeck/tagdeck "$@"\n' > "${pkgdir}/usr/bin/tagdeck"
+  chmod 755 "${pkgdir}/usr/bin/tagdeck"
+
+  install -Dm644 "${srcdir}/dev.tagdeck.tagdeck.desktop" \
+    "${pkgdir}/usr/share/applications/dev.tagdeck.tagdeck.desktop"
+  install -Dm644 "${srcdir}/dev.tagdeck.tagdeck.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/dev.tagdeck.tagdeck.svg"
+  install -Dm644 "${srcdir}/dev.tagdeck.tagdeck.metainfo.xml" \
+    "${pkgdir}/usr/share/metainfo/dev.tagdeck.tagdeck.metainfo.xml"
+  install -Dm644 "${srcdir}/LICENSE-${pkgver}" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
