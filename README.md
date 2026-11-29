@@ -54,7 +54,7 @@ Download the latest version from the [Releases page](https://github.com/CountZer
 
 | Your computer | Download |
 |---|---|
-| **Mac** (Apple Silicon or Intel, macOS 12+) | `.dmg` |
+| **Mac** (Apple Silicon or Intel, macOS 12+) | `.dmg`, or `brew install --cask --no-quarantine CountZero-ono/tap/tagdeck` |
 | **Windows** (64-bit) | `-setup.exe` installer, or portable `.zip` |
 | **Linux** | `.AppImage` (easiest), `.flatpak`, or `.tar.gz` |
 
