@@ -156,6 +156,13 @@ jobs:
         with:
           workspaces: rust
 
+      - name: Ensure unzip is available on Windows
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+          }
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
