@@ -275,3 +275,113 @@ fn fast_flac_reader_rejects_corrupt_oversized_block_and_bad_streaminfo() {
     fs::write(&bad_si_path, &bad_si_bytes).unwrap();
     assert!(read_flac_track_fast(&bad_si_path).is_err());
 }
+
+#[test]
+fn mp3_with_corrupt_comm_language_code_saves_cleanly_and_preserves_comment() {
+    let dir = TempDir::new().unwrap();
+    let sample_path = copy_fixture(&dir, "sample.mp3", "sample_src.mp3");
+    let raw = fs::read(&sample_path).unwrap();
+
+    // Strip any existing ID3v2 header so we can prepend a crafted legacy ID3v2.3 tag
+    let audio_start = if raw.len() >= 10 && &raw[..3] == b"ID3" {
+        let size = (((raw[6] as usize) & 0x7f) << 21)
+            | (((raw[7] as usize) & 0x7f) << 14)
+            | (((raw[8] as usize) & 0x7f) << 7)
+            | ((raw[9] as usize) & 0x7f);
+        10 + size
+    } else {
+        0
+    };
+
+    let mut frames = Vec::new();
+    // TPE1 with trailing space
+    let tpe1_body = b"\x00Test Artist ";
+    frames.extend_from_slice(b"TPE1");
+    frames.extend_from_slice(&(tpe1_body.len() as u32).to_be_bytes());
+    frames.extend_from_slice(&[0, 0]);
+    frames.extend_from_slice(tpe1_body);
+
+    // COMM with corrupt 3-byte language [0x00, 0x0d, 0x00] (common in early-2000s taggers)
+    let mut comm_body = Vec::new();
+    comm_body.push(0x00); // Latin-1 encoding
+    comm_body.extend_from_slice(&[0x00, 0x0d, 0x00]); // corrupt language
+    comm_body.push(0x00); // empty short description
+    comm_body.extend_from_slice(b"Legacy comment text");
+    frames.extend_from_slice(b"COMM");
+    frames.extend_from_slice(&(comm_body.len() as u32).to_be_bytes());
+    frames.extend_from_slice(&[0, 0]);
+    frames.extend_from_slice(&comm_body);
+
+    let sz = frames.len();
+    let syncsafe = [
+        ((sz >> 21) & 0x7f) as u8,
+        ((sz >> 14) & 0x7f) as u8,
+        ((sz >> 7) & 0x7f) as u8,
+        (sz & 0x7f) as u8,
+    ];
+
+    let mp3_path = dir.path().join("legacy_comm.mp3");
+    let mut out = Vec::new();
+    out.extend_from_slice(b"ID3");
+    out.extend_from_slice(&[3, 0, 0]); // ID3v2.3.0, flags=0
+    out.extend_from_slice(&syncsafe);
+    out.extend_from_slice(&frames);
+    out.extend_from_slice(&raw[audio_start..]);
+    fs::write(&mp3_path, &out).unwrap();
+
+    let patch = TagPatch {
+        artist: FieldPatch::Set("Test Artist".to_string()),
+        ..TagPatch::default()
+    };
+    write_track_patch(&mp3_path, &patch, &TagWriteOptions::default()).unwrap();
+
+    let (meta, _) = read_track(&mp3_path).unwrap();
+    assert_eq!(meta.artist.as_deref(), Some("Test Artist"));
+    assert_eq!(meta.comment.as_deref(), Some("Legacy comment text"));
+}
+
+#[test]
+fn flac_and_opus_write_and_read_repeated_multivalue_artist_vorbis_tags() {
+    use lofty::file::TaggedFileExt;
+    use lofty::probe::Probe;
+    use lofty::tag::ItemKey;
+
+    let dir = TempDir::new().unwrap();
+    for (fixture, dest) in [("padded.flac", "multi.flac"), ("sample.opus", "multi.opus")] {
+        let path = copy_fixture(&dir, fixture, dest);
+
+        let patch = TagPatch {
+            artist: FieldPatch::Set("Astrud Gilberto; Walter Wanderley".to_string()),
+            album_artist: FieldPatch::Set("Astrud Gilberto & Walter Wanderley".to_string()),
+            ..TagPatch::default()
+        };
+        write_track_patch(&path, &patch, &TagWriteOptions::default()).unwrap();
+
+        // 1. Verify raw file actually contains two discrete ARTIST Vorbis comments
+        let tagged = Probe::open(&path).unwrap().read().unwrap();
+        let primary = tagged.primary_tag().unwrap();
+        let raw_artists: Vec<&str> = primary.get_strings(ItemKey::TrackArtist).collect();
+        assert_eq!(
+            raw_artists,
+            vec!["Astrud Gilberto", "Walter Wanderley"],
+            "expected discrete multi-value ARTIST tags in {dest}"
+        );
+        let raw_album_artists: Vec<&str> = primary.get_strings(ItemKey::AlbumArtist).collect();
+        assert_eq!(
+            raw_album_artists,
+            vec!["Astrud Gilberto & Walter Wanderley"],
+            "ALBUMARTIST must remain a single string in {dest}"
+        );
+
+        // 2. Verify TagDeck reads both back joined with '; '
+        let (meta, _) = read_track(&path).unwrap();
+        assert_eq!(
+            meta.artist.as_deref(),
+            Some("Astrud Gilberto; Walter Wanderley")
+        );
+        assert_eq!(
+            meta.album_artist.as_deref(),
+            Some("Astrud Gilberto & Walter Wanderley")
+        );
+    }
+}

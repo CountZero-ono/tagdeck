@@ -96,25 +96,24 @@ impl LibraryConfig {
 
 pub fn normalize_rel_path_str(rel_path: &str) -> Result<String> {
     let replaced = rel_path.replace('\\', "/");
-    let trimmed = replaced.trim();
-    if trimmed.is_empty() {
+    if replaced.trim().is_empty() {
         return Err(TagDeckError::PathSafety(
             "Relative path cannot be empty".to_string(),
         ));
     }
-    if trimmed.starts_with('/') {
+    if replaced.starts_with('/') {
         return Err(TagDeckError::PathSafety(format!(
             "Absolute path not allowed where relative path expected: '{rel_path}'"
         )));
     }
-    if trimmed.contains('\0') {
+    if replaced.contains('\0') {
         return Err(TagDeckError::PathSafety(
             "NUL byte in path".to_string(),
         ));
     }
 
     let mut segments = Vec::new();
-    for raw_seg in trimmed.split('/') {
+    for raw_seg in replaced.split('/') {
         if raw_seg.is_empty() || raw_seg == "." {
             continue;
         }
@@ -412,4 +411,32 @@ pub fn safe_rename(
         moved: true,
         two_step: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_and_resolve_preserve_leading_and_trailing_spaces_in_segments() {
+        let rel = " Leading Space Artist/Album/01 Track.flac";
+        assert_eq!(normalize_rel_path_str(rel).unwrap(), rel);
+
+        let cfg = LibraryConfig::new("/music");
+        assert_eq!(
+            cfg.resolve_rel_path(rel).unwrap(),
+            PathBuf::from("/music/ Leading Space Artist/Album/01 Track.flac")
+        );
+
+        let trailing = "Artist/Album/01 Track.flac ";
+        assert_eq!(normalize_rel_path_str(trailing).unwrap(), trailing);
+    }
+
+    #[test]
+    fn normalize_still_rejects_empty_whitespace_only_and_absolute_paths() {
+        assert!(normalize_rel_path_str("").is_err());
+        assert!(normalize_rel_path_str("   ").is_err());
+        assert!(normalize_rel_path_str("/abs/path.flac").is_err());
+        assert!(normalize_rel_path_str("../escape.flac").is_err());
+    }
 }

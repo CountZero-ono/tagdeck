@@ -710,6 +710,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 prefixIcon: const Icon(Icons.search, size: 15),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear search',
                         onPressed: () {
                           _searchController.clear();
                           c.setSearchQuery('');
@@ -928,37 +929,48 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
           ),
           if (issue == HygieneIssueKindDto.leadingTrailingWhitespace &&
               c.totalTrackCount > 0) ...[
-            FilledButton.tonal(
-              onPressed: _previewAndCommitTrimWhitespace,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 26),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                textStyle: const TextStyle(fontSize: 11.5),
+            Tooltip(
+              message:
+                  'Preview and trim leading/trailing spaces across all flagged tracks',
+              child: FilledButton.tonal(
+                onPressed: _previewAndCommitTrimWhitespace,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(fontSize: 11.5),
+                ),
+                child: const Text('Trim All Whitespace...'),
               ),
-              child: const Text('Trim All Whitespace...'),
             ),
             const SizedBox(width: 6),
           ] else if (issue == HygieneIssueKindDto.doubleSpaces &&
               c.totalTrackCount > 0) ...[
-            FilledButton.tonal(
-              onPressed: _previewAndCommitFixDoubleSpaces,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 26),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                textStyle: const TextStyle(fontSize: 11.5),
+            Tooltip(
+              message:
+                  'Preview and collapse repeated spaces across all flagged tracks',
+              child: FilledButton.tonal(
+                onPressed: _previewAndCommitFixDoubleSpaces,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(fontSize: 11.5),
+                ),
+                child: const Text('Fix Double Spaces...'),
               ),
-              child: const Text('Fix Double Spaces...'),
             ),
             const SizedBox(width: 6),
           ],
-          TextButton(
-            onPressed: () => c.setViewSource(LibraryViewSource.allTracks),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              textStyle: const TextStyle(fontSize: 11.5),
+          Tooltip(
+            message: 'Return to All Tracks view',
+            child: TextButton(
+              onPressed: () => c.setViewSource(LibraryViewSource.allTracks),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('All Tracks'),
             ),
-            child: const Text('All Tracks'),
           ),
         ],
       ),
@@ -1007,26 +1019,35 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               color: p.textSecondary,
             ),
           ),
-          OutlinedButton.icon(
-            onPressed: c.isIngesting ? null : _pickAndImportToStaging,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              textStyle: const TextStyle(fontSize: 11.5),
+          Tooltip(
+            message:
+                'Copy an album or folder into Staging Quarantine (auto-splits CUE + lossless images)',
+            child: OutlinedButton.icon(
+              onPressed: c.isIngesting ? null : _pickAndImportToStaging,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              icon: const Icon(Icons.drive_folder_upload_outlined, size: 14),
+              label: const Text('Import Folder...'),
             ),
-            icon: const Icon(Icons.drive_folder_upload_outlined, size: 14),
-            label: const Text('Import Folder...'),
           ),
-          OutlinedButton.icon(
-            key: const ValueKey('watch-folder-btn'),
-            onPressed: _openWatchFolderDialog,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              textStyle: const TextStyle(fontSize: 11.5),
+          Tooltip(
+            message: c.stagingWatchFolder == null
+                ? 'Configure automatic staging watch folder'
+                : 'Watch folder: ${c.stagingWatchFolder}',
+            child: OutlinedButton.icon(
+              key: const ValueKey('watch-folder-btn'),
+              onPressed: _openWatchFolderDialog,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              icon: const Icon(Icons.visibility_outlined, size: 14),
+              label: Text(watchName),
             ),
-            icon: const Icon(Icons.visibility_outlined, size: 14),
-            label: Text(watchName),
           ),
           if (c.stagingWatchFolder != null)
             IconButton(
@@ -1036,28 +1057,35 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
               padding: EdgeInsets.zero,
             ),
-          FilledButton.tonal(
-            key: const ValueKey('staging-boxset-btn'),
-            onPressed: targets.isEmpty ? null : _openBoxSetWizard,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              textStyle: const TextStyle(fontSize: 11.5),
+          Tooltip(
+            message: 'Assign disc numbers and subtitles for multi-disc releases',
+            child: FilledButton.tonal(
+              key: const ValueKey('staging-boxset-btn'),
+              onPressed: targets.isEmpty ? null : _openBoxSetWizard,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('Box Set Wizard...'),
             ),
-            child: const Text('Box Set Wizard...'),
           ),
-          FilledButton(
-            key: const ValueKey('staging-autofile-btn'),
-            onPressed: targets.isEmpty ? null : _previewAndCommitAutoFile,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              textStyle: const TextStyle(fontSize: 11.5),
-            ),
-            child: Text(
-              c.selectedTracks.isNotEmpty
-                  ? 'Auto-File Selected (${c.selectedTracks.length})...'
-                  : 'Auto-File All...',
+          Tooltip(
+            message:
+                'Preview moving and renaming tracks into your library folder structure',
+            child: FilledButton(
+              key: const ValueKey('staging-autofile-btn'),
+              onPressed: targets.isEmpty ? null : _previewAndCommitAutoFile,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: Text(
+                c.selectedTracks.isNotEmpty
+                    ? 'Auto-File Selected (${c.selectedTracks.length})...'
+                    : 'Auto-File All...',
+              ),
             ),
           ),
         ],

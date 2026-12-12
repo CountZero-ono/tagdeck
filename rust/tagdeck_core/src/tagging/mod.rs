@@ -99,3 +99,41 @@ pub(crate) fn parse_slash_pair(raw: &str) -> (Option<u32>, Option<u32>) {
         (trimmed.parse::<u32>().ok(), None)
     }
 }
+
+/// Splits a `;`-delimited artist string into individual artist values for
+/// native multi-value Vorbis `ARTIST=` tags (understood by both LMS and Volumio/MPD).
+/// If there is no `;`, returns the single value verbatim so whitespace-trim
+/// rollback remains 100% lossless.
+pub(crate) fn split_multi_artist(raw: &str) -> Vec<String> {
+    if !raw.contains(';') {
+        return vec![raw.to_string()];
+    }
+    let parts: Vec<String> = raw
+        .split(';')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    if parts.is_empty() {
+        vec![raw.to_string()]
+    } else {
+        parts
+    }
+}
+
+/// Joins one or more `ARTIST` tag values for display/indexing in TagDeck.
+pub(crate) fn join_multi_artist<S: AsRef<str>>(values: &[S]) -> Option<String> {
+    if values.is_empty() {
+        None
+    } else if values.len() == 1 {
+        Some(values[0].as_ref().to_string())
+    } else {
+        Some(
+            values
+                .iter()
+                .map(|s| s.as_ref())
+                .collect::<Vec<_>>()
+                .join("; "),
+        )
+    }
+}

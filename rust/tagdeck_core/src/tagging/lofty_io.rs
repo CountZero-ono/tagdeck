@@ -19,9 +19,45 @@ use lofty::TextEncoding;
 use crate::error::{Result, TagDeckError};
 use crate::model::{parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata};
 use crate::tagging::flac_inplace::read_flac_track_fast;
-use crate::tagging::{parse_slash_pair, TagWriteOptions, TagWriteOutcome};
+use crate::tagging::{
+    join_multi_artist, parse_slash_pair, split_multi_artist, TagWriteOptions, TagWriteOutcome,
+};
 
 const ITUNES_MEAN: &str = "com.apple.iTunes";
+
+fn format_error_chain(err: &dyn std::error::Error) -> String {
+    let mut out = err.to_string();
+    let mut source = err.source();
+    while let Some(cause) = source {
+        out.push_str(": ");
+        out.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    out
+}
+
+/// Legacy early-2000s MP3 taggers often wrote non-alphabetic bytes (e.g. NUL/CR)
+/// into the 3-byte ISO-639-2 language field of `COMM` / `USLT` frames. `lofty`
+/// parses those permissively but refuses to serialize them back out unless all
+/// 3 bytes are ASCII letters. Normalize invalid language codes to `XXX`
+/// (ISO-639-2 "unspecified") while preserving the comment/lyrics payload.
+fn sanitize_id3v2_for_write(id3: &mut Id3v2Tag) {
+    let old = std::mem::take(id3);
+    for mut frame in old {
+        match &mut frame {
+            Frame::Comment(c) if c.language.iter().any(|b| !b.is_ascii_alphabetic()) => {
+                c.language = *b"XXX";
+            }
+            Frame::UnsynchronizedText(u)
+                if u.language.iter().any(|b| !b.is_ascii_alphabetic()) =>
+            {
+                u.language = *b"XXX";
+            }
+            _ => {}
+        }
+        let _ = id3.insert(frame);
+    }
+}
 
 pub fn read_track(path: &Path) -> Result<(TrackMetadata, AudioProperties)> {
     if path
@@ -212,13 +248,14 @@ pub fn write_non_flac_patch(
 
             let (remainder, mut tag) = id3.split_tag();
             apply_patch_to_lofty_tag(&mut tag, patch);
-            let merged = remainder.merge_tag(tag);
+            let mut merged = remainder.merge_tag(tag);
+            sanitize_id3v2_for_write(&mut merged);
             mpeg.set_id3v2(merged);
 
             mpeg.save_to_path(path, write_opts).map_err(|e| {
                 TagDeckError::AudioWrite {
                     path: path.to_path_buf(),
-                    message: e.to_string(),
+                    message: format_error_chain(&e),
                 }
             })?;
         }
@@ -265,6 +302,7 @@ pub fn write_non_flac_patch(
             let (remainder, mut tag) = patched_vc.split_tag();
             apply_patch_to_lofty_tag(&mut tag, patch);
             patched_vc = remainder.merge_tag(tag);
+            apply_vorbis_multi_artist(&mut patched_vc, &patch.artist);
             opus.set_vorbis_comments(patched_vc);
 
             opus.save_to_path(path, write_opts).map_err(|e| {
@@ -289,6 +327,7 @@ pub fn write_non_flac_patch(
             let (remainder, mut tag) = patched_vc.split_tag();
             apply_patch_to_lofty_tag(&mut tag, patch);
             patched_vc = remainder.merge_tag(tag);
+            apply_vorbis_multi_artist(&mut patched_vc, &patch.artist);
             vorbis.set_vorbis_comments(patched_vc);
 
             vorbis.save_to_path(path, write_opts).map_err(|e| {
@@ -434,7 +473,7 @@ pub fn write_non_flac_front_cover(
 
     tagged.save_to_path(path, write_opts).map_err(|e| TagDeckError::AudioWrite {
         path: path.to_path_buf(),
-        message: e.to_string(),
+        message: format_error_chain(&e),
     })?;
 
     let bytes_written = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
@@ -556,11 +595,12 @@ fn extract_vorbis_comments_metadata(vc: &VorbisComments) -> TrackMetadata {
         ..TrackMetadata::default()
     };
 
+    let mut artists: Vec<&str> = Vec::new();
     for (raw_k, val) in vc.items() {
         let key = raw_k.to_ascii_uppercase();
         match key.as_str() {
             "TITLE" => meta.title = Some(val.to_string()),
-            "ARTIST" => meta.artist = Some(val.to_string()),
+            "ARTIST" => artists.push(val),
             "ALBUMARTIST" | "ALBUM ARTIST" => meta.album_artist = Some(val.to_string()),
             "ALBUM" => meta.album = Some(val.to_string()),
             "GENRE" => meta.genre = Some(val.to_string()),
@@ -603,6 +643,7 @@ fn extract_vorbis_comments_metadata(vc: &VorbisComments) -> TrackMetadata {
             }
         }
     }
+    meta.artist = join_multi_artist(&artists);
     meta
 }
 
@@ -614,7 +655,8 @@ fn extract_tag_metadata(tag: &Tag) -> TrackMetadata {
     };
 
     meta.title = tag.get_string(ItemKey::TrackTitle).map(str::to_string);
-    meta.artist = tag.get_string(ItemKey::TrackArtist).map(str::to_string);
+    let artists: Vec<&str> = tag.get_strings(ItemKey::TrackArtist).collect();
+    meta.artist = join_multi_artist(&artists);
     meta.album_artist = tag.get_string(ItemKey::AlbumArtist).map(str::to_string);
     meta.album = tag.get_string(ItemKey::AlbumTitle).map(str::to_string);
     meta.genre = tag.get_string(ItemKey::Genre).map(str::to_string);
@@ -847,6 +889,21 @@ fn remove_mp4_freeform(ilst: &mut Ilst, key: &str) {
         }
         _ => true,
     });
+}
+
+fn apply_vorbis_multi_artist(vc: &mut VorbisComments, field: &FieldPatch<String>) {
+    match field {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(val) => {
+            let _ = vc.remove("ARTIST").count();
+            for artist in split_multi_artist(val) {
+                vc.push("ARTIST".to_string(), artist);
+            }
+        }
+        FieldPatch::Clear => {
+            let _ = vc.remove("ARTIST").count();
+        }
+    }
 }
 
 fn apply_vorbis_extra_patch(mut vc: VorbisComments, patch: &TagPatch) -> VorbisComments {

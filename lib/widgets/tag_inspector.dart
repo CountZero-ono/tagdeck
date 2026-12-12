@@ -101,29 +101,41 @@ class _TagInspectorState extends State<TagInspector> {
                     Icon(Icons.auto_fix_high, size: 14, color: p.amber),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
-                        'Whitespace issue in ${draft.tracksWithWhitespaceIssues} track(s)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: p.amber,
-                          fontWeight: FontWeight.w500,
+                      child: Tooltip(
+                        message:
+                            'Whitespace issue in ${draft.tracksWithWhitespaceIssues} track(s)',
+                        child: Text(
+                          'Whitespace issue in ${draft.tracksWithWhitespaceIssues} track(s)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: p.amber,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ),
-                    OutlinedButton(
-                      key: const ValueKey('inspector-fix-selected'),
-                      onPressed: widget.onFixSelectedWhitespace,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 24),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        side: BorderSide(color: p.amberBorder),
-                        foregroundColor: p.amber,
-                        textStyle: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message:
+                          'Preview and trim leading/trailing spaces on ${draft.tracksWithWhitespaceIssues} selected track(s)',
+                      child: OutlinedButton(
+                        key: const ValueKey('inspector-fix-selected'),
+                        onPressed: widget.onFixSelectedWhitespace,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 24),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          side: BorderSide(color: p.amberBorder),
+                          foregroundColor: p.amber,
+                          textStyle: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        child: const Text('Fix Selected'),
                       ),
-                      child: const Text('Fix Selected...'),
                     ),
                   ],
                 ),
@@ -245,34 +257,43 @@ class _TagInspectorState extends State<TagInspector> {
               ),
               const Spacer(),
               if (draft.isDirty)
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      draft.resetAll();
-                      _syncControllersFromDraft(force: true);
-                    });
-                  },
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: const Size(0, 24),
-                    textStyle: const TextStyle(fontSize: 11),
+                Tooltip(
+                  message: 'Discard all unsaved inspector edits',
+                  child: TextButton(
+                    onPressed: () {
+                      setState(() {
+                        draft.resetAll();
+                        _syncControllersFromDraft(force: true);
+                      });
+                    },
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 24),
+                      textStyle: const TextStyle(fontSize: 11),
+                    ),
+                    child: const Text('Reset'),
                   ),
-                  child: const Text('Reset'),
                 ),
             ],
           ),
           const SizedBox(height: 6),
-          FilledButton.icon(
-            onPressed: canSave ? widget.onPreviewAndSave : null,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 30),
-              textStyle: const TextStyle(fontSize: 12),
-            ),
-            icon: const Icon(Icons.preview_outlined, size: 15),
-            label: Text(
-              draft.isDirty
-                  ? 'Preview & Save (${draft.dirtyFieldCount}) • Ctrl+S'
-                  : 'Preview & Save (Ctrl+S)',
+          Tooltip(
+            message:
+                'Preview tag changes in a dry run before writing to disk (Ctrl+S)',
+            child: FilledButton.icon(
+              onPressed: canSave ? widget.onPreviewAndSave : null,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 30),
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              icon: const Icon(Icons.preview_outlined, size: 15),
+              label: Text(
+                draft.isDirty
+                    ? 'Preview & Save (${draft.dirtyFieldCount}) • Ctrl+S'
+                    : 'Preview & Save (Ctrl+S)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],
@@ -309,14 +330,20 @@ class _TagInspectorState extends State<TagInspector> {
           Row(
             children: [
               Flexible(
-                child: Text(
-                  key.displayLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: edited ? FontWeight.w600 : FontWeight.w500,
-                    color: edited ? p.accentText : p.textMuted,
+                child: Tooltip(
+                  message: key == TagFieldKey.artist
+                      ? 'Artist — separate multiple artists with "; " (saved as multi-value ARTIST tags for LMS & Volumio)'
+                      : key.displayLabel,
+                  waitDuration: const Duration(milliseconds: 400),
+                  child: Text(
+                    key.displayLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: edited ? FontWeight.w600 : FontWeight.w500,
+                      color: edited ? p.accentText : p.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -333,58 +360,67 @@ class _TagInspectorState extends State<TagInspector> {
               ],
               const Spacer(),
               if (dirtySpaces)
-                InkWell(
-                  key: ValueKey('inspector-fix-${key.name}'),
-                  onTap: () {
-                    setState(() {
-                      draft.fixFieldWhitespace(key);
-                      _controllers[key]!.text = draft.displayText(key);
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      'Fix',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: p.amber,
+                Tooltip(
+                  message: 'Trim leading/trailing spaces in ${key.displayLabel}',
+                  child: InkWell(
+                    key: ValueKey('inspector-fix-${key.name}'),
+                    onTap: () {
+                      setState(() {
+                        draft.fixFieldWhitespace(key);
+                        _controllers[key]!.text = draft.displayText(key);
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Fix',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.amber,
+                        ),
                       ),
                     ),
                   ),
                 ),
               if (edited)
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      draft.resetField(key);
-                      _controllers[key]!.text = draft.displayText(key);
-                    });
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Text(
-                      'Undo',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: p.textMuted,
+                Tooltip(
+                  message: 'Revert ${key.displayLabel} to its saved value',
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        draft.resetField(key);
+                        _controllers[key]!.text = draft.displayText(key);
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Text(
+                        'Undo',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: p.textMuted,
+                        ),
                       ),
                     ),
                   ),
                 ),
               if (!cleared &&
                   (init.kind != TriStateKind.empty || edited))
-                InkWell(
-                  onTap: () {
-                    setState(() {
-                      draft.clearField(key);
-                      _controllers[key]!.text = '';
-                    });
-                  },
-                  child: Icon(
-                    Icons.clear,
-                    size: 13,
-                    color: p.textFaint,
+                Tooltip(
+                  message: 'Mark ${key.displayLabel} to be cleared',
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        draft.clearField(key);
+                        _controllers[key]!.text = '';
+                      });
+                    },
+                    child: Icon(
+                      Icons.clear,
+                      size: 13,
+                      color: p.textFaint,
+                    ),
                   ),
                 ),
             ],

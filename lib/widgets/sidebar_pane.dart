@@ -98,16 +98,23 @@ class _SidebarPaneState extends State<SidebarPane> {
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: widget.onOpenFolder,
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 30),
-                        side: BorderSide(color: p.borderStrong),
-                        textStyle: const TextStyle(fontSize: 12),
+                    child: Tooltip(
+                      message: 'Open a local music library folder',
+                      child: OutlinedButton.icon(
+                        onPressed: widget.onOpenFolder,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
+                          side: BorderSide(color: p.borderStrong),
+                          textStyle: const TextStyle(fontSize: 12),
+                        ),
+                        icon: const Icon(Icons.folder_open, size: 15),
+                        label: const Text(
+                          'Open',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      icon: const Icon(Icons.folder_open, size: 15),
-                      label: const Text('Open'),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -598,14 +605,18 @@ class _SidebarItem extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: selected ? p.textOnSelectedChip : p.textSecondary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              child: Tooltip(
+                message: label,
+                waitDuration: const Duration(milliseconds: 500),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: selected ? p.textOnSelectedChip : p.textSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ),
             ),
@@ -661,13 +672,17 @@ class _PlaylistRow extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(
-                playlist.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: selected ? p.textOnSelectedChip : p.textSecondary,
+              child: Tooltip(
+                message: playlist.name,
+                waitDuration: const Duration(milliseconds: 500),
+                child: Text(
+                  playlist.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: selected ? p.textOnSelectedChip : p.textSecondary,
+                  ),
                 ),
               ),
             ),
@@ -772,14 +787,18 @@ class _AlertRow extends StatelessWidget {
             ),
             const SizedBox(width: 7),
             Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: selected ? p.textOnSelectedChip : p.textSecondary,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              child: Tooltip(
+                message: label,
+                waitDuration: const Duration(milliseconds: 500),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: selected ? p.textOnSelectedChip : p.textSecondary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ),
             ),

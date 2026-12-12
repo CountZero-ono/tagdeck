@@ -245,14 +245,17 @@ class ColumnBrowser extends StatelessWidget {
           ),
           if (hasActiveFilters) ...[
             const SizedBox(width: 4),
-            TextButton(
-              onPressed: controller.clearAllBrowserFilters,
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                minimumSize: const Size(0, 22),
-                textStyle: const TextStyle(fontSize: 11),
+            Tooltip(
+              message: 'Clear all active column browser filters',
+              child: TextButton(
+                onPressed: controller.clearAllBrowserFilters,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(0, 22),
+                  textStyle: const TextStyle(fontSize: 11),
+                ),
+                child: const Text('Clear Filters'),
               ),
-              child: const Text('Clear Filters'),
             ),
           ],
           IconButton(

@@ -9,7 +9,9 @@ use crate::error::{Result, TagDeckError};
 use crate::model::{
     parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata,
 };
-use crate::tagging::{parse_slash_pair, TagWriteOptions, TagWriteOutcome};
+use crate::tagging::{
+    join_multi_artist, parse_slash_pair, split_multi_artist, TagWriteOptions, TagWriteOutcome,
+};
 
 const BLOCK_STREAMINFO: u8 = 0;
 const BLOCK_PADDING: u8 = 1;
@@ -229,11 +231,12 @@ fn vorbis_comments_to_metadata(
         ..TrackMetadata::default()
     };
 
+    let mut artists: Vec<String> = Vec::new();
     for (key_raw, val) in comments {
         let key = key_raw.to_ascii_uppercase();
         match key.as_str() {
             "TITLE" => meta.title = Some(val),
-            "ARTIST" => meta.artist = Some(val),
+            "ARTIST" => artists.push(val),
             "ALBUMARTIST" | "ALBUM ARTIST" => meta.album_artist = Some(val),
             "ALBUM" => meta.album = Some(val),
             "GENRE" => meta.genre = Some(val),
@@ -273,6 +276,7 @@ fn vorbis_comments_to_metadata(
             }
         }
     }
+    meta.artist = join_multi_artist(&artists);
 
     meta
 }
@@ -795,7 +799,7 @@ fn apply_patch_to_vorbis_comments(
     let mut comments = existing.to_vec();
 
     apply_str_field(&mut comments, &["TITLE"], &patch.title);
-    apply_str_field(&mut comments, &["ARTIST"], &patch.artist);
+    apply_multi_artist_field(&mut comments, &patch.artist);
     apply_str_field(&mut comments, &["ALBUMARTIST", "ALBUM ARTIST"], &patch.album_artist);
     apply_str_field(&mut comments, &["ALBUM"], &patch.album);
     apply_str_field(&mut comments, &["GENRE"], &patch.genre);
@@ -874,6 +878,19 @@ fn apply_patch_to_vorbis_comments(
     }
 
     comments
+}
+
+fn apply_multi_artist_field(comments: &mut Vec<(String, String)>, field: &FieldPatch<String>) {
+    match field {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(val) => {
+            remove_vorbis_keys(comments, &["ARTIST"]);
+            for artist in split_multi_artist(val) {
+                comments.push(("ARTIST".to_string(), artist));
+            }
+        }
+        FieldPatch::Clear => remove_vorbis_keys(comments, &["ARTIST"]),
+    }
 }
 
 fn apply_str_field(
