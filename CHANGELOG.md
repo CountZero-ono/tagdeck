@@ -2,6 +2,25 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.1.0] - 2026-12-12
+
+### Added
+- **Volumio Integration (v3 & v4):**
+  - Native Volumio connection testing (`getSystemInfo` + `collectionstats`), incremental library refresh (`updateDb`), and full rescan (`rescanDb`) over Engine.IO v3 with automatic v4 fallback.
+  - Optional non-blocking auto-update after committing tag edits or file moves.
+  - Atomic Volumio `.json` playlist export (alongside `.m3u8`) from both the sidebar and toolbar.
+- **Automatic CUE + Lossless Image Splitting on Staging Ingest:**
+  - Pure-Rust CUE sheet parser (UTF-8 BOM + Windows-1252 fallback, MSF frame math, EAC `.wav`→`.flac`/`.wv`/`.ape`/`.tta`/`.m4a` mismatch resolution).
+  - Automatic lossless splitting via `ffmpeg` into individual tagged FLAC tracks in Staging Quarantine with `front.jpg` cover carryover, multi-disc subfolder preservation, and watch-folder deduplication.
+  - Configurable `ffmpeg` path in Integrations & Server Settings (with automatic `PATH` discovery).
+- **Native Multi-Value `ARTIST` Support:**
+  - Separate multiple artists with `; ` in the Inspector to write standard repeated `ARTIST=` Vorbis tags in FLAC, Opus, and Ogg files (natively indexed under each artist by both Lyrion Music Server and Volumio/MPD), while keeping `ALBUMARTIST` as a single string.
+
+### Fixed
+- Preserved leading and trailing spaces in real folder/file paths during relative path resolution so folders starting with a space are no longer skipped as missing.
+- Normalized corrupt non-letter 3-byte language codes on legacy MP3 `COMM`/`USLT` frames to `XXX` before saving, and surfaced full error chains on audio write failures.
+- Added hover tooltips across Inspector buttons, truncated field labels, hygiene/staging banners, sidebar rows, and browser filter controls, and fixed right-edge clipping of the Inspector's `Fix Selected` button.
+
 ## [1.0.0] - 2026-11-26
 
 ### Added

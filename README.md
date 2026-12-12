@@ -36,13 +36,13 @@ Free and open source, for **Linux, macOS, and Windows**.
 
 **Tame the box sets.** That 60-CD anthology becomes a single tidy album with named discs, instead of sixty strangers in your library.
 
-**A tidy front door for new music.** Drop a fresh download onto TagDeck. It waits in a holding area while you tag it, then files itself neatly into your library, with sensible folder and file names on every system.
+**A tidy front door for new music.** Drop a fresh download onto TagDeck—even a single-file EAC rip with a `.cue` sheet (FLAC, WavPack, APE, TTA, or ALAC). It automatically splits `.cue` album images into lossless tagged FLAC tracks in a holding area while you review them, then files everything neatly into your library with sensible folder and file names on every system.
 
 **Catches the small stuff.** Stray spaces, double spaces, near-duplicate names: the invisible mess that splits one artist into two. TagDeck finds it in the sidebar and cleans it in one go.
 
 **Big libraries welcome.** Built for collections of 100,000 tracks and more, whether they live on your computer or on a home network drive. Scrolling stays smooth and searching is instant.
 
-**Plays well with your music server.** If you use Lyrion Music Server (formerly Logitech Media Server / Squeezebox), TagDeck can tell it to refresh after you make changes, and export your playlists straight to it.
+**Plays well with your music server.** Whether you run **Lyrion Music Server** (formerly Logitech Media Server / Squeezebox) or **Volumio** (v3 & v4), TagDeck can test the connection, trigger library refreshes automatically after edits, export native `.m3u8` and Volumio `.json` playlists, and write standard multi-value `ARTIST=` tags (`;` separated) that both servers index cleanly.
 
 Works with FLAC, MP3, AAC/ALAC (M4A), and Opus.
 
@@ -78,7 +78,7 @@ TagDeck is a Flutter desktop app with a Rust core. Build instructions, architect
 <summary>Quick build from source</summary>
 
 **Prerequisites:** Flutter SDK (stable, Dart 3.14+), Rust (`rustup`, stable).
-Linux also needs `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev`; macOS needs Xcode Command Line Tools; Windows needs Visual Studio Build Tools (C++ desktop workload). Optional: `fpcalc` (Chromaprint) on `PATH` for audio fingerprinting.
+Linux also needs `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev`; macOS needs Xcode Command Line Tools; Windows needs Visual Studio Build Tools (C++ desktop workload). Optional: `fpcalc` (Chromaprint) on `PATH` for audio fingerprinting, and `ffmpeg` for automatic CUE + lossless album splitting.
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml --workspace
@@ -89,7 +89,7 @@ flutter build linux --release   # or macos / windows
 Linux AppImage:
 
 ```bash
-DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.0.0
+DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.1.0
 ```
 
 </details>

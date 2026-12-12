@@ -51,6 +51,12 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.1.0" date="2026-12-12">
+      <url type="details">https://github.com/CountZero-ono/tagdeck/releases/tag/v1.1.0</url>
+      <description>
+        <p>Adds Volumio (v3/v4) integration and JSON playlist export, automatic lossless CUE sheet splitting via ffmpeg, native multi-value ARTIST Vorbis tags, legacy MP3 COMM language sanitization, and UI tooltip/layout polish.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-11-26">
       <url type="details">https://github.com/CountZero-ono/tagdeck/releases/tag/v1.0.0</url>
       <description>

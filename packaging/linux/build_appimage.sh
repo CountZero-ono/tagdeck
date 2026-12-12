@@ -6,15 +6,15 @@ set -euo pipefail
 # Usage:
 #   packaging/linux/build_appimage.sh \
 #     [--bundle build/linux/x64/release/bundle] \
-#     [--output dist/TagDeck-1.0.0-linux-x86_64.AppImage] \
-#     [--version 1.0.0] \
+#     [--output dist/TagDeck-1.1.0-linux-x86_64.AppImage] \
+#     [--version 1.1.0] \
 #     [--arch x86_64]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
 BUNDLE_DIR="${REPO_ROOT}/build/linux/x64/release/bundle"
-VERSION="1.0.0"
+VERSION="1.1.0"
 ARCH="$(uname -m)"
 OUTPUT=""
 

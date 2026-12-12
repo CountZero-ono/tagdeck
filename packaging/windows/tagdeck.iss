@@ -1,9 +1,9 @@
 ; Inno Setup 6 installer script for TagDeck (Windows x64)
 ; Build from repo root:
-;   ISCC /DMyAppVersion=1.0.0 packaging\windows\tagdeck.iss
+;   ISCC /DMyAppVersion=1.1.0 packaging\windows\tagdeck.iss
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 
 #define MyAppName "TagDeck"
