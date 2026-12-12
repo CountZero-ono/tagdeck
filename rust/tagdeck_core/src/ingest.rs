@@ -5,6 +5,8 @@ use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 use walkdir::WalkDir;
 
+use crate::cue::{parse_cue_file, resolve_cue_audio_file, CueSheet};
+use crate::cue_split::{carry_over_cover_art, detect_ffmpeg, split_cue_entry_to_dir};
 use crate::db::{LibraryDb, UpsertTrackInput};
 use crate::error::{Result, TagDeckError};
 use crate::path_engine::{normalize_nfc, sanitize_component, LibraryConfig, SanitizeOptions};
@@ -27,11 +29,28 @@ pub struct IngestReport {
     pub errors: Vec<IngestError>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct IngestOptions {
+    pub ffmpeg_path: Option<String>,
+}
+
 struct PendingIngestFile {
     source_abs: PathBuf,
     target_rel_segments: Vec<String>,
     file_size: u64,
     mtime_secs: i64,
+}
+
+struct PendingCueJob {
+    cue_path: PathBuf,
+    cue_size: u64,
+    cue_mtime: i64,
+    image_path: PathBuf,
+    image_size: u64,
+    image_mtime: i64,
+    sheet: CueSheet,
+    entry_idx: usize,
+    target_dir_segments: Vec<String>,
 }
 
 /// Ensures `source` neither resides inside `library_root` (preventing self-ingest /
@@ -67,6 +86,22 @@ pub fn ingest_paths_to_staging(
     source_paths: &[PathBuf],
     playlist_name: Option<&str>,
 ) -> Result<IngestReport> {
+    ingest_paths_to_staging_with_options(
+        db,
+        config,
+        source_paths,
+        playlist_name,
+        &IngestOptions::default(),
+    )
+}
+
+pub fn ingest_paths_to_staging_with_options(
+    db: &mut LibraryDb,
+    config: &LibraryConfig,
+    source_paths: &[PathBuf],
+    playlist_name: Option<&str>,
+    options: &IngestOptions,
+) -> Result<IngestReport> {
     if source_paths.is_empty() {
         return Err(TagDeckError::InvalidConfig(
             "No source paths provided for staging ingest".to_string(),
@@ -85,15 +120,52 @@ pub fn ingest_paths_to_staging(
 
     let dir_count = source_paths.iter().filter(|p| p.is_dir()).count();
     let multi_source_dirs = dir_count > 1 || (dir_count >= 1 && source_paths.len() > 1);
-    let mut collected = collect_audio_candidates(source_paths, multi_source_dirs);
+
+    let (mut cue_jobs, handled_by_cue, mut pre_errors) =
+        collect_cue_jobs(source_paths, multi_source_dirs);
+
+    let mut collected = collect_audio_candidates(source_paths, multi_source_dirs, &handled_by_cue);
     collected.sort_by(|a, b| a.target_rel_segments.cmp(&b.target_rel_segments));
 
-    if collected.is_empty() {
-        return Ok(IngestReport::default());
+    let ffmpeg_bin = if !cue_jobs.is_empty() {
+        let ff = detect_ffmpeg(options.ffmpeg_path.as_deref());
+        if let (true, Some(bin)) = (ff.available, ff.resolved_path) {
+            Some(bin)
+        } else if collected.is_empty() {
+            return Err(TagDeckError::ExternalTool(ff.message));
+        } else {
+            for job in &cue_jobs {
+                pre_errors.push(IngestError {
+                    source_path: job.cue_path.to_string_lossy().into_owned(),
+                    message: ff.message.clone(),
+                });
+            }
+            cue_jobs.clear();
+            None
+        }
+    } else {
+        None
+    };
+
+    if collected.is_empty() && cue_jobs.is_empty() {
+        return Ok(IngestReport {
+            errors: pre_errors,
+            ..IngestReport::default()
+        });
     }
 
-    let resolved_name = resolve_playlist_name(source_paths, playlist_name);
-    ingest_collected_batch(db, config, &collected, &resolved_name, 0, false)
+    let resolved_name = resolve_playlist_name(source_paths, playlist_name, &cue_jobs);
+    ingest_collected_batch(
+        db,
+        config,
+        &collected,
+        &cue_jobs,
+        ffmpeg_bin.as_deref(),
+        &resolved_name,
+        0,
+        false,
+        pre_errors,
+    )
 }
 
 /// Scans an external staging watch folder, copying only unseen or modified audio files
@@ -104,6 +176,15 @@ pub fn scan_watch_folder_to_staging(
     config: &LibraryConfig,
     watch_dir: &Path,
 ) -> Result<IngestReport> {
+    scan_watch_folder_to_staging_with_options(db, config, watch_dir, &IngestOptions::default())
+}
+
+pub fn scan_watch_folder_to_staging_with_options(
+    db: &mut LibraryDb,
+    config: &LibraryConfig,
+    watch_dir: &Path,
+    options: &IngestOptions,
+) -> Result<IngestReport> {
     if !watch_dir.is_dir() {
         return Err(TagDeckError::InvalidConfig(format!(
             "Watch folder does not exist or is not a directory: {}",
@@ -112,7 +193,10 @@ pub fn scan_watch_folder_to_staging(
     }
     reject_overlapping_root(watch_dir, &config.local_library_root)?;
 
-    let mut all_candidates = collect_audio_candidates(&[watch_dir.to_path_buf()], false);
+    let src_slice = [watch_dir.to_path_buf()];
+    let (cue_jobs, handled_by_cue, mut pre_errors) = collect_cue_jobs(&src_slice, false);
+
+    let mut all_candidates = collect_audio_candidates(&src_slice, false, &handled_by_cue);
     all_candidates.sort_by(|a, b| a.target_rel_segments.cmp(&b.target_rel_segments));
 
     let mut unseen = Vec::new();
@@ -127,20 +211,214 @@ pub fn scan_watch_folder_to_staging(
         }
     }
 
-    if unseen.is_empty() {
+    let mut unseen_cue_jobs = Vec::new();
+    for job in cue_jobs {
+        let cue_str = job.cue_path.to_string_lossy();
+        let img_str = job.image_path.to_string_lossy();
+        let cue_seen = db.is_watch_file_imported(&cue_str, job.cue_size, job.cue_mtime)?;
+        let img_seen = db.is_watch_file_imported(&img_str, job.image_size, job.image_mtime)?;
+        if cue_seen && img_seen {
+            skipped_count += 1;
+        } else {
+            unseen_cue_jobs.push(job);
+        }
+    }
+
+    let ffmpeg_bin = if !unseen_cue_jobs.is_empty() {
+        let ff = detect_ffmpeg(options.ffmpeg_path.as_deref());
+        if let (true, Some(bin)) = (ff.available, ff.resolved_path) {
+            Some(bin)
+        } else if unseen.is_empty() {
+            return Err(TagDeckError::ExternalTool(ff.message));
+        } else {
+            for job in &unseen_cue_jobs {
+                pre_errors.push(IngestError {
+                    source_path: job.cue_path.to_string_lossy().into_owned(),
+                    message: ff.message.clone(),
+                });
+            }
+            unseen_cue_jobs.clear();
+            None
+        }
+    } else {
+        None
+    };
+
+    if unseen.is_empty() && unseen_cue_jobs.is_empty() {
         return Ok(IngestReport {
             skipped_count,
+            errors: pre_errors,
             ..IngestReport::default()
         });
     }
 
-    let playlist_name = infer_watch_playlist_name(&unseen);
-    ingest_collected_batch(db, config, &unseen, &playlist_name, skipped_count, true)
+    let playlist_name = infer_watch_playlist_name(&unseen, &unseen_cue_jobs);
+    ingest_collected_batch(
+        db,
+        config,
+        &unseen,
+        &unseen_cue_jobs,
+        ffmpeg_bin.as_deref(),
+        &playlist_name,
+        skipped_count,
+        true,
+        pre_errors,
+    )
+}
+
+fn collect_cue_jobs(
+    source_paths: &[PathBuf],
+    prefix_with_root_dir: bool,
+) -> (Vec<PendingCueJob>, HashSet<PathBuf>, Vec<IngestError>) {
+    let mut jobs = Vec::new();
+    let mut handled_by_cue = HashSet::new();
+    let mut errors = Vec::new();
+    let mut seen_cues = HashSet::new();
+    let opts = SanitizeOptions::default();
+
+    let mut discovered_cues: Vec<(PathBuf, Vec<String>)> = Vec::new();
+
+    for src in source_paths {
+        if src.is_file() {
+            let is_cue = src
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("cue"));
+            if is_cue {
+                let canon = fs::canonicalize(src).unwrap_or_else(|_| src.to_path_buf());
+                if seen_cues.insert(canon) {
+                    discovered_cues.push((src.to_path_buf(), Vec::new()));
+                }
+            }
+        } else if src.is_dir() {
+            let root_prefix = if prefix_with_root_dir {
+                src.file_name()
+                    .and_then(|n| n.to_str())
+                    .map(|s| sanitize_component(s, &opts))
+            } else {
+                None
+            };
+
+            let walker = WalkDir::new(src)
+                .follow_links(false)
+                .into_iter()
+                .filter_entry(|entry| {
+                    if entry.depth() == 0 {
+                        return true;
+                    }
+                    let name = entry.file_name().to_string_lossy();
+                    !name.starts_with('.')
+                });
+
+            for entry in walker.flatten() {
+                if !entry.file_type().is_file() {
+                    continue;
+                }
+                let path = entry.path();
+                let is_cue = path
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| e.eq_ignore_ascii_case("cue"));
+                if !is_cue {
+                    continue;
+                }
+                let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+                if !seen_cues.insert(canon) {
+                    continue;
+                }
+
+                let mut segs = Vec::new();
+                if let Some(ref rp) = root_prefix {
+                    segs.push(rp.clone());
+                }
+                if let Ok(rel) = path.strip_prefix(src) {
+                    if let Some(rel_parent) = rel.parent() {
+                        for comp in rel_parent.components() {
+                            if let Component::Normal(os) = comp {
+                                if let Some(raw) = os.to_str() {
+                                    segs.push(sanitize_component(raw, &opts));
+                                }
+                            }
+                        }
+                    }
+                }
+                discovered_cues.push((path.to_path_buf(), segs));
+            }
+        }
+    }
+
+    discovered_cues.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+
+    for (cue_path, target_dir_segments) in discovered_cues {
+        let Ok(cue_meta) = fs::metadata(&cue_path) else {
+            continue;
+        };
+        let (cue_size, cue_mtime, _) = stat_tuple(&cue_meta);
+
+        let sheet = match parse_cue_file(&cue_path) {
+            Ok(s) => s,
+            Err(err) => {
+                errors.push(IngestError {
+                    source_path: cue_path.to_string_lossy().into_owned(),
+                    message: err.to_string(),
+                });
+                continue;
+            }
+        };
+
+        let total_entries = sheet.files.len();
+        for (entry_idx, entry) in sheet.files.iter().enumerate() {
+            let Some(image_path) =
+                resolve_cue_audio_file(&cue_path, &entry.filename, total_entries)
+            else {
+                errors.push(IngestError {
+                    source_path: cue_path.to_string_lossy().into_owned(),
+                    message: format!(
+                        "CUE companion audio file not found for '{}'",
+                        entry.filename
+                    ),
+                });
+                continue;
+            };
+
+            let natively_supported = image_path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(is_supported_audio_extension);
+            let needs_split = entry.tracks.len() >= 2 || !natively_supported;
+            if !needs_split {
+                continue;
+            }
+
+            let Ok(img_meta) = fs::metadata(&image_path) else {
+                continue;
+            };
+            let (image_size, image_mtime, _) = stat_tuple(&img_meta);
+            let img_canon =
+                fs::canonicalize(&image_path).unwrap_or_else(|_| image_path.clone());
+            handled_by_cue.insert(img_canon);
+
+            jobs.push(PendingCueJob {
+                cue_path: cue_path.clone(),
+                cue_size,
+                cue_mtime,
+                image_path,
+                image_size,
+                image_mtime,
+                sheet: sheet.clone(),
+                entry_idx,
+                target_dir_segments: target_dir_segments.clone(),
+            });
+        }
+    }
+
+    (jobs, handled_by_cue, errors)
 }
 
 fn collect_audio_candidates(
     source_paths: &[PathBuf],
     prefix_with_root_dir: bool,
+    handled_by_cue: &HashSet<PathBuf>,
 ) -> Vec<PendingIngestFile> {
     let mut collected = Vec::new();
     let opts = SanitizeOptions::default();
@@ -152,6 +430,10 @@ fn collect_audio_candidates(
                 .and_then(|e| e.to_str())
                 .is_some_and(is_supported_audio_extension);
             if !ext_ok {
+                continue;
+            }
+            let canon = fs::canonicalize(src).unwrap_or_else(|_| src.to_path_buf());
+            if handled_by_cue.contains(&canon) {
                 continue;
             }
             if let Ok(meta) = fs::metadata(src) {
@@ -195,6 +477,10 @@ fn collect_audio_candidates(
                     .and_then(|e| e.to_str())
                     .is_some_and(is_supported_audio_extension);
                 if !ext_ok {
+                    continue;
+                }
+                let canon = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+                if handled_by_cue.contains(&canon) {
                     continue;
                 }
                 let meta = match entry.metadata() {
@@ -261,7 +547,11 @@ fn sanitize_audio_filename(raw_name: &str, opts: &SanitizeOptions) -> String {
     }
 }
 
-fn resolve_playlist_name(source_paths: &[PathBuf], explicit_name: Option<&str>) -> String {
+fn resolve_playlist_name(
+    source_paths: &[PathBuf],
+    explicit_name: Option<&str>,
+    cue_jobs: &[PendingCueJob],
+) -> String {
     if let Some(name) = explicit_name.map(str::trim).filter(|s| !s.is_empty()) {
         return normalize_nfc(name);
     }
@@ -275,11 +565,22 @@ fn resolve_playlist_name(source_paths: &[PathBuf], explicit_name: Option<&str>) 
             return normalize_nfc(base);
         }
     }
+    if source_paths.len() == 1 && cue_jobs.len() == 1 {
+        if let Some(title) = cue_jobs[0]
+            .sheet
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return normalize_nfc(title);
+        }
+    }
     "Untitled Playlist".to_string()
 }
 
-fn infer_watch_playlist_name(items: &[PendingIngestFile]) -> String {
-    let top_folders: BTreeSet<&str> = items
+fn infer_watch_playlist_name(items: &[PendingIngestFile], cue_jobs: &[PendingCueJob]) -> String {
+    let mut top_folders: BTreeSet<&str> = items
         .iter()
         .filter_map(|item| {
             if item.target_rel_segments.len() > 1 {
@@ -289,8 +590,22 @@ fn infer_watch_playlist_name(items: &[PendingIngestFile]) -> String {
             }
         })
         .collect();
+    for job in cue_jobs {
+        if let Some(first) = job.target_dir_segments.first() {
+            top_folders.insert(first.as_str());
+        }
+    }
     if top_folders.len() == 1 {
         top_folders.into_iter().next().unwrap().to_string()
+    } else if items.is_empty() && cue_jobs.len() == 1 {
+        cue_jobs[0]
+            .sheet
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(normalize_nfc)
+            .unwrap_or_else(|| "Watch Import".to_string())
     } else {
         "Watch Import".to_string()
     }
@@ -366,21 +681,24 @@ fn copy_file_atomic(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn ingest_collected_batch(
     db: &mut LibraryDb,
     config: &LibraryConfig,
     items: &[PendingIngestFile],
+    cue_jobs: &[PendingCueJob],
+    ffmpeg_bin: Option<&str>,
     playlist_name: &str,
     skipped_count: usize,
     mark_watch_imported: bool,
+    mut errors: Vec<IngestError>,
 ) -> Result<IngestReport> {
     let batch_dir = allocate_unique_batch_dir(&config.staging_root(), playlist_name)?;
     let staging_rel_dir = config.to_rel_path(&batch_dir)?;
 
     let mut claimed_paths = HashSet::new();
-    let mut imported_ids = Vec::with_capacity(items.len());
-    let mut watch_records = Vec::with_capacity(items.len());
-    let mut errors = Vec::new();
+    let mut imported_ids = Vec::with_capacity(items.len() + cue_jobs.len() * 8);
+    let mut watch_records = Vec::with_capacity(items.len() + cue_jobs.len() * 2);
 
     for item in items {
         let mut desired = batch_dir.clone();
@@ -427,7 +745,74 @@ fn ingest_collected_batch(
         }
     }
 
+    if let Some(bin) = ffmpeg_bin {
+        for job in cue_jobs {
+            let mut target_dir = batch_dir.clone();
+            for seg in &job.target_dir_segments {
+                target_dir.push(seg);
+            }
+
+            let split_res = (|| -> Result<Vec<i64>> {
+                let outputs = split_cue_entry_to_dir(
+                    &job.sheet,
+                    &job.sheet.files[job.entry_idx],
+                    &job.image_path,
+                    &target_dir,
+                    bin,
+                )?;
+                if let Some(src_dir) = job.cue_path.parent() {
+                    let _ = carry_over_cover_art(src_dir, &target_dir);
+                }
+                let mut track_ids = Vec::with_capacity(outputs.len());
+                for flac_path in outputs {
+                    claimed_paths.insert(flac_path.clone());
+                    let (metadata, properties) = read_track(&flac_path)?;
+                    let fs_meta = fs::metadata(&flac_path)?;
+                    let (file_size, mtime_secs, mtime_nanos) = stat_tuple(&fs_meta);
+                    let rel_path = config.to_rel_path(&flac_path)?;
+                    let track_id = db.upsert_track(&UpsertTrackInput {
+                        rel_path,
+                        file_size,
+                        mtime_secs,
+                        mtime_nanos,
+                        in_staging: true,
+                        metadata,
+                        properties,
+                    })?;
+                    track_ids.push(track_id);
+                }
+                Ok(track_ids)
+            })();
+
+            match split_res {
+                Ok(track_ids) => {
+                    let any_imported = !track_ids.is_empty();
+                    imported_ids.extend(track_ids);
+                    if mark_watch_imported && any_imported {
+                        watch_records.push((
+                            job.cue_path.to_string_lossy().into_owned(),
+                            job.cue_size,
+                            job.cue_mtime,
+                        ));
+                        watch_records.push((
+                            job.image_path.to_string_lossy().into_owned(),
+                            job.image_size,
+                            job.image_mtime,
+                        ));
+                    }
+                }
+                Err(err) => {
+                    errors.push(IngestError {
+                        source_path: job.cue_path.to_string_lossy().into_owned(),
+                        message: err.to_string(),
+                    });
+                }
+            }
+        }
+    }
+
     if imported_ids.is_empty() {
+        let _ = fs::remove_dir_all(&batch_dir);
         return Ok(IngestReport {
             playlist_id: None,
             playlist_name: None,

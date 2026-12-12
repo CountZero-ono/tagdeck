@@ -265,6 +265,48 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     }
   }
 
+  Future<void> _exportPlaylistVolumio(PlaylistDto pl) async {
+    final c = widget.controller;
+    final loc = await getSaveLocation(
+      suggestedName: '${pl.name}.json',
+      acceptedTypeGroups: const <XTypeGroup>[
+        XTypeGroup(
+          label: 'Volumio Playlist (JSON)',
+          extensions: <String>['json'],
+        ),
+      ],
+    );
+    if (loc != null && loc.path.isNotEmpty) {
+      await c.exportPlaylistVolumio(
+        playlistId: pl.id,
+        destPath: loc.path,
+        uriPrefix: c.volumioUriPrefix,
+      );
+    }
+  }
+
+  Future<void> _exportTracksVolumio() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty) return;
+    final loc = await getSaveLocation(
+      suggestedName: 'selection.json',
+      acceptedTypeGroups: const <XTypeGroup>[
+        XTypeGroup(
+          label: 'Volumio Playlist (JSON)',
+          extensions: <String>['json'],
+        ),
+      ],
+    );
+    if (loc != null && loc.path.isNotEmpty) {
+      await c.exportTracksVolumio(
+        trackIds: targetTracks.map((t) => t.id).toList(),
+        destPath: loc.path,
+        uriPrefix: c.volumioUriPrefix,
+      );
+    }
+  }
+
   Future<void> _openWatchFolderDialog() async {
     final c = widget.controller;
     if (!mounted) return;
@@ -560,6 +602,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                         onImportToStaging: _pickAndImportToStaging,
                         onRescan: c.rescanLibrary,
                         onExportPlaylist: _exportPlaylistM3u8,
+                        onExportPlaylistVolumio: _exportPlaylistVolumio,
                       ),
                       PaneSplitter(
                         key: const ValueKey('splitter-sidebar'),
@@ -751,14 +794,28 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                     : null,
             icon: const Icon(Icons.image_outlined, size: 18),
           ),
-          IconButton(
+          PopupMenuButton<String>(
             key: const ValueKey('toolbar-export-m3u8-btn'),
-            tooltip: 'Export Selection to .m3u8...',
-            onPressed:
-                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
-                    ? _exportTracksM3u8
-                    : null,
+            tooltip: 'Export Playlist (.m3u8 / Volumio .json)...',
+            enabled: c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty,
             icon: const Icon(Icons.playlist_play, size: 19),
+            onSelected: (value) {
+              if (value == 'm3u8') {
+                _exportTracksM3u8();
+              } else if (value == 'volumio') {
+                _exportTracksVolumio();
+              }
+            },
+            itemBuilder: (_) => const <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'm3u8',
+                child: Text('Export Selection to .m3u8...'),
+              ),
+              PopupMenuItem<String>(
+                value: 'volumio',
+                child: Text('Export Selection to Volumio (.json)...'),
+              ),
+            ],
           ),
           IconButton(
             tooltip: 'Journal & Rollback History',
@@ -767,7 +824,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
           ),
           IconButton(
             key: const ValueKey('toolbar-integrations-btn'),
-            tooltip: 'Cloud Tagging & LMS Settings...',
+            tooltip:
+                'Integrations & Server Settings (LMS / Volumio / Cloud)...',
             onPressed: _openIntegrationsDialog,
             icon: const Icon(Icons.tune, size: 18),
           ),

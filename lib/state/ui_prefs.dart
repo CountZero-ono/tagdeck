@@ -32,9 +32,13 @@ class UiPrefs {
     this.lmsUsername,
     this.lmsPassword,
     this.lmsAutoRescan = false,
+    this.volumioUrl,
+    this.volumioUriPrefix,
+    this.volumioAutoRescan = false,
     this.discogsToken,
     this.acoustidApiKey,
     this.fpcalcPath,
+    this.ffmpegPath,
     this.defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile,
   }) : browserDimensions =
            browserDimensions ??
@@ -72,9 +76,13 @@ class UiPrefs {
   final String? lmsUsername;
   final String? lmsPassword;
   final bool lmsAutoRescan;
+  final String? volumioUrl;
+  final String? volumioUriPrefix;
+  final bool volumioAutoRescan;
   final String? discogsToken;
   final String? acoustidApiKey;
   final String? fpcalcPath;
+  final String? ffmpegPath;
   final CoverArtModeDto defaultCoverArtMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -96,9 +104,13 @@ class UiPrefs {
     'lmsUsername': lmsUsername,
     'lmsPassword': lmsPassword,
     'lmsAutoRescan': lmsAutoRescan,
+    'volumioUrl': volumioUrl,
+    'volumioUriPrefix': volumioUriPrefix,
+    'volumioAutoRescan': volumioAutoRescan,
     'discogsToken': discogsToken,
     'acoustidApiKey': acoustidApiKey,
     'fpcalcPath': fpcalcPath,
+    'ffmpegPath': ffmpegPath,
     'defaultCoverArtMode': defaultCoverArtMode.name,
   };
 
@@ -196,9 +208,13 @@ class UiPrefs {
       lmsUsername: optStr('lmsUsername'),
       lmsPassword: optStr('lmsPassword'),
       lmsAutoRescan: boolOr('lmsAutoRescan', false),
+      volumioUrl: optStr('volumioUrl'),
+      volumioUriPrefix: optStr('volumioUriPrefix'),
+      volumioAutoRescan: boolOr('volumioAutoRescan', false),
       discogsToken: optStr('discogsToken'),
       acoustidApiKey: optStr('acoustidApiKey'),
       fpcalcPath: optStr('fpcalcPath'),
+      ffmpegPath: optStr('ffmpegPath'),
       defaultCoverArtMode: defaultCoverArtMode,
     );
   }

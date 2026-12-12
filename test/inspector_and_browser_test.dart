@@ -433,6 +433,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
   Future<IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
+    String? ffmpegPath,
   }) async =>
       IngestReportDto(
         playlistId: 10,
@@ -445,7 +446,10 @@ class FakeTagDeckBackend implements TagDeckBackend {
       );
 
   @override
-  Future<IngestReportDto> scanWatchFolder({required String watchDir}) async =>
+  Future<IngestReportDto> scanWatchFolder({
+    required String watchDir,
+    String? ffmpegPath,
+  }) async =>
       IngestReportDto(
         importedCount: BigInt.zero,
         skippedCount: BigInt.zero,
@@ -491,6 +495,13 @@ class FakeTagDeckBackend implements TagDeckBackend {
   @override
   Future<FpcalcStatusDto> detectFpcalc({String? customPath}) async =>
       const FpcalcStatusDto(
+        available: false,
+        message: 'unavailable',
+      );
+
+  @override
+  Future<FfmpegStatusDto> detectFfmpeg({String? customPath}) async =>
+      const FfmpegStatusDto(
         available: false,
         message: 'unavailable',
       );
@@ -567,6 +578,35 @@ class FakeTagDeckBackend implements TagDeckBackend {
     required List<int> trackIds,
     required String destPath,
     required bool useServerPaths,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioSystemInfoDto> volumioPing({
+    required VolumioConfigDto config,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> volumioTriggerRescan({
+    required VolumioConfigDto config,
+    required VolumioRescanModeDto mode,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
   }) =>
       throw UnimplementedError();
 }

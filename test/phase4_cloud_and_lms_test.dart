@@ -209,11 +209,15 @@ class _Phase4FakeBackend implements TagDeckBackend {
   Future<IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
+    String? ffmpegPath,
   }) =>
       throw UnimplementedError();
 
   @override
-  Future<IngestReportDto> scanWatchFolder({required String watchDir}) =>
+  Future<IngestReportDto> scanWatchFolder({
+    required String watchDir,
+    String? ffmpegPath,
+  }) =>
       throw UnimplementedError();
 
   @override
@@ -236,6 +240,15 @@ class _Phase4FakeBackend implements TagDeckBackend {
         resolvedPath: '/usr/bin/fpcalc',
         version: '1.5.1',
         message: 'ready',
+      );
+
+  @override
+  Future<FfmpegStatusDto> detectFfmpeg({String? customPath}) async =>
+      const FfmpegStatusDto(
+        available: true,
+        resolvedPath: '/usr/bin/ffmpeg',
+        version: 'ffmpeg version n9.1',
+        message: 'ffmpeg ready',
       );
 
   @override
@@ -413,6 +426,49 @@ class _Phase4FakeBackend implements TagDeckBackend {
         outputPath: destPath,
         trackCount: BigInt.from(trackIds.length),
         usedServerPaths: useServerPaths,
+      );
+
+  @override
+  Future<VolumioSystemInfoDto> volumioPing({
+    required VolumioConfigDto config,
+  }) async =>
+      VolumioSystemInfoDto(
+        name: 'Volumio Test',
+        systemVersion: '3.749',
+        artists: BigInt.from(100),
+        albums: BigInt.from(200),
+        songs: BigInt.from(2000),
+      );
+
+  @override
+  Future<String> volumioTriggerRescan({
+    required VolumioConfigDto config,
+    required VolumioRescanModeDto mode,
+  }) async =>
+      'Triggered Volumio ${mode == VolumioRescanModeDto.updateDb ? 'updateDb' : 'rescanDb'}';
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  }) async =>
+      VolumioPlaylistExportReportDto(
+        outputPath: destPath,
+        trackCount: BigInt.from(2),
+        pushedToServer: false,
+      );
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
+  }) async =>
+      VolumioPlaylistExportReportDto(
+        outputPath: destPath,
+        trackCount: BigInt.from(trackIds.length),
+        pushedToServer: false,
       );
 }
 

@@ -1,4 +1,6 @@
 pub mod cloud;
+pub mod cue;
+pub mod cue_split;
 pub mod db;
 pub mod error;
 pub mod ingest;
@@ -8,17 +10,26 @@ pub mod model;
 pub mod path_engine;
 pub mod scanner;
 pub mod tagging;
+pub mod volumio;
 
 pub use cloud::{
     CloudConfig, CloudProvider, CloudReleaseDetail, CloudReleaseSummary, CloudSearchQuery,
     CloudTrackCandidate, CoverArtApplyReport, CoverArtCandidate, CoverArtMode, FpcalcStatus,
     TrackCoverArt,
 };
+pub use cue::{
+    parse_cue_file, parse_cue_str, resolve_cue_audio_file, CueFileEntry, CueSheet, CueTimestamp,
+    CueTrack,
+};
+pub use cue_split::{
+    carry_over_cover_art, detect_ffmpeg, split_cue_entry_to_dir, FfmpegStatus,
+};
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use ingest::{
-    ingest_paths_to_staging, reject_overlapping_root, scan_watch_folder_to_staging, IngestError,
-    IngestReport,
+    ingest_paths_to_staging, ingest_paths_to_staging_with_options, reject_overlapping_root,
+    scan_watch_folder_to_staging, scan_watch_folder_to_staging_with_options, IngestError,
+    IngestOptions, IngestReport,
 };
 pub use journal::{
     commit_plan, list_journal_batches, plan_auto_file_batch, plan_box_set_batch,
@@ -43,3 +54,8 @@ pub use path_engine::{
 };
 pub use scanner::{scan_library, ScanError, ScanOptions, ScanProgress, ScanReport};
 pub use tagging::{is_supported_audio_extension, read_track, write_track_patch, TagWriteOptions, TagWriteOutcome};
+pub use volumio::{
+    export_tracks_to_volumio_playlist, format_volumio_uri, normalize_volumio_base_url,
+    volumio_ping, volumio_push_playlist, volumio_trigger_rescan, VolumioConfig,
+    VolumioPlaylistExportReport, VolumioRescanMode, VolumioSystemInfo,
+};

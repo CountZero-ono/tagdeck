@@ -14,6 +14,7 @@ class SidebarPane extends StatefulWidget {
     required this.onImportToStaging,
     required this.onRescan,
     this.onExportPlaylist,
+    this.onExportPlaylistVolumio,
   });
 
   final LibraryController controller;
@@ -22,6 +23,7 @@ class SidebarPane extends StatefulWidget {
   final VoidCallback onImportToStaging;
   final VoidCallback onRescan;
   final ValueChanged<PlaylistDto>? onExportPlaylist;
+  final ValueChanged<PlaylistDto>? onExportPlaylistVolumio;
 
   @override
   State<SidebarPane> createState() => _SidebarPaneState();
@@ -246,6 +248,11 @@ class _SidebarPaneState extends State<SidebarPane> {
                               onExport: widget.onExportPlaylist == null
                                   ? null
                                   : () => widget.onExportPlaylist!(pl),
+                              onExportVolumio:
+                                  widget.onExportPlaylistVolumio == null
+                                      ? null
+                                      : () =>
+                                          widget.onExportPlaylistVolumio!(pl),
                               onDelete: () => c.deletePlaylistById(pl.id),
                             );
                           },
@@ -624,6 +631,7 @@ class _PlaylistRow extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.onExport,
+    this.onExportVolumio,
     required this.onDelete,
   });
 
@@ -631,6 +639,7 @@ class _PlaylistRow extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onExport;
+  final VoidCallback? onExportVolumio;
   final VoidCallback onDelete;
 
   @override
@@ -670,14 +679,34 @@ class _PlaylistRow extends StatelessWidget {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            if (onExport != null)
-              IconButton(
-                tooltip: 'Export .m3u8',
-                onPressed: onExport,
-                icon: const Icon(Icons.ios_share, size: 13),
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+            if (onExport != null || onExportVolumio != null)
+              PopupMenuButton<String>(
+                tooltip: 'Export playlist',
                 padding: EdgeInsets.zero,
-                color: p.textFaint,
+                onSelected: (value) {
+                  if (value == 'm3u8') {
+                    onExport?.call();
+                  } else if (value == 'volumio') {
+                    onExportVolumio?.call();
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (onExport != null)
+                    const PopupMenuItem<String>(
+                      value: 'm3u8',
+                      child: Text('Export .m3u8 Playlist...'),
+                    ),
+                  if (onExportVolumio != null)
+                    const PopupMenuItem<String>(
+                      value: 'volumio',
+                      child: Text('Export Volumio Playlist (.json)...'),
+                    ),
+                ],
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: Icon(Icons.ios_share, size: 13, color: p.textFaint),
+                ),
               ),
             IconButton(
               tooltip: 'Delete playlist',

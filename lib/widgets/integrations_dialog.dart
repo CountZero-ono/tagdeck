@@ -21,17 +21,26 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
   late final TextEditingController _lmsUrlCtrl;
   late final TextEditingController _lmsUserCtrl;
   late final TextEditingController _lmsPassCtrl;
+  late final TextEditingController _volumioUrlCtrl;
+  late final TextEditingController _volumioUriPrefixCtrl;
   late final TextEditingController _discogsTokenCtrl;
   late final TextEditingController _acoustidKeyCtrl;
   late final TextEditingController _fpcalcPathCtrl;
+  late final TextEditingController _ffmpegPathCtrl;
 
   late bool _lmsAutoRescan;
+  late bool _volumioAutoRescan;
   late CoverArtModeDto _coverArtMode;
   FpcalcStatusDto? _fpcalcStatus;
   int _fpcalcNonce = 0;
+  FfmpegStatusDto? _ffmpegStatus;
+  int _ffmpegNonce = 0;
   bool _testingLms = false;
   String? _lmsTestResult;
   bool _lmsTestOk = false;
+  bool _testingVolumio = false;
+  String? _volumioTestResult;
+  bool _volumioTestOk = false;
 
   @override
   void initState() {
@@ -41,12 +50,18 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
     _lmsUrlCtrl = TextEditingController(text: c.lmsUrl ?? '');
     _lmsUserCtrl = TextEditingController(text: c.lmsUsername ?? '');
     _lmsPassCtrl = TextEditingController(text: c.lmsPassword ?? '');
+    _volumioUrlCtrl = TextEditingController(text: c.volumioUrl ?? '');
+    _volumioUriPrefixCtrl =
+        TextEditingController(text: c.volumioUriPrefix ?? '');
     _discogsTokenCtrl = TextEditingController(text: c.discogsToken ?? '');
     _acoustidKeyCtrl = TextEditingController(text: c.acoustidApiKey ?? '');
     _fpcalcPathCtrl = TextEditingController(text: c.fpcalcPath ?? '');
+    _ffmpegPathCtrl = TextEditingController(text: c.ffmpegPath ?? '');
     _lmsAutoRescan = c.lmsAutoRescan;
+    _volumioAutoRescan = c.volumioAutoRescan;
     _coverArtMode = c.defaultCoverArtMode;
     _refreshFpcalc();
+    _refreshFfmpeg();
   }
 
   @override
@@ -55,9 +70,12 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
     _lmsUrlCtrl.dispose();
     _lmsUserCtrl.dispose();
     _lmsPassCtrl.dispose();
+    _volumioUrlCtrl.dispose();
+    _volumioUriPrefixCtrl.dispose();
     _discogsTokenCtrl.dispose();
     _acoustidKeyCtrl.dispose();
     _fpcalcPathCtrl.dispose();
+    _ffmpegPathCtrl.dispose();
     super.dispose();
   }
 
@@ -71,6 +89,20 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
       );
       if (mounted && nonce == _fpcalcNonce) {
         setState(() => _fpcalcStatus = st);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _refreshFfmpeg() async {
+    final nonce = ++_ffmpegNonce;
+    try {
+      final st = await widget.controller.backend.detectFfmpeg(
+        customPath: _ffmpegPathCtrl.text.trim().isEmpty
+            ? null
+            : _ffmpegPathCtrl.text.trim(),
+      );
+      if (mounted && nonce == _ffmpegNonce) {
+        setState(() => _ffmpegStatus = st);
       }
     } catch (_) {}
   }
@@ -135,6 +167,73 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
     }
   }
 
+  VolumioConfigDto _draftVolumioConfig() => VolumioConfigDto(
+    baseUrl: _volumioUrlCtrl.text.trim(),
+    uriPrefix: _volumioUriPrefixCtrl.text.trim().isEmpty
+        ? null
+        : _volumioUriPrefixCtrl.text.trim(),
+  );
+
+  Future<void> _testVolumioConnection() async {
+    setState(() {
+      _testingVolumio = true;
+      _volumioTestResult = null;
+    });
+    try {
+      final info = await widget.controller.volumioPing(_draftVolumioConfig());
+      if (!mounted) return;
+      final ver =
+          (info.systemVersion != null && info.systemVersion!.trim().isNotEmpty)
+              ? ' ${info.systemVersion!.trim()}'
+              : '';
+      final stats = (info.songs != null || info.albums != null)
+          ? ' • ${info.songs ?? 0} songs, ${info.albums ?? 0} albums'
+          : '';
+      setState(() {
+        _volumioTestOk = true;
+        _volumioTestResult =
+            'Connected • ${info.name ?? 'Volumio'}$ver$stats';
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _volumioTestOk = false;
+          _volumioTestResult = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _testingVolumio = false);
+    }
+  }
+
+  Future<void> _triggerVolumioRescan(VolumioRescanModeDto mode) async {
+    setState(() {
+      _testingVolumio = true;
+      _volumioTestResult = null;
+    });
+    try {
+      final msg = await widget.controller.volumioTriggerRescan(
+        _draftVolumioConfig(),
+        mode: mode,
+      );
+      if (mounted) {
+        setState(() {
+          _volumioTestOk = true;
+          _volumioTestResult = msg;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _volumioTestOk = false;
+          _volumioTestResult = e.toString();
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _testingVolumio = false);
+    }
+  }
+
   Future<void> _saveAndClose() async {
     try {
       await widget.controller.updateIntegrationsSettings(
@@ -143,9 +242,13 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
         lmsUsername: _lmsUserCtrl.text,
         lmsPassword: _lmsPassCtrl.text,
         lmsAutoRescan: _lmsAutoRescan,
+        volumioUrl: _volumioUrlCtrl.text,
+        volumioUriPrefix: _volumioUriPrefixCtrl.text,
+        volumioAutoRescan: _volumioAutoRescan,
         discogsToken: _discogsTokenCtrl.text,
         acoustidApiKey: _acoustidKeyCtrl.text,
         fpcalcPath: _fpcalcPathCtrl.text,
+        ffmpegPath: _ffmpegPathCtrl.text,
         defaultCoverArtMode: _coverArtMode,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -168,6 +271,11 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
             RegExp(r'/+$'),
             '',
           );
+    final rawVolPrefix = _volumioUriPrefixCtrl.text
+        .trim()
+        .replaceAll('\\', '/')
+        .replaceAll(RegExp(r'^/+|/+$'), '');
+    final volPreview = rawVolPrefix.isEmpty ? 'mnt/NAS/Music' : rawVolPrefix;
 
     return AlertDialog(
       backgroundColor: p.bgToolbar,
@@ -176,7 +284,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
           Icon(Icons.tune, size: 18, color: p.accent),
           const SizedBox(width: 8),
           const Text(
-            'Cloud Tagging & LMS Settings',
+            'Integrations & Server Settings',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
         ],
@@ -290,6 +398,100 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
               ),
               Divider(height: 20, color: p.border),
               Text(
+                'VOLUMIO',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: p.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('volumio-url-field'),
+                controller: _volumioUrlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Volumio Base URL',
+                  hintText: 'http://volumio.local',
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('volumio-uri-prefix-field'),
+                controller: _volumioUriPrefixCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Volumio URI Prefix (for .json playlist export)',
+                  hintText: 'mnt/NAS/Music',
+                  isDense: true,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Example Volumio URI: $volPreview/Artist/Album/01 - Track.flac',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 10.5,
+                  color: p.textFaint,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const ValueKey('volumio-test-btn'),
+                    onPressed: _testingVolumio ? null : _testVolumioConnection,
+                    icon: const Icon(Icons.network_check, size: 15),
+                    label: const Text('Test Connection'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('volumio-update-btn'),
+                    onPressed: _testingVolumio
+                        ? null
+                        : () => _triggerVolumioRescan(
+                              VolumioRescanModeDto.updateDb,
+                            ),
+                    icon: const Icon(Icons.update, size: 15),
+                    label: const Text('Update Library'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('volumio-rescan-btn'),
+                    onPressed: _testingVolumio
+                        ? null
+                        : () => _triggerVolumioRescan(
+                              VolumioRescanModeDto.rescanDb,
+                            ),
+                    icon: const Icon(Icons.refresh, size: 15),
+                    label: const Text('Full Rescan'),
+                  ),
+                ],
+              ),
+              if (_volumioTestResult != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _volumioTestResult!,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: _volumioTestOk ? p.success : p.danger,
+                  ),
+                ),
+              ],
+              SwitchListTile(
+                key: const ValueKey('volumio-auto-rescan-switch'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Auto-update Volumio after saving tags',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: _volumioAutoRescan,
+                onChanged: (v) => setState(() => _volumioAutoRescan = v),
+              ),
+              Divider(height: 20, color: p.border),
+              Text(
                 'CLOUD TAGGING & COVER ART',
                 style: TextStyle(
                   fontSize: 10.5,
@@ -351,6 +553,47 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
                   style: TextStyle(
                     fontSize: 11,
                     color: _fpcalcStatus!.available ? p.success : p.amber,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('ffmpeg-path-field'),
+                      controller: _ffmpegPathCtrl,
+                      decoration: const InputDecoration(
+                        labelText:
+                            'ffmpeg Binary Path (CUE splitting; auto-detected if blank)',
+                        isDense: true,
+                      ),
+                      onChanged: (_) => _refreshFfmpeg(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    key: const ValueKey('ffmpeg-browse-btn'),
+                    onPressed: () async {
+                      final f = await openFile();
+                      if (f != null) {
+                        _ffmpegPathCtrl.text = f.path;
+                        await _refreshFfmpeg();
+                      }
+                    },
+                    child: const Text('Browse...'),
+                  ),
+                ],
+              ),
+              if (_ffmpegStatus != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _ffmpegStatus!.available
+                      ? 'Detected: ${_ffmpegStatus!.resolvedPath} (${_ffmpegStatus!.version ?? ''})'
+                      : _ffmpegStatus!.message,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: _ffmpegStatus!.available ? p.success : p.amber,
                   ),
                 ),
               ],

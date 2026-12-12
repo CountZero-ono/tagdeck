@@ -107,9 +107,13 @@ class LibraryController extends ChangeNotifier {
       lmsUsername = prefs.lmsUsername;
       lmsPassword = prefs.lmsPassword;
       lmsAutoRescan = prefs.lmsAutoRescan;
+      volumioUrl = prefs.volumioUrl;
+      volumioUriPrefix = prefs.volumioUriPrefix;
+      volumioAutoRescan = prefs.volumioAutoRescan;
       discogsToken = prefs.discogsToken;
       acoustidApiKey = prefs.acoustidApiKey;
       fpcalcPath = prefs.fpcalcPath;
+      ffmpegPath = prefs.ffmpegPath;
       defaultCoverArtMode = prefs.defaultCoverArtMode;
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
     } else {
@@ -153,15 +157,19 @@ class LibraryController extends ChangeNotifier {
   String? stagingWatchFolder;
   bool watchFolderAutoPoll = false;
 
-  // Phase 4: Cloud & LMS integrations
+  // Phase 4: Cloud, LMS & Volumio integrations
   String? serverLibraryRoot;
   String? lmsUrl;
   String? lmsUsername;
   String? lmsPassword;
   bool lmsAutoRescan = false;
+  String? volumioUrl;
+  String? volumioUriPrefix;
+  bool volumioAutoRescan = false;
   String? discogsToken;
   String? acoustidApiKey;
   String? fpcalcPath;
+  String? ffmpegPath;
   CoverArtModeDto defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile;
   TrackCoverArtDto? selectedTrackCoverArt;
   int? _loadedCoverArtTrackId;
@@ -269,9 +277,13 @@ class LibraryController extends ChangeNotifier {
         lmsUsername: lmsUsername,
         lmsPassword: lmsPassword,
         lmsAutoRescan: lmsAutoRescan,
+        volumioUrl: volumioUrl,
+        volumioUriPrefix: volumioUriPrefix,
+        volumioAutoRescan: volumioAutoRescan,
         discogsToken: discogsToken,
         acoustidApiKey: acoustidApiKey,
         fpcalcPath: fpcalcPath,
+        ffmpegPath: ffmpegPath,
         defaultCoverArtMode: defaultCoverArtMode,
       ),
     );
@@ -891,10 +903,15 @@ class LibraryController extends ChangeNotifier {
       final report = await backend.ingestPathsToStaging(
         sourcePaths: paths,
         playlistName: playlistName,
+        ffmpegPath: ffmpegPath,
       );
       status = await backend.getLibraryStatus();
       playlists = await backend.listPlaylists();
       hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
+
+      if (report.errorCount > BigInt.zero && report.firstErrors.isNotEmpty) {
+        errorMessage = report.firstErrors.first;
+      }
 
       if (report.playlistId != null) {
         statusBanner =
@@ -931,7 +948,15 @@ class LibraryController extends ChangeNotifier {
     }
 
     try {
-      final report = await backend.scanWatchFolder(watchDir: watchDir);
+      final report = await backend.scanWatchFolder(
+        watchDir: watchDir,
+        ffmpegPath: ffmpegPath,
+      );
+      if (!silentIfEmpty &&
+          report.errorCount > BigInt.zero &&
+          report.firstErrors.isNotEmpty) {
+        errorMessage = report.firstErrors.first;
+      }
       if (report.importedCount > BigInt.zero) {
         status = await backend.getLibraryStatus();
         playlists = await backend.listPlaylists();
@@ -1031,6 +1056,12 @@ class LibraryController extends ChangeNotifier {
           lmsUrl!.trim().isNotEmpty) {
         unawaited(_triggerAutoLmsRescan());
       }
+      if (report.applied > BigInt.zero &&
+          volumioAutoRescan &&
+          volumioUrl != null &&
+          volumioUrl!.trim().isNotEmpty) {
+        unawaited(_triggerAutoVolumioUpdate());
+      }
       return report;
     } catch (e) {
       errorMessage = e.toString();
@@ -1111,15 +1142,28 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  VolumioConfigDto? get currentVolumioConfig {
+    final url = _cleanOpt(volumioUrl);
+    if (url == null) return null;
+    return VolumioConfigDto(
+      baseUrl: url,
+      uriPrefix: _cleanOpt(volumioUriPrefix),
+    );
+  }
+
   Future<void> updateIntegrationsSettings({
     String? serverLibraryRoot,
     String? lmsUrl,
     String? lmsUsername,
     String? lmsPassword,
     required bool lmsAutoRescan,
+    String? volumioUrl,
+    String? volumioUriPrefix,
+    bool volumioAutoRescan = false,
     String? discogsToken,
     String? acoustidApiKey,
     String? fpcalcPath,
+    String? ffmpegPath,
     required CoverArtModeDto defaultCoverArtMode,
   }) async {
     this.serverLibraryRoot = _cleanOpt(serverLibraryRoot);
@@ -1128,9 +1172,15 @@ class LibraryController extends ChangeNotifier {
     this.lmsPassword =
         (lmsPassword == null || lmsPassword.isEmpty) ? null : lmsPassword;
     this.lmsAutoRescan = lmsAutoRescan;
+    this.volumioUrl = _cleanOpt(volumioUrl);
+    this.volumioUriPrefix = _cleanOpt(volumioUriPrefix);
+    this.volumioAutoRescan = volumioAutoRescan;
     this.discogsToken = _cleanOpt(discogsToken);
     this.acoustidApiKey = _cleanOpt(acoustidApiKey);
     this.fpcalcPath = _cleanOpt(fpcalcPath);
+    if (ffmpegPath != null) {
+      this.ffmpegPath = _cleanOpt(ffmpegPath);
+    }
     this.defaultCoverArtMode = defaultCoverArtMode;
     savePrefs();
     if (hasOpenLibrary) {
@@ -1167,6 +1217,31 @@ class LibraryController extends ChangeNotifier {
 
   Future<FpcalcStatusDto> detectFpcalc() =>
       backend.detectFpcalc(customPath: fpcalcPath);
+
+  Future<FfmpegStatusDto> detectFfmpeg() =>
+      backend.detectFfmpeg(customPath: ffmpegPath);
+
+  Future<void> _triggerAutoVolumioUpdate() async {
+    final cfg = currentVolumioConfig;
+    if (cfg == null) return;
+    try {
+      await backend.volumioTriggerRescan(
+        config: cfg,
+        mode: VolumioRescanModeDto.updateDb,
+      );
+      if (!_disposed) {
+        statusBanner =
+            '${statusBanner ?? 'Committed'} • Volumio update triggered';
+        notifyListeners();
+      }
+    } catch (e) {
+      if (!_disposed) {
+        statusBanner =
+            '${statusBanner ?? 'Committed'} • Volumio update skipped ($e)';
+        notifyListeners();
+      }
+    }
+  }
 
   Future<List<CloudReleaseSummaryDto>> cloudSearchReleases({
     required CloudProviderDto provider,
@@ -1312,6 +1387,61 @@ class LibraryController extends ChangeNotifier {
         trackIds: trackIds,
         destPath: destPath,
         useServerPaths: useServerPaths,
+      );
+      statusBanner =
+          'Exported ${formatCount(rep.trackCount.toInt())} track(s) to ${rep.outputPath}';
+      notifyListeners();
+      return rep;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<VolumioSystemInfoDto> volumioPing(VolumioConfigDto cfg) =>
+      backend.volumioPing(config: cfg);
+
+  Future<String> volumioTriggerRescan(
+    VolumioConfigDto cfg, {
+    VolumioRescanModeDto mode = VolumioRescanModeDto.updateDb,
+  }) =>
+      backend.volumioTriggerRescan(config: cfg, mode: mode);
+
+  Future<VolumioPlaylistExportReportDto?> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  }) async {
+    errorMessage = null;
+    try {
+      final rep = await backend.exportPlaylistVolumio(
+        playlistId: playlistId,
+        destPath: destPath,
+        uriPrefix: _cleanOpt(uriPrefix ?? volumioUriPrefix),
+      );
+      statusBanner =
+          'Exported ${formatCount(rep.trackCount.toInt())} track(s) to ${rep.outputPath}';
+      notifyListeners();
+      return rep;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<VolumioPlaylistExportReportDto?> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
+  }) async {
+    errorMessage = null;
+    try {
+      final rep = await backend.exportTracksVolumio(
+        trackIds: trackIds,
+        destPath: destPath,
+        uriPrefix: _cleanOpt(uriPrefix ?? volumioUriPrefix),
       );
       statusBanner =
           'Exported ${formatCount(rep.trackCount.toInt())} track(s) to ${rep.outputPath}';

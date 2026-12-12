@@ -12,18 +12,23 @@ use tagdeck_core::{
         },
         discogs, musicbrainz,
     },
-    commit_plan, export_tracks_to_m3u8, ingest_paths_to_staging as core_ingest_paths_to_staging,
+    commit_plan, detect_ffmpeg as core_detect_ffmpeg, export_tracks_to_m3u8,
+    export_tracks_to_volumio_playlist,
+    ingest_paths_to_staging_with_options as core_ingest_paths_to_staging_with_options,
     list_journal_batches as core_list_journal_batches, lms_ping as core_lms_ping,
     lms_trigger_rescan as core_lms_trigger_rescan, plan_auto_file_batch, plan_box_set_batch,
     plan_clean_whitespace_batch, plan_per_track_tag_batch, plan_tag_batch, rollback_batch,
-    scan_library, scan_watch_folder_to_staging as core_scan_watch_folder, BatchOperation,
-    BatchPlan, BoxSetBatchSpec, BoxSetDiscSpec, BrowserDimension, BrowserFilter, CloudConfig,
-    CloudProvider, CloudReleaseDetail, CloudReleaseSummary, CloudSearchQuery, CloudTrackCandidate,
-    CoverArtApplyReport, CoverArtCandidate, CoverArtMode, FieldPatch, FpcalcStatus,
-    HygieneIssueKind, HygieneSummary, LibraryConfig, LibraryDb, LmsConfig, LmsRescanMode,
-    LmsServerStatus, M3u8ExportReport, SanitizeOptions, ScanOptions, ScanProgress, SortDirection,
-    TagPatch, TagWriteOptions, TrackCoverArt, TrackMetadata, TrackQuery, TrackRecord,
-    TrackSortField,
+    scan_library,
+    scan_watch_folder_to_staging_with_options as core_scan_watch_folder_with_options,
+    volumio_ping as core_volumio_ping, volumio_trigger_rescan as core_volumio_trigger_rescan,
+    BatchOperation, BatchPlan, BoxSetBatchSpec, BoxSetDiscSpec, BrowserDimension, BrowserFilter,
+    CloudConfig, CloudProvider, CloudReleaseDetail, CloudReleaseSummary, CloudSearchQuery,
+    CloudTrackCandidate, CoverArtApplyReport, CoverArtCandidate, CoverArtMode, FfmpegStatus,
+    FieldPatch, FpcalcStatus, HygieneIssueKind, HygieneSummary, IngestOptions, LibraryConfig,
+    LibraryDb, LmsConfig, LmsRescanMode, LmsServerStatus, M3u8ExportReport, SanitizeOptions,
+    ScanOptions, ScanProgress, SortDirection, TagPatch, TagWriteOptions, TrackCoverArt,
+    TrackMetadata, TrackQuery, TrackRecord, TrackSortField, VolumioConfig,
+    VolumioPlaylistExportReport, VolumioRescanMode, VolumioSystemInfo,
 };
 
 const MAX_CACHED_PLANS: usize = 16;
@@ -689,6 +694,25 @@ impl From<FpcalcStatus> for FpcalcStatusDto {
 }
 
 #[derive(Debug, Clone)]
+pub struct FfmpegStatusDto {
+    pub available: bool,
+    pub resolved_path: Option<String>,
+    pub version: Option<String>,
+    pub message: String,
+}
+
+impl From<FfmpegStatus> for FfmpegStatusDto {
+    fn from(s: FfmpegStatus) -> Self {
+        Self {
+            available: s.available,
+            resolved_path: s.resolved_path,
+            version: s.version,
+            message: s.message,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct CloudSearchRequestDto {
     pub provider: CloudProviderDto,
     pub artist: Option<String>,
@@ -945,6 +969,75 @@ impl From<M3u8ExportReport> for M3u8ExportReportDto {
             output_path: r.output_path,
             track_count: r.track_count as u64,
             used_server_paths: r.used_server_paths,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VolumioConfigDto {
+    pub base_url: String,
+    pub uri_prefix: Option<String>,
+}
+
+impl From<VolumioConfigDto> for VolumioConfig {
+    fn from(c: VolumioConfigDto) -> Self {
+        Self {
+            base_url: c.base_url,
+            uri_prefix: c.uri_prefix,
+            timeout_secs: 5,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumioRescanModeDto {
+    UpdateDb,
+    RescanDb,
+}
+
+impl From<VolumioRescanModeDto> for VolumioRescanMode {
+    fn from(m: VolumioRescanModeDto) -> Self {
+        match m {
+            VolumioRescanModeDto::UpdateDb => Self::UpdateDb,
+            VolumioRescanModeDto::RescanDb => Self::RescanDb,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VolumioSystemInfoDto {
+    pub name: Option<String>,
+    pub system_version: Option<String>,
+    pub artists: Option<u64>,
+    pub albums: Option<u64>,
+    pub songs: Option<u64>,
+}
+
+impl From<VolumioSystemInfo> for VolumioSystemInfoDto {
+    fn from(s: VolumioSystemInfo) -> Self {
+        Self {
+            name: s.name,
+            system_version: s.system_version,
+            artists: s.artists,
+            albums: s.albums,
+            songs: s.songs,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct VolumioPlaylistExportReportDto {
+    pub output_path: String,
+    pub track_count: u64,
+    pub pushed_to_server: bool,
+}
+
+impl From<VolumioPlaylistExportReport> for VolumioPlaylistExportReportDto {
+    fn from(r: VolumioPlaylistExportReport) -> Self {
+        Self {
+            output_path: r.output_path,
+            track_count: r.track_count as u64,
+            pushed_to_server: r.pushed_to_server,
         }
     }
 }
@@ -1276,6 +1369,7 @@ pub fn preview_trim_whitespace_batch(
 pub fn ingest_paths_to_staging(
     source_paths: Vec<String>,
     playlist_name: Option<String>,
+    ffmpeg_path: Option<String>,
 ) -> Result<IngestReportDto, String> {
     with_session(|session| {
         let paths: Vec<PathBuf> = source_paths
@@ -1284,11 +1378,17 @@ pub fn ingest_paths_to_staging(
             .filter(|s| !s.is_empty())
             .map(PathBuf::from)
             .collect();
-        let rep = core_ingest_paths_to_staging(
+        let options = IngestOptions {
+            ffmpeg_path: ffmpeg_path
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+        };
+        let rep = core_ingest_paths_to_staging_with_options(
             &mut session.db,
             &session.config,
             &paths,
             playlist_name.as_deref(),
+            &options,
         )
         .map_err(|e| e.to_string())?;
         Ok(IngestReportDto {
@@ -1308,16 +1408,25 @@ pub fn ingest_paths_to_staging(
     })
 }
 
-pub fn scan_watch_folder(watch_dir: String) -> Result<IngestReportDto, String> {
+pub fn scan_watch_folder(
+    watch_dir: String,
+    ffmpeg_path: Option<String>,
+) -> Result<IngestReportDto, String> {
     with_session(|session| {
         let trimmed = watch_dir.trim();
         if trimmed.is_empty() {
             return Err("Watch folder path cannot be empty".to_string());
         }
-        let rep = core_scan_watch_folder(
+        let options = IngestOptions {
+            ffmpeg_path: ffmpeg_path
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+        };
+        let rep = core_scan_watch_folder_with_options(
             &mut session.db,
             &session.config,
             &PathBuf::from(trimmed),
+            &options,
         )
         .map_err(|e| e.to_string())?;
         Ok(IngestReportDto {
@@ -1524,6 +1633,10 @@ pub fn detect_fpcalc(custom_path: Option<String>) -> FpcalcStatusDto {
     core_detect_fpcalc(custom_path.as_deref()).into()
 }
 
+pub fn detect_ffmpeg(custom_path: Option<String>) -> FfmpegStatusDto {
+    core_detect_ffmpeg(custom_path.as_deref()).into()
+}
+
 pub fn cloud_search_releases(
     request: CloudSearchRequestDto,
 ) -> Result<Vec<CloudReleaseSummaryDto>, String> {
@@ -1714,6 +1827,61 @@ pub fn export_tracks_m3u8(
             &tracks,
             &PathBuf::from(dest_path.trim()),
             use_server_paths,
+        )
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+    })
+}
+
+pub fn volumio_ping(config: VolumioConfigDto) -> Result<VolumioSystemInfoDto, String> {
+    let cfg: VolumioConfig = config.into();
+    core_volumio_ping(&cfg)
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+}
+
+pub fn volumio_trigger_rescan(
+    config: VolumioConfigDto,
+    mode: VolumioRescanModeDto,
+) -> Result<String, String> {
+    let cfg: VolumioConfig = config.into();
+    core_volumio_trigger_rescan(&cfg, mode.into()).map_err(|e| e.to_string())
+}
+
+pub fn export_playlist_volumio(
+    playlist_id: i64,
+    dest_path: String,
+    uri_prefix: Option<String>,
+) -> Result<VolumioPlaylistExportReportDto, String> {
+    with_session(|session| {
+        let tracks = session
+            .db
+            .list_tracks_in_playlist(playlist_id)
+            .map_err(|e| e.to_string())?;
+        export_tracks_to_volumio_playlist(
+            &tracks,
+            &PathBuf::from(dest_path.trim()),
+            uri_prefix.as_deref(),
+        )
+        .map(Into::into)
+        .map_err(|e| e.to_string())
+    })
+}
+
+pub fn export_tracks_volumio(
+    track_ids: Vec<i64>,
+    dest_path: String,
+    uri_prefix: Option<String>,
+) -> Result<VolumioPlaylistExportReportDto, String> {
+    with_session(|session| {
+        let tracks = session
+            .db
+            .get_tracks_by_ids(&track_ids)
+            .map_err(|e| e.to_string())?;
+        export_tracks_to_volumio_playlist(
+            &tracks,
+            &PathBuf::from(dest_path.trim()),
+            uri_prefix.as_deref(),
         )
         .map(Into::into)
         .map_err(|e| e.to_string())
@@ -1976,6 +2144,7 @@ mod tests {
 
         let ing = ingest_paths_to_staging(
             vec![src.to_string_lossy().into_owned()],
+            None,
             None,
         )
         .unwrap();

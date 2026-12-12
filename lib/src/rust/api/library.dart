@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`, `ScanActiveGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<LibraryStatusDto> openLibrary({
   required String localLibraryRoot,
@@ -82,13 +82,20 @@ Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
 Future<IngestReportDto> ingestPathsToStaging({
   required List<String> sourcePaths,
   String? playlistName,
+  String? ffmpegPath,
 }) => RustLib.instance.api.crateApiLibraryIngestPathsToStaging(
   sourcePaths: sourcePaths,
   playlistName: playlistName,
+  ffmpegPath: ffmpegPath,
 );
 
-Future<IngestReportDto> scanWatchFolder({required String watchDir}) =>
-    RustLib.instance.api.crateApiLibraryScanWatchFolder(watchDir: watchDir);
+Future<IngestReportDto> scanWatchFolder({
+  required String watchDir,
+  String? ffmpegPath,
+}) => RustLib.instance.api.crateApiLibraryScanWatchFolder(
+  watchDir: watchDir,
+  ffmpegPath: ffmpegPath,
+);
 
 Future<BatchPlanPreviewDto> previewAutoFileBatch({
   required Int64List trackIds,
@@ -137,6 +144,9 @@ Future<LibraryStatusDto> setServerLibraryRoot({String? serverLibraryRoot}) =>
 
 Future<FpcalcStatusDto> detectFpcalc({String? customPath}) =>
     RustLib.instance.api.crateApiLibraryDetectFpcalc(customPath: customPath);
+
+Future<FfmpegStatusDto> detectFfmpeg({String? customPath}) =>
+    RustLib.instance.api.crateApiLibraryDetectFfmpeg(customPath: customPath);
 
 Future<List<CloudReleaseSummaryDto>> cloudSearchReleases({
   required CloudSearchRequestDto request,
@@ -218,6 +228,37 @@ Future<M3u8ExportReportDto> exportTracksM3U8({
   trackIds: trackIds,
   destPath: destPath,
   useServerPaths: useServerPaths,
+);
+
+Future<VolumioSystemInfoDto> volumioPing({required VolumioConfigDto config}) =>
+    RustLib.instance.api.crateApiLibraryVolumioPing(config: config);
+
+Future<String> volumioTriggerRescan({
+  required VolumioConfigDto config,
+  required VolumioRescanModeDto mode,
+}) => RustLib.instance.api.crateApiLibraryVolumioTriggerRescan(
+  config: config,
+  mode: mode,
+);
+
+Future<VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+  required PlatformInt64 playlistId,
+  required String destPath,
+  String? uriPrefix,
+}) => RustLib.instance.api.crateApiLibraryExportPlaylistVolumio(
+  playlistId: playlistId,
+  destPath: destPath,
+  uriPrefix: uriPrefix,
+);
+
+Future<VolumioPlaylistExportReportDto> exportTracksVolumio({
+  required Int64List trackIds,
+  required String destPath,
+  String? uriPrefix,
+}) => RustLib.instance.api.crateApiLibraryExportTracksVolumio(
+  trackIds: trackIds,
+  destPath: destPath,
+  uriPrefix: uriPrefix,
 );
 
 class BatchCommitReportDto {
@@ -854,6 +895,37 @@ class ExtraTagEntryDto {
           runtimeType == other.runtimeType &&
           key == other.key &&
           values == other.values;
+}
+
+class FfmpegStatusDto {
+  final bool available;
+  final String? resolvedPath;
+  final String? version;
+  final String message;
+
+  const FfmpegStatusDto({
+    required this.available,
+    this.resolvedPath,
+    this.version,
+    required this.message,
+  });
+
+  @override
+  int get hashCode =>
+      available.hashCode ^
+      resolvedPath.hashCode ^
+      version.hashCode ^
+      message.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FfmpegStatusDto &&
+          runtimeType == other.runtimeType &&
+          available == other.available &&
+          resolvedPath == other.resolvedPath &&
+          version == other.version &&
+          message == other.message;
 }
 
 class FpcalcStatusDto {
@@ -1802,4 +1874,84 @@ class UintPatchDto {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           value == other.value;
+}
+
+class VolumioConfigDto {
+  final String baseUrl;
+  final String? uriPrefix;
+
+  const VolumioConfigDto({required this.baseUrl, this.uriPrefix});
+
+  @override
+  int get hashCode => baseUrl.hashCode ^ uriPrefix.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VolumioConfigDto &&
+          runtimeType == other.runtimeType &&
+          baseUrl == other.baseUrl &&
+          uriPrefix == other.uriPrefix;
+}
+
+class VolumioPlaylistExportReportDto {
+  final String outputPath;
+  final BigInt trackCount;
+  final bool pushedToServer;
+
+  const VolumioPlaylistExportReportDto({
+    required this.outputPath,
+    required this.trackCount,
+    required this.pushedToServer,
+  });
+
+  @override
+  int get hashCode =>
+      outputPath.hashCode ^ trackCount.hashCode ^ pushedToServer.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VolumioPlaylistExportReportDto &&
+          runtimeType == other.runtimeType &&
+          outputPath == other.outputPath &&
+          trackCount == other.trackCount &&
+          pushedToServer == other.pushedToServer;
+}
+
+enum VolumioRescanModeDto { updateDb, rescanDb }
+
+class VolumioSystemInfoDto {
+  final String? name;
+  final String? systemVersion;
+  final BigInt? artists;
+  final BigInt? albums;
+  final BigInt? songs;
+
+  const VolumioSystemInfoDto({
+    this.name,
+    this.systemVersion,
+    this.artists,
+    this.albums,
+    this.songs,
+  });
+
+  @override
+  int get hashCode =>
+      name.hashCode ^
+      systemVersion.hashCode ^
+      artists.hashCode ^
+      albums.hashCode ^
+      songs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VolumioSystemInfoDto &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          systemVersion == other.systemVersion &&
+          artists == other.artists &&
+          albums == other.albums &&
+          songs == other.songs;
 }

@@ -233,11 +233,15 @@ class _Phase3FakeBackend implements TagDeckBackend {
   Future<IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
+    String? ffmpegPath,
   }) =>
       throw UnimplementedError();
 
   @override
-  Future<IngestReportDto> scanWatchFolder({required String watchDir}) =>
+  Future<IngestReportDto> scanWatchFolder({
+    required String watchDir,
+    String? ffmpegPath,
+  }) =>
       throw UnimplementedError();
 
   @override
@@ -249,6 +253,13 @@ class _Phase3FakeBackend implements TagDeckBackend {
   @override
   Future<FpcalcStatusDto> detectFpcalc({String? customPath}) async =>
       const FpcalcStatusDto(
+        available: false,
+        message: 'unavailable',
+      );
+
+  @override
+  Future<FfmpegStatusDto> detectFfmpeg({String? customPath}) async =>
+      const FfmpegStatusDto(
         available: false,
         message: 'unavailable',
       );
@@ -325,6 +336,35 @@ class _Phase3FakeBackend implements TagDeckBackend {
     required List<int> trackIds,
     required String destPath,
     required bool useServerPaths,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioSystemInfoDto> volumioPing({
+    required VolumioConfigDto config,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<String> volumioTriggerRescan({
+    required VolumioConfigDto config,
+    required VolumioRescanModeDto mode,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<VolumioPlaylistExportReportDto> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
   }) =>
       throw UnimplementedError();
 }

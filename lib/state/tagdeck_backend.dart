@@ -23,6 +23,7 @@ export 'package:tagdeck/src/rust/api/library.dart'
         CoverArtCandidateDto,
         CoverArtModeDto,
         ExtraTagEntryDto,
+        FfmpegStatusDto,
         FpcalcStatusDto,
         HygieneIssueKindDto,
         HygieneSummaryDto,
@@ -49,7 +50,11 @@ export 'package:tagdeck/src/rust/api/library.dart'
         TrackQueryDto,
         TrackRowDto,
         TrackSortFieldDto,
-        UintPatchDto;
+        UintPatchDto,
+        VolumioConfigDto,
+        VolumioPlaylistExportReportDto,
+        VolumioRescanModeDto,
+        VolumioSystemInfoDto;
 
 abstract class TagDeckBackend {
   Future<frb.LibraryStatusDto> openLibrary({
@@ -129,10 +134,12 @@ abstract class TagDeckBackend {
   Future<frb.IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
+    String? ffmpegPath,
   });
 
   Future<frb.IngestReportDto> scanWatchFolder({
     required String watchDir,
+    String? ffmpegPath,
   });
 
   Future<frb.BatchPlanPreviewDto> previewAutoFileBatch({
@@ -149,6 +156,8 @@ abstract class TagDeckBackend {
   });
 
   Future<frb.FpcalcStatusDto> detectFpcalc({String? customPath});
+
+  Future<frb.FfmpegStatusDto> detectFfmpeg({String? customPath});
 
   Future<List<frb.CloudReleaseSummaryDto>> cloudSearchReleases({
     required frb.CloudSearchRequestDto request,
@@ -201,6 +210,27 @@ abstract class TagDeckBackend {
     required List<int> trackIds,
     required String destPath,
     required bool useServerPaths,
+  });
+
+  Future<frb.VolumioSystemInfoDto> volumioPing({
+    required frb.VolumioConfigDto config,
+  });
+
+  Future<String> volumioTriggerRescan({
+    required frb.VolumioConfigDto config,
+    required frb.VolumioRescanModeDto mode,
+  });
+
+  Future<frb.VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  });
+
+  Future<frb.VolumioPlaylistExportReportDto> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
   });
 }
 
@@ -329,17 +359,23 @@ class FrbTagDeckBackend implements TagDeckBackend {
   Future<frb.IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
+    String? ffmpegPath,
   }) =>
       frb.ingestPathsToStaging(
         sourcePaths: sourcePaths,
         playlistName: playlistName,
+        ffmpegPath: ffmpegPath,
       );
 
   @override
   Future<frb.IngestReportDto> scanWatchFolder({
     required String watchDir,
+    String? ffmpegPath,
   }) =>
-      frb.scanWatchFolder(watchDir: watchDir);
+      frb.scanWatchFolder(
+        watchDir: watchDir,
+        ffmpegPath: ffmpegPath,
+      );
 
   @override
   Future<frb.BatchPlanPreviewDto> previewAutoFileBatch({
@@ -366,6 +402,10 @@ class FrbTagDeckBackend implements TagDeckBackend {
   @override
   Future<frb.FpcalcStatusDto> detectFpcalc({String? customPath}) =>
       frb.detectFpcalc(customPath: customPath);
+
+  @override
+  Future<frb.FfmpegStatusDto> detectFfmpeg({String? customPath}) =>
+      frb.detectFfmpeg(customPath: customPath);
 
   @override
   Future<List<frb.CloudReleaseSummaryDto>> cloudSearchReleases({
@@ -461,6 +501,43 @@ class FrbTagDeckBackend implements TagDeckBackend {
         trackIds: Int64List.fromList(trackIds),
         destPath: destPath,
         useServerPaths: useServerPaths,
+      );
+
+  @override
+  Future<frb.VolumioSystemInfoDto> volumioPing({
+    required frb.VolumioConfigDto config,
+  }) =>
+      frb.volumioPing(config: config);
+
+  @override
+  Future<String> volumioTriggerRescan({
+    required frb.VolumioConfigDto config,
+    required frb.VolumioRescanModeDto mode,
+  }) =>
+      frb.volumioTriggerRescan(config: config, mode: mode);
+
+  @override
+  Future<frb.VolumioPlaylistExportReportDto> exportPlaylistVolumio({
+    required int playlistId,
+    required String destPath,
+    String? uriPrefix,
+  }) =>
+      frb.exportPlaylistVolumio(
+        playlistId: playlistId,
+        destPath: destPath,
+        uriPrefix: uriPrefix,
+      );
+
+  @override
+  Future<frb.VolumioPlaylistExportReportDto> exportTracksVolumio({
+    required List<int> trackIds,
+    required String destPath,
+    String? uriPrefix,
+  }) =>
+      frb.exportTracksVolumio(
+        trackIds: Int64List.fromList(trackIds),
+        destPath: destPath,
+        uriPrefix: uriPrefix,
       );
 }
 

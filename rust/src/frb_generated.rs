@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -498448667;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1065346472;
 
 // Section: executor
 
@@ -295,6 +295,40 @@ fn wire__crate__api__library__delete_playlist_impl(
         },
     )
 }
+fn wire__crate__api__library__detect_ffmpeg_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "detect_ffmpeg",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_custom_path = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Ok::<_, ()>(crate::api::library::detect_ffmpeg(api_custom_path))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__detect_fpcalc_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -401,6 +435,45 @@ fn wire__crate__api__library__export_playlist_m3u8_impl(
         },
     )
 }
+fn wire__crate__api__library__export_playlist_volumio_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "export_playlist_volumio",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_playlist_id = <i64>::sse_decode(&mut deserializer);
+            let api_dest_path = <String>::sse_decode(&mut deserializer);
+            let api_uri_prefix = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::export_playlist_volumio(
+                        api_playlist_id,
+                        api_dest_path,
+                        api_uri_prefix,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__export_tracks_m3u8_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -433,6 +506,45 @@ fn wire__crate__api__library__export_tracks_m3u8_impl(
                         api_track_ids,
                         api_dest_path,
                         api_use_server_paths,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__export_tracks_volumio_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "export_tracks_volumio",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            let api_dest_path = <String>::sse_decode(&mut deserializer);
+            let api_uri_prefix = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::export_tracks_volumio(
+                        api_track_ids,
+                        api_dest_path,
+                        api_uri_prefix,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -662,12 +774,14 @@ fn wire__crate__api__library__ingest_paths_to_staging_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_source_paths = <Vec<String>>::sse_decode(&mut deserializer);
             let api_playlist_name = <Option<String>>::sse_decode(&mut deserializer);
+            let api_ffmpeg_path = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::ingest_paths_to_staging(
                         api_source_paths,
                         api_playlist_name,
+                        api_ffmpeg_path,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1398,10 +1512,12 @@ fn wire__crate__api__library__scan_watch_folder_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_watch_dir = <String>::sse_decode(&mut deserializer);
+            let api_ffmpeg_path = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::library::scan_watch_folder(api_watch_dir)?;
+                    let output_ok =
+                        crate::api::library::scan_watch_folder(api_watch_dir, api_ffmpeg_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1436,6 +1552,75 @@ fn wire__crate__api__library__set_server_library_root_impl(
                 transform_result_sse::<_, String>((move || {
                     let output_ok =
                         crate::api::library::set_server_library_root(api_server_library_root)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__volumio_ping_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "volumio_ping",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config = <crate::api::library::VolumioConfigDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::volumio_ping(api_config)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__volumio_trigger_rescan_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "volumio_trigger_rescan",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_config = <crate::api::library::VolumioConfigDto>::sse_decode(&mut deserializer);
+            let api_mode =
+                <crate::api::library::VolumioRescanModeDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::library::volumio_trigger_rescan(api_config, api_mode)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1835,6 +2020,22 @@ impl SseDecode for crate::api::library::ExtraTagEntryDto {
         return crate::api::library::ExtraTagEntryDto {
             key: var_key,
             values: var_values,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::FfmpegStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_available = <bool>::sse_decode(deserializer);
+        let mut var_resolvedPath = <Option<String>>::sse_decode(deserializer);
+        let mut var_version = <Option<String>>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        return crate::api::library::FfmpegStatusDto {
+            available: var_available,
+            resolved_path: var_resolvedPath,
+            version: var_version,
+            message: var_message,
         };
     }
 }
@@ -2817,6 +3018,62 @@ impl SseDecode for () {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
 }
 
+impl SseDecode for crate::api::library::VolumioConfigDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_baseUrl = <String>::sse_decode(deserializer);
+        let mut var_uriPrefix = <Option<String>>::sse_decode(deserializer);
+        return crate::api::library::VolumioConfigDto {
+            base_url: var_baseUrl,
+            uri_prefix: var_uriPrefix,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::VolumioPlaylistExportReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_outputPath = <String>::sse_decode(deserializer);
+        let mut var_trackCount = <u64>::sse_decode(deserializer);
+        let mut var_pushedToServer = <bool>::sse_decode(deserializer);
+        return crate::api::library::VolumioPlaylistExportReportDto {
+            output_path: var_outputPath,
+            track_count: var_trackCount,
+            pushed_to_server: var_pushedToServer,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::VolumioRescanModeDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library::VolumioRescanModeDto::UpdateDb,
+            1 => crate::api::library::VolumioRescanModeDto::RescanDb,
+            _ => unreachable!("Invalid variant for VolumioRescanModeDto: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::VolumioSystemInfoDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_name = <Option<String>>::sse_decode(deserializer);
+        let mut var_systemVersion = <Option<String>>::sse_decode(deserializer);
+        let mut var_artists = <Option<u64>>::sse_decode(deserializer);
+        let mut var_albums = <Option<u64>>::sse_decode(deserializer);
+        let mut var_songs = <Option<u64>>::sse_decode(deserializer);
+        return crate::api::library::VolumioSystemInfoDto {
+            name: var_name,
+            system_version: var_systemVersion,
+            artists: var_artists,
+            albums: var_albums,
+            songs: var_songs,
+        };
+    }
+}
+
 fn pde_ffi_dispatcher_primary_impl(
     func_id: i32,
     port: flutter_rust_bridge::for_generated::MessagePort,
@@ -2845,88 +3102,105 @@ fn pde_ffi_dispatcher_primary_impl(
         5 => wire__crate__api__library__commit_tag_batch_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__library__create_playlist_impl(port, ptr, rust_vec_len, data_len),
         7 => wire__crate__api__library__delete_playlist_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__library__detect_fpcalc_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__library__discard_tag_plan_impl(port, ptr, rust_vec_len, data_len),
-        10 => {
+        8 => wire__crate__api__library__detect_ffmpeg_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__library__detect_fpcalc_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__library__discard_tag_plan_impl(port, ptr, rust_vec_len, data_len),
+        11 => {
             wire__crate__api__library__export_playlist_m3u8_impl(port, ptr, rust_vec_len, data_len)
         }
-        11 => wire__crate__api__library__export_tracks_m3u8_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__library__fetch_cover_art_candidates_impl(
+        12 => wire__crate__api__library__export_playlist_volumio_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => {
+        13 => wire__crate__api__library__export_tracks_m3u8_impl(port, ptr, rust_vec_len, data_len),
+        14 => {
+            wire__crate__api__library__export_tracks_volumio_impl(port, ptr, rust_vec_len, data_len)
+        }
+        15 => wire__crate__api__library__fetch_cover_art_candidates_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        16 => {
             wire__crate__api__spike__generate_dummy_tracks_impl(port, ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__library__ingest_paths_to_staging_impl(
+        17 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__ingest_paths_to_staging_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        19 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
-        21 => {
+        22 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
+        24 => {
             wire__crate__api__library__list_journal_batches_impl(port, ptr, rust_vec_len, data_len)
         }
-        22 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__library__preview_auto_file_batch_impl(
+        25 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__library__preview_auto_file_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => {
+        31 => {
             wire__crate__api__library__preview_box_set_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        29 => wire__crate__api__library__preview_cloud_merge_batch_impl(
+        32 => wire__crate__api__library__preview_cloud_merge_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
+        33 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
-        33 => {
+        35 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
+        36 => {
             wire__crate__api__library__query_hygiene_summary_impl(port, ptr, rust_vec_len, data_len)
         }
-        34 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
-        35 => {
+        37 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__library__read_track_cover_art_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__library__rollback_journal_batch_impl(
+        39 => wire__crate__api__library__rollback_journal_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        37 => wire__crate__api__library__scan_library_incremental_impl(
+        40 => wire__crate__api__library__scan_library_incremental_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__library__scan_progress_dto_default_impl(
+        41 => wire__crate__api__library__scan_progress_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        39 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__library__set_server_library_root_impl(
+        42 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__library__set_server_library_root_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        44 => wire__crate__api__library__volumio_ping_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__library__volumio_trigger_rescan_impl(
             port,
             ptr,
             rust_vec_len,
@@ -2944,9 +3218,9 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        15 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3415,6 +3689,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::ExtraTagEntryDto>
     for crate::api::library::ExtraTagEntryDto
 {
     fn into_into_dart(self) -> crate::api::library::ExtraTagEntryDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::FfmpegStatusDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.available.into_into_dart().into_dart(),
+            self.resolved_path.into_into_dart().into_dart(),
+            self.version.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::FfmpegStatusDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::FfmpegStatusDto>
+    for crate::api::library::FfmpegStatusDto
+{
+    fn into_into_dart(self) -> crate::api::library::FfmpegStatusDto {
         self
     }
 }
@@ -4139,6 +4436,94 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::UintPatchDto>
         self
     }
 }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::VolumioConfigDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.base_url.into_into_dart().into_dart(),
+            self.uri_prefix.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::VolumioConfigDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::VolumioConfigDto>
+    for crate::api::library::VolumioConfigDto
+{
+    fn into_into_dart(self) -> crate::api::library::VolumioConfigDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::VolumioPlaylistExportReportDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.output_path.into_into_dart().into_dart(),
+            self.track_count.into_into_dart().into_dart(),
+            self.pushed_to_server.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::VolumioPlaylistExportReportDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::VolumioPlaylistExportReportDto>
+    for crate::api::library::VolumioPlaylistExportReportDto
+{
+    fn into_into_dart(self) -> crate::api::library::VolumioPlaylistExportReportDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::VolumioRescanModeDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::UpdateDb => 0.into_dart(),
+            Self::RescanDb => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::VolumioRescanModeDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::VolumioRescanModeDto>
+    for crate::api::library::VolumioRescanModeDto
+{
+    fn into_into_dart(self) -> crate::api::library::VolumioRescanModeDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::VolumioSystemInfoDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.name.into_into_dart().into_dart(),
+            self.system_version.into_into_dart().into_dart(),
+            self.artists.into_into_dart().into_dart(),
+            self.albums.into_into_dart().into_dart(),
+            self.songs.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::VolumioSystemInfoDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::VolumioSystemInfoDto>
+    for crate::api::library::VolumioSystemInfoDto
+{
+    fn into_into_dart(self) -> crate::api::library::VolumioSystemInfoDto {
+        self
+    }
+}
 
 impl SseEncode for String {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -4409,6 +4794,16 @@ impl SseEncode for crate::api::library::ExtraTagEntryDto {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.key, serializer);
         <Vec<String>>::sse_encode(self.values, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::FfmpegStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.available, serializer);
+        <Option<String>>::sse_encode(self.resolved_path, serializer);
+        <Option<String>>::sse_encode(self.version, serializer);
+        <String>::sse_encode(self.message, serializer);
     }
 }
 
@@ -5120,6 +5515,50 @@ impl SseEncode for crate::api::library::UintPatchDto {
 impl SseEncode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
+}
+
+impl SseEncode for crate::api::library::VolumioConfigDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.base_url, serializer);
+        <Option<String>>::sse_encode(self.uri_prefix, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::VolumioPlaylistExportReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.output_path, serializer);
+        <u64>::sse_encode(self.track_count, serializer);
+        <bool>::sse_encode(self.pushed_to_server, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::VolumioRescanModeDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library::VolumioRescanModeDto::UpdateDb => 0,
+                crate::api::library::VolumioRescanModeDto::RescanDb => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::library::VolumioSystemInfoDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.name, serializer);
+        <Option<String>>::sse_encode(self.system_version, serializer);
+        <Option<u64>>::sse_encode(self.artists, serializer);
+        <Option<u64>>::sse_encode(self.albums, serializer);
+        <Option<u64>>::sse_encode(self.songs, serializer);
+    }
 }
 
 #[cfg(not(target_family = "wasm"))]

@@ -87,6 +87,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_u_8(dynamic raw);
 
   @protected
+  VolumioConfigDto dco_decode_box_autoadd_volumio_config_dto(dynamic raw);
+
+  @protected
   BoxSetBatchRequestDto dco_decode_box_set_batch_request_dto(dynamic raw);
 
   @protected
@@ -132,6 +135,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ExtraTagEntryDto dco_decode_extra_tag_entry_dto(dynamic raw);
+
+  @protected
+  FfmpegStatusDto dco_decode_ffmpeg_status_dto(dynamic raw);
 
   @protected
   FpcalcStatusDto dco_decode_fpcalc_status_dto(dynamic raw);
@@ -332,6 +338,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  VolumioConfigDto dco_decode_volumio_config_dto(dynamic raw);
+
+  @protected
+  VolumioPlaylistExportReportDto dco_decode_volumio_playlist_export_report_dto(
+    dynamic raw,
+  );
+
+  @protected
+  VolumioRescanModeDto dco_decode_volumio_rescan_mode_dto(dynamic raw);
+
+  @protected
+  VolumioSystemInfoDto dco_decode_volumio_system_info_dto(dynamic raw);
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
@@ -409,6 +429,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_u_8(SseDeserializer deserializer);
 
   @protected
+  VolumioConfigDto sse_decode_box_autoadd_volumio_config_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BoxSetBatchRequestDto sse_decode_box_set_batch_request_dto(
     SseDeserializer deserializer,
   );
@@ -472,6 +497,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ExtraTagEntryDto sse_decode_extra_tag_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  FfmpegStatusDto sse_decode_ffmpeg_status_dto(SseDeserializer deserializer);
 
   @protected
   FpcalcStatusDto sse_decode_fpcalc_status_dto(SseDeserializer deserializer);
@@ -706,6 +734,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  VolumioConfigDto sse_decode_volumio_config_dto(SseDeserializer deserializer);
+
+  @protected
+  VolumioPlaylistExportReportDto sse_decode_volumio_playlist_export_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  VolumioRescanModeDto sse_decode_volumio_rescan_mode_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  VolumioSystemInfoDto sse_decode_volumio_system_info_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
@@ -796,6 +842,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_8(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_volumio_config_dto(
+    VolumioConfigDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_set_batch_request_dto(
     BoxSetBatchRequestDto self,
     SseSerializer serializer,
@@ -882,6 +934,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_extra_tag_entry_dto(
     ExtraTagEntryDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ffmpeg_status_dto(
+    FfmpegStatusDto self,
     SseSerializer serializer,
   );
 
@@ -1184,6 +1242,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_volumio_config_dto(
+    VolumioConfigDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_volumio_playlist_export_report_dto(
+    VolumioPlaylistExportReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_volumio_rescan_mode_dto(
+    VolumioRescanModeDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_volumio_system_info_dto(
+    VolumioSystemInfoDto self,
+    SseSerializer serializer,
+  );
 }
 
 // Section: wire_class
