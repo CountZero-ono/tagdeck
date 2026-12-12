@@ -2,6 +2,21 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.2.0] - 2026-12-12
+
+### Added
+- **Duplicate Detection & Safe Quarantine:**
+  - Added **Same-Album Duplicates** (`Artist + Album + Title + Duration ±2s`) and **Cross-Album Duplicates** (`Artist + Title + Duration ±2s`) alerts in the sidebar.
+  - Added **`Quarantine Selected...`** to move unwanted duplicate copies into `<library_root>/.tagdeck_duplicates/<original_path>` via the standard Dry-Run Preview & Undo Journal (immediately hidden from All Tracks, Staging Quarantine, and Column Browser buckets).
+  - Added a dedicated **Duplicates Quarantine** sidebar view with **`Restore Selected...`** and explicit-confirmation **`Empty Quarantine...`** actions.
+- **Keep Library Folder Organized (Opt-In):**
+  - Added a **Keep library folder organized (auto-rename on tag edits)** toggle in Integrations & Server Settings (persisted in `ui_prefs.json`, off by default).
+  - When enabled, tag edits and Clean Whitespace batches on non-staging tracks automatically include folder/file renames in the same Dry-Run Preview & LIFO Undo Journal batch.
+
+### Fixed
+- Replaced the persistent full-width commit SnackBar with a compact floating dark toast that auto-dismisses after 5 seconds (with `Undo` and close `×` buttons).
+- Added always-visible, interactive horizontal scrollbars along the bottom of both the Track Table and the Column Browser.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

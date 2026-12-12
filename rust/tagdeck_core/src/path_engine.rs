@@ -8,6 +8,7 @@ use crate::error::{Result, TagDeckError};
 use crate::model::TrackMetadata;
 
 pub const DEFAULT_STAGING_DIR: &str = ".tagdeck_staging";
+pub const DEFAULT_DUPLICATES_DIR: &str = ".tagdeck_duplicates";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryConfig {
@@ -90,6 +91,15 @@ impl LibraryConfig {
         trimmed == self.staging_dir_name
             || trimmed
                 .strip_prefix(&self.staging_dir_name)
+                .is_some_and(|rest| rest.starts_with('/'))
+    }
+
+    pub fn is_in_duplicates_quarantine(&self, rel_path: &str) -> bool {
+        let norm = normalize_nfc(rel_path).replace('\\', "/");
+        let trimmed = norm.trim_start_matches('/');
+        trimmed == DEFAULT_DUPLICATES_DIR
+            || trimmed
+                .strip_prefix(DEFAULT_DUPLICATES_DIR)
                 .is_some_and(|rest| rest.starts_with('/'))
     }
 }

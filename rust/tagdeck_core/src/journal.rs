@@ -12,6 +12,7 @@ use crate::model::{FieldPatch, TagPatch, TrackMetadata};
 use crate::path_engine::{
     is_case_only_rename, is_distinct_existing_target, normalize_rel_path_str,
     render_auto_file_rel_path, safe_rename, CollisionPolicy, LibraryConfig, SanitizeOptions,
+    DEFAULT_DUPLICATES_DIR,
 };
 use crate::scanner::stat_tuple;
 use crate::tagging::{write_track_patch, TagWriteOptions};
@@ -479,6 +480,246 @@ pub fn plan_auto_file_batch(
     })
 }
 
+/// Plans moving selected duplicate tracks into `<library_root>/.tagdeck_duplicates/<rel_path>`.
+/// Quarantined files leave the active library immediately, are ignored by future rescans,
+/// and can be restored cleanly via the standard Undo Journal.
+pub fn plan_quarantine_duplicates_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+    let mut blocking_issues = Vec::new();
+    let mut planned_targets: HashSet<String> = HashSet::new();
+
+    for &track_id in track_ids {
+        let track = db.get_track_by_id(track_id)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+        })?;
+
+        if config.is_in_duplicates_quarantine(&track.rel_path) {
+            warnings.push(format!("Already quarantined: '{}'", track.rel_path));
+            continue;
+        }
+
+        let src_abs = config.resolve_rel_path(&track.rel_path)?;
+        if !src_abs.exists() {
+            blocking_issues.push(format!("Source file missing on disk: '{}'", track.rel_path));
+            continue;
+        }
+
+        let base_target = format!("{DEFAULT_DUPLICATES_DIR}/{}", track.rel_path);
+        let mut target_rel = normalize_rel_path_str(&base_target)?;
+        let mut dst_abs = config.resolve_rel_path(&target_rel)?;
+
+        // Avoid collision if an earlier copy with the same rel_path was already quarantined
+        if dst_abs.exists() || planned_targets.contains(&target_rel.to_lowercase()) {
+            let p = Path::new(&track.rel_path);
+            let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("track");
+            let ext = p.extension().and_then(|s| s.to_str()).unwrap_or("");
+            let parent = p.parent().and_then(|s| s.to_str()).unwrap_or("");
+            let mut n = 2u32;
+            loop {
+                let candidate_name = if ext.is_empty() {
+                    format!("{stem} ({n})")
+                } else {
+                    format!("{stem} ({n}).{ext}")
+                };
+                let candidate = if parent.is_empty() {
+                    format!("{DEFAULT_DUPLICATES_DIR}/{candidate_name}")
+                } else {
+                    format!("{DEFAULT_DUPLICATES_DIR}/{parent}/{candidate_name}")
+                };
+                let norm = normalize_rel_path_str(&candidate)?;
+                let abs = config.resolve_rel_path(&norm)?;
+                if !abs.exists() && !planned_targets.contains(&norm.to_lowercase()) {
+                    target_rel = norm;
+                    dst_abs = abs;
+                    break;
+                }
+                n += 1;
+            }
+        }
+
+        planned_targets.insert(target_rel.to_lowercase());
+        operations.push(BatchOperation::Move(PlannedMoveOp {
+            track_id,
+            from_rel_path: track.rel_path,
+            to_rel_path: target_rel,
+            case_only: is_case_only_rename(&src_abs, &dst_abs),
+        }));
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: description.into(),
+        operations,
+        warnings,
+        blocking_issues,
+    })
+}
+
+/// Plans restoring selected tracks from `.tagdeck_duplicates/<orig>` back to `<orig>`.
+pub fn plan_restore_duplicates_batch(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+    description: impl Into<String>,
+) -> Result<BatchPlan> {
+    let mut operations = Vec::new();
+    let mut warnings = Vec::new();
+    let mut blocking_issues = Vec::new();
+    let mut planned_targets: HashSet<String> = HashSet::new();
+    let prefix = format!("{DEFAULT_DUPLICATES_DIR}/");
+
+    for &track_id in track_ids {
+        let track = db.get_track_by_id(track_id)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {track_id} not found in index"))
+        })?;
+
+        let Some(restored_raw) = track.rel_path.strip_prefix(&prefix) else {
+            warnings.push(format!("Not in duplicates quarantine: '{}'", track.rel_path));
+            continue;
+        };
+
+        let src_abs = config.resolve_rel_path(&track.rel_path)?;
+        if !src_abs.exists() {
+            blocking_issues.push(format!("Source file missing on disk: '{}'", track.rel_path));
+            continue;
+        }
+
+        let target_rel = normalize_rel_path_str(restored_raw)?;
+        let dst_abs = config.resolve_rel_path(&target_rel)?;
+        if is_distinct_existing_target(&src_abs, &dst_abs) {
+            blocking_issues.push(format!(
+                "Restore target already exists on disk: '{}' -> '{}'",
+                track.rel_path, target_rel
+            ));
+            continue;
+        }
+        if !planned_targets.insert(target_rel.to_lowercase()) {
+            blocking_issues.push(format!(
+                "Duplicate restore target in batch: '{}'",
+                target_rel
+            ));
+            continue;
+        }
+
+        operations.push(BatchOperation::Move(PlannedMoveOp {
+            track_id,
+            from_rel_path: track.rel_path,
+            to_rel_path: target_rel,
+            case_only: is_case_only_rename(&src_abs, &dst_abs),
+        }));
+    }
+
+    Ok(BatchPlan {
+        id: Uuid::new_v4().to_string(),
+        description: description.into(),
+        operations,
+        warnings,
+        blocking_issues,
+    })
+}
+
+/// Permanently removes `<library_root>/.tagdeck_duplicates/` and clears its rows from SQLite.
+/// Strictly confined to the `.tagdeck_duplicates` directory inside `local_library_root`.
+pub fn empty_duplicates_quarantine(db: &mut LibraryDb, config: &LibraryConfig) -> Result<u64> {
+    let quarantine_dir = config.local_library_root.join(DEFAULT_DUPLICATES_DIR);
+    if !quarantine_dir.starts_with(&config.local_library_root)
+        || quarantine_dir.file_name().and_then(|n| n.to_str()) != Some(DEFAULT_DUPLICATES_DIR)
+    {
+        return Err(TagDeckError::PathSafety(
+            "Refusing to delete outside .tagdeck_duplicates".to_string(),
+        ));
+    }
+    if quarantine_dir.exists() {
+        std::fs::remove_dir_all(&quarantine_dir)?;
+    }
+    db.delete_duplicates_quarantine_rows()
+}
+
+/// When "Keep library folder organized" is enabled, appends `BatchOperation::Move`
+/// operations for every non-staging `BatchOperation::Tag` in `plan` whose path-relevant
+/// tags changed and whose rendered Auto-File path differs from its current path.
+/// Colliding targets are skipped with a warning rather than blocking the tag edit.
+pub fn append_auto_organize_moves(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    plan: &mut BatchPlan,
+    sanitize_opts: &SanitizeOptions,
+) -> Result<()> {
+    let mut new_moves = Vec::new();
+    let mut planned_targets: HashMap<String, String> = HashMap::new();
+
+    for op in &plan.operations {
+        let BatchOperation::Tag(tag_op) = op else {
+            continue;
+        };
+        let path_tags_changed = tag_op.before.artist != tag_op.after.artist
+            || tag_op.before.album_artist != tag_op.after.album_artist
+            || tag_op.before.album != tag_op.after.album
+            || tag_op.before.title != tag_op.after.title
+            || tag_op.before.track_number != tag_op.after.track_number
+            || tag_op.before.disc_number != tag_op.after.disc_number
+            || tag_op.before.total_discs != tag_op.after.total_discs
+            || tag_op.before.disc_subtitle != tag_op.after.disc_subtitle;
+        if !path_tags_changed {
+            continue;
+        }
+
+        let Some(track) = db.get_track_by_id(tag_op.track_id)? else {
+            continue;
+        };
+        if track.in_staging || config.is_in_staging(&track.rel_path) {
+            continue;
+        }
+
+        let src_abs = config.resolve_rel_path(&track.rel_path)?;
+        let ext = Path::new(&track.rel_path)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("");
+        let rendered = render_auto_file_rel_path(&tag_op.after, ext, sanitize_opts);
+        let target_rel = normalize_rel_path_str(&rendered)?;
+        let dst_abs = config.resolve_rel_path(&target_rel)?;
+
+        if src_abs == dst_abs {
+            continue;
+        }
+
+        if is_distinct_existing_target(&src_abs, &dst_abs) {
+            plan.warnings.push(format!(
+                "Auto-organize skipped (target exists): '{}' -> '{}'",
+                track.rel_path, target_rel
+            ));
+            continue;
+        }
+
+        let target_key = target_rel.to_lowercase();
+        if let Some(prev_src) = planned_targets.get(&target_key) {
+            plan.warnings.push(format!(
+                "Auto-organize skipped (batch collision with '{}'): '{}' -> '{}'",
+                prev_src, track.rel_path, target_rel
+            ));
+            continue;
+        }
+        planned_targets.insert(target_key, track.rel_path.clone());
+
+        new_moves.push(BatchOperation::Move(PlannedMoveOp {
+            track_id: tag_op.track_id,
+            from_rel_path: track.rel_path,
+            to_rel_path: target_rel,
+            case_only: is_case_only_rename(&src_abs, &dst_abs),
+        }));
+    }
+
+    plan.operations.extend(new_moves);
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoxSetDiscSpec {
     pub disc_number: u32,
@@ -664,11 +905,13 @@ pub fn commit_plan(
                 BatchOperation::Move(m) => {
                     let before_json = serde_json::to_string(&MoveJournalPayload {
                         rel_path: m.from_rel_path.clone(),
-                        in_staging: config.is_in_staging(&m.from_rel_path),
+                        in_staging: config.is_in_staging(&m.from_rel_path)
+                            || config.is_in_duplicates_quarantine(&m.from_rel_path),
                     })?;
                     let after_json = serde_json::to_string(&MoveJournalPayload {
                         rel_path: m.to_rel_path.clone(),
-                        in_staging: config.is_in_staging(&m.to_rel_path),
+                        in_staging: config.is_in_staging(&m.to_rel_path)
+                            || config.is_in_duplicates_quarantine(&m.to_rel_path),
                     })?;
                     stmt.execute(params![
                         &plan.id,
@@ -713,7 +956,8 @@ pub fn commit_plan(
                 }
                 BatchOperation::Move(m) => {
                     safe_rename(config, &m.from_rel_path, &m.to_rel_path, CollisionPolicy::Error)?;
-                    let in_staging = config.is_in_staging(&m.to_rel_path);
+                    let in_staging = config.is_in_staging(&m.to_rel_path)
+                        || config.is_in_duplicates_quarantine(&m.to_rel_path);
                     if let Err(db_err) = db.update_track_rel_path(m.track_id, &m.to_rel_path, in_staging) {
                         if let Err(undo_err) = safe_rename(
                             config,

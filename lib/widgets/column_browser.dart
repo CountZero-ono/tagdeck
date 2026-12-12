@@ -6,13 +6,28 @@ import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 
-class ColumnBrowser extends StatelessWidget {
+class ColumnBrowser extends StatefulWidget {
   const ColumnBrowser({
     super.key,
     required this.controller,
   });
 
   final LibraryController controller;
+
+  @override
+  State<ColumnBrowser> createState() => _ColumnBrowserState();
+}
+
+class _ColumnBrowserState extends State<ColumnBrowser> {
+  final ScrollController _hScrollController = ScrollController();
+
+  LibraryController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _hScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,9 +111,18 @@ class ColumnBrowser extends StatelessWidget {
         if (!needsScroll) {
           return row;
         }
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(width: desiredSum, child: row),
+        return Scrollbar(
+          controller: _hScrollController,
+          thumbVisibility: true,
+          interactive: true,
+          scrollbarOrientation: ScrollbarOrientation.bottom,
+          notificationPredicate: (notification) =>
+              notification.metrics.axis == Axis.horizontal,
+          child: SingleChildScrollView(
+            controller: _hScrollController,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(width: desiredSum, child: row),
+          ),
         );
       },
     );

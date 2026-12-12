@@ -631,34 +631,42 @@ class _TrackTableState extends State<TrackTable> {
               ),
               Expanded(
                 child: Scrollbar(
-                  controller: _verticalController,
+                  controller: _bodyHController,
                   thumbVisibility: true,
                   interactive: true,
+                  scrollbarOrientation: ScrollbarOrientation.bottom,
                   notificationPredicate: (notification) =>
-                      notification.metrics.axis == Axis.vertical,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    controller: _bodyHController,
-                    child: SizedBox(
-                      width: contentWidth,
-                      height: bodyHeight,
-                      child: widget.tracks.isEmpty
-                          ? Center(
-                              child: Text(
-                                'No tracks match the current filters.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: p.textFaint,
+                      notification.metrics.axis == Axis.horizontal,
+                  child: Scrollbar(
+                    controller: _verticalController,
+                    thumbVisibility: true,
+                    interactive: true,
+                    notificationPredicate: (notification) =>
+                        notification.metrics.axis == Axis.vertical,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      controller: _bodyHController,
+                      child: SizedBox(
+                        width: contentWidth,
+                        height: bodyHeight,
+                        child: widget.tracks.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'No tracks match the current filters.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: p.textFaint,
+                                  ),
                                 ),
+                              )
+                            : ListView.builder(
+                                controller: _verticalController,
+                                itemExtent: _rowHeight,
+                                itemCount: widget.tracks.length,
+                                itemBuilder: (context, index) =>
+                                    _buildRow(p, index, contentWidth),
                               ),
-                            )
-                          : ListView.builder(
-                              controller: _verticalController,
-                              itemExtent: _rowHeight,
-                              itemCount: widget.tracks.length,
-                              itemBuilder: (context, index) =>
-                                  _buildRow(p, index, contentWidth),
-                            ),
+                      ),
                     ),
                   ),
                 ),

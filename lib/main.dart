@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -118,10 +119,13 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
 
   @override
   void dispose() {
+    _snackDismissTimer?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
+
+  Timer? _snackDismissTimer;
 
   Future<void> _pickAndOpenLibrary() async {
     final path = await getDirectoryPath(
@@ -428,22 +432,45 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       final report = await c.commitPlan(preview.planId);
       final isMoveOnly = preview.moveDiffs.isNotEmpty && preview.diffs.isEmpty;
       if (report != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        final p = TagDeckPalette.of(context);
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.clearSnackBars();
+        final snackController = messenger.showSnackBar(
           SnackBar(
+            behavior: SnackBarBehavior.floating,
+            width: 440,
+            duration: const Duration(seconds: 5),
+            showCloseIcon: true,
+            closeIconColor: p.textMuted,
+            backgroundColor: p.bgToolbar,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: p.borderStrong),
+            ),
             content: Text(
               isMoveOnly
                   ? 'Moved ${formatCount(report.applied.toInt())} track(s)'
                   : 'Updated ${formatCount(report.applied.toInt())} track(s) '
                         '(${formatCount(report.inPlaceFlacWrites.toInt())} FLAC in-place)',
+              style: TextStyle(color: p.textPrimary, fontSize: 12.5),
             ),
             action: report.applied > BigInt.zero
                 ? SnackBarAction(
                     label: 'Undo',
+                    textColor: p.accentText,
                     onPressed: () => c.rollbackBatch(report.batchId),
                   )
                 : null,
           ),
         );
+        // Flutter Material 3 keeps SnackBars with an action open indefinitely;
+        // auto-dismiss after 5 seconds so it never blocks the bottom scrollbar.
+        _snackDismissTimer?.cancel();
+        _snackDismissTimer = Timer(const Duration(seconds: 5), () {
+          if (mounted) {
+            snackController.close();
+          }
+        });
       }
     } else {
       await c.discardPlan(preview.planId);
@@ -470,6 +497,52 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
 
   Future<void> _previewAndCommitFixSelectedWhitespace() =>
       _runPreviewAndCommit(widget.controller.previewFixSelectedWhitespace);
+
+  Future<void> _previewAndCommitQuarantineDuplicates() async {
+    final ids = widget.controller.selectedTracks.map((t) => t.id.toInt()).toList();
+    if (ids.isEmpty) return;
+    await _runPreviewAndCommit(
+      () => widget.controller.previewQuarantineDuplicates(ids),
+    );
+  }
+
+  Future<void> _previewAndCommitRestoreDuplicates() async {
+    final ids = widget.controller.selectedTracks.map((t) => t.id.toInt()).toList();
+    if (ids.isEmpty) return;
+    await _runPreviewAndCommit(
+      () => widget.controller.previewRestoreDuplicates(ids),
+    );
+  }
+
+  Future<void> _confirmAndEmptyDuplicatesQuarantine() async {
+    final c = widget.controller;
+    final count = c.status?.duplicatesQuarantineTracks.toInt() ?? c.totalTrackCount;
+    final root = c.status?.localLibraryRoot ?? '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Empty Duplicates Quarantine?'),
+        content: Text(
+          'This will permanently delete $count quarantined duplicate file(s) inside:\n\n'
+          '$root/.tagdeck_duplicates\n\n'
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await c.emptyDuplicatesQuarantine();
+    }
+  }
 
   Future<void> _showJournalDialog() async {
     final c = widget.controller;
@@ -959,6 +1032,31 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               ),
             ),
             const SizedBox(width: 6),
+          ] else if ((issue == HygieneIssueKindDto.sameAlbumDuplicates ||
+                  issue == HygieneIssueKindDto.crossAlbumDuplicates) &&
+              c.totalTrackCount > 0) ...[
+            Tooltip(
+              message: c.selectedTracks.isEmpty
+                  ? 'Select unwanted duplicate tracks in the table to quarantine them safely'
+                  : 'Preview moving ${c.selectedTracks.length} selected track(s) into .tagdeck_duplicates/ (reversible via Undo)',
+              child: FilledButton.tonal(
+                key: const ValueKey('hygiene-quarantine-duplicates-btn'),
+                onPressed: c.selectedTracks.isEmpty
+                    ? null
+                    : _previewAndCommitQuarantineDuplicates,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(fontSize: 11.5),
+                ),
+                child: Text(
+                  c.selectedTracks.isEmpty
+                      ? 'Move Selected to Quarantine...'
+                      : 'Quarantine Selected (${c.selectedTracks.length})...',
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
           ],
           Tooltip(
             message: 'Return to All Tracks view',
@@ -1093,6 +1191,72 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
+  Widget? _buildDuplicatesQuarantineBanner(
+    TagDeckPalette p,
+    LibraryController c,
+  ) {
+    if (c.viewSource != LibraryViewSource.duplicatesQuarantine) return null;
+    final root = c.status?.localLibraryRoot ?? '';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: p.amberBg,
+        border: Border(
+          bottom: BorderSide(color: p.amberBorder, width: 1),
+        ),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(Icons.delete_sweep_outlined, size: 16, color: p.amber),
+          Text(
+            'Duplicates Quarantine ($root/.tagdeck_duplicates) • ${formatCount(c.totalTrackCount)} track(s)',
+            style: TextStyle(fontSize: 12, color: p.amber),
+          ),
+          Tooltip(
+            message: c.selectedTracks.isEmpty
+                ? 'Select tracks below to restore them to their original library folders'
+                : 'Preview restoring ${c.selectedTracks.length} selected track(s) back to your library',
+            child: OutlinedButton(
+              onPressed: c.selectedTracks.isEmpty
+                  ? null
+                  : _previewAndCommitRestoreDuplicates,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: Text(
+                c.selectedTracks.isEmpty
+                    ? 'Restore Selected...'
+                    : 'Restore Selected (${c.selectedTracks.length})...',
+              ),
+            ),
+          ),
+          Tooltip(
+            message:
+                'Permanently delete all files inside .tagdeck_duplicates/ (asks for confirmation first)',
+            child: FilledButton.tonal(
+              key: const ValueKey('empty-duplicates-quarantine-btn'),
+              onPressed: c.totalTrackCount == 0
+                  ? null
+                  : _confirmAndEmptyDuplicatesQuarantine,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 26),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(fontSize: 11.5),
+              ),
+              child: const Text('Empty Quarantine...'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMainWorkspace(TagDeckPalette p, LibraryController c) {
     final table = TrackTable(
       tracks: c.tracks,
@@ -1104,7 +1268,8 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
     final hygieneBanner = _buildHygieneBanner(p, c);
     final stagingBanner = _buildStagingBanner(p, c);
-    final topBanner = hygieneBanner ?? stagingBanner;
+    final duplicatesBanner = _buildDuplicatesQuarantineBanner(p, c);
+    final topBanner = hygieneBanner ?? stagingBanner ?? duplicatesBanner;
     final tableArea = topBanner == null
         ? table
         : Column(

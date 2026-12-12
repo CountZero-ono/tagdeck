@@ -51,6 +51,12 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="1.2.0" date="2026-12-12">
+      <url type="details">https://github.com/CountZero-ono/tagdeck/releases/tag/v1.2.0</url>
+      <description>
+        <p>Adds Same-Album and Cross-Album Duplicate Detection with reversible Duplicates Quarantine, opt-in Keep Library Folder Organized auto-rename on tag edits, auto-dismissing dark commit toasts, and horizontal scrollbars for the Track Table and Column Browser.</p>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-12">
       <url type="details">https://github.com/CountZero-ono/tagdeck/releases/tag/v1.1.0</url>
       <description>

@@ -118,6 +118,8 @@ class FakeTagDeckBackend implements TagDeckBackend {
         (t.title?.contains('  ') ?? false) ||
             (t.artist?.contains('  ') ?? false),
       HygieneIssueKindDto.duplicateArtistVariants => false,
+      HygieneIssueKindDto.sameAlbumDuplicates => false,
+      HygieneIssueKindDto.crossAlbumDuplicates => false,
       HygieneIssueKindDto.missingTitle => t.title == null || t.title!.trim().isEmpty,
       HygieneIssueKindDto.missingArtist =>
         t.artist == null || t.artist!.trim().isEmpty,
@@ -172,6 +174,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
       serverLibraryRoot: serverLibraryRoot,
       totalTracks: BigInt.from(_tracks.length),
       stagingTracks: BigInt.zero,
+      duplicatesQuarantineTracks: BigInt.zero,
     );
     return _lastStatus!;
   }
@@ -186,6 +189,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
         dbPath: '/tmp/tagdeck_test_index.sqlite',
         totalTracks: BigInt.from(_tracks.length),
         stagingTracks: BigInt.zero,
+      duplicatesQuarantineTracks: BigInt.zero,
       );
 
   @override
@@ -256,6 +260,8 @@ class FakeTagDeckBackend implements TagDeckBackend {
       ),
       doubleSpaces: BigInt.from(countIssue(HygieneIssueKindDto.doubleSpaces)),
       duplicateArtistVariants: BigInt.zero,
+      sameAlbumDuplicates: BigInt.zero,
+      crossAlbumDuplicates: BigInt.zero,
       missingTitle: BigInt.from(countIssue(HygieneIssueKindDto.missingTitle)),
       missingArtist: BigInt.from(countIssue(HygieneIssueKindDto.missingArtist)),
       missingGenre: BigInt.from(countIssue(HygieneIssueKindDto.missingGenre)),
@@ -456,6 +462,42 @@ class FakeTagDeckBackend implements TagDeckBackend {
         errorCount: BigInt.zero,
         firstErrors: const <String>[],
       );
+
+  @override
+  Future<BatchPlanPreviewDto> previewQuarantineDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) async =>
+      BatchPlanPreviewDto(
+        planId: 'plan-quarantine',
+        description: description,
+        affectedTracks: BigInt.zero,
+        diffs: const [],
+        moveDiffs: const [],
+        warnings: const <String>[],
+        blockingIssues: const <String>[],
+      );
+
+  @override
+  Future<BatchPlanPreviewDto> previewRestoreDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) async =>
+      BatchPlanPreviewDto(
+        planId: 'plan-restore',
+        description: description,
+        affectedTracks: BigInt.zero,
+        diffs: const [],
+        moveDiffs: const [],
+        warnings: const <String>[],
+        blockingIssues: const <String>[],
+      );
+
+  @override
+  Future<int> emptyDuplicatesQuarantine() async => 0;
+
+  @override
+  Future<void> setKeepLibraryOrganized({required bool enabled}) async {}
 
   @override
   Future<BatchPlanPreviewDto> previewAutoFileBatch({

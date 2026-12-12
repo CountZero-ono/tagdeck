@@ -1,8 +1,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use tagdeck_core::{
+    append_auto_organize_moves,
     cloud::{
         acoustid::{detect_fpcalc as core_detect_fpcalc, identify_track_acoustid},
         artwork::{
@@ -12,12 +14,14 @@ use tagdeck_core::{
         },
         discogs, musicbrainz,
     },
-    commit_plan, detect_ffmpeg as core_detect_ffmpeg, export_tracks_to_m3u8,
+    commit_plan, detect_ffmpeg as core_detect_ffmpeg,
+    empty_duplicates_quarantine as core_empty_duplicates_quarantine, export_tracks_to_m3u8,
     export_tracks_to_volumio_playlist,
     ingest_paths_to_staging_with_options as core_ingest_paths_to_staging_with_options,
     list_journal_batches as core_list_journal_batches, lms_ping as core_lms_ping,
     lms_trigger_rescan as core_lms_trigger_rescan, plan_auto_file_batch, plan_box_set_batch,
-    plan_clean_whitespace_batch, plan_per_track_tag_batch, plan_tag_batch, rollback_batch,
+    plan_clean_whitespace_batch, plan_per_track_tag_batch, plan_quarantine_duplicates_batch,
+    plan_restore_duplicates_batch, plan_tag_batch, rollback_batch,
     scan_library,
     scan_watch_folder_to_staging_with_options as core_scan_watch_folder_with_options,
     volumio_ping as core_volumio_ping, volumio_trigger_rescan as core_volumio_trigger_rescan,
@@ -43,6 +47,11 @@ struct AppSession {
 
 static SESSION: OnceLock<Mutex<Option<AppSession>>> = OnceLock::new();
 static SCAN_PROGRESS: OnceLock<Mutex<ScanProgressDto>> = OnceLock::new();
+static KEEP_LIBRARY_ORGANIZED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_keep_library_organized(enabled: bool) {
+    KEEP_LIBRARY_ORGANIZED.store(enabled, Ordering::Relaxed);
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct ScanProgressDto {
@@ -128,6 +137,8 @@ pub enum HygieneIssueKindDto {
     LeadingTrailingWhitespace,
     DoubleSpaces,
     DuplicateArtistVariants,
+    SameAlbumDuplicates,
+    CrossAlbumDuplicates,
     MissingTitle,
     MissingArtist,
     MissingGenre,
@@ -141,6 +152,8 @@ impl From<HygieneIssueKindDto> for HygieneIssueKind {
             HygieneIssueKindDto::LeadingTrailingWhitespace => Self::LeadingTrailingWhitespace,
             HygieneIssueKindDto::DoubleSpaces => Self::DoubleSpaces,
             HygieneIssueKindDto::DuplicateArtistVariants => Self::DuplicateArtistVariants,
+            HygieneIssueKindDto::SameAlbumDuplicates => Self::SameAlbumDuplicates,
+            HygieneIssueKindDto::CrossAlbumDuplicates => Self::CrossAlbumDuplicates,
             HygieneIssueKindDto::MissingTitle => Self::MissingTitle,
             HygieneIssueKindDto::MissingArtist => Self::MissingArtist,
             HygieneIssueKindDto::MissingGenre => Self::MissingGenre,
@@ -155,6 +168,8 @@ pub struct HygieneSummaryDto {
     pub leading_trailing_whitespace: u64,
     pub double_spaces: u64,
     pub duplicate_artist_variants: u64,
+    pub same_album_duplicates: u64,
+    pub cross_album_duplicates: u64,
     pub missing_title: u64,
     pub missing_artist: u64,
     pub missing_genre: u64,
@@ -168,6 +183,8 @@ impl From<HygieneSummary> for HygieneSummaryDto {
             leading_trailing_whitespace: s.leading_trailing_whitespace,
             double_spaces: s.double_spaces,
             duplicate_artist_variants: s.duplicate_artist_variants,
+            same_album_duplicates: s.same_album_duplicates,
+            cross_album_duplicates: s.cross_album_duplicates,
             missing_title: s.missing_title,
             missing_artist: s.missing_artist,
             missing_genre: s.missing_genre,
@@ -329,6 +346,7 @@ pub struct TrackQueryDto {
     pub playlist_id: Option<i64>,
     pub include_staging: bool,
     pub staging_only: bool,
+    pub duplicates_only: Option<bool>,
     pub hygiene_filter: Option<HygieneIssueKindDto>,
     pub sort_by: TrackSortFieldDto,
     pub sort_dir: SortDirectionDto,
@@ -351,6 +369,7 @@ impl From<TrackQueryDto> for TrackQuery {
             playlist_id: q.playlist_id,
             include_staging: q.include_staging,
             staging_only: q.staging_only,
+            duplicates_only: q.duplicates_only.unwrap_or(false),
             hygiene_filter: q.hygiene_filter.map(Into::into),
             sort_by: q.sort_by.into(),
             sort_dir: q.sort_dir.into(),
@@ -502,6 +521,7 @@ pub struct LibraryStatusDto {
     pub server_library_root: Option<String>,
     pub total_tracks: u64,
     pub staging_tracks: u64,
+    pub duplicates_quarantine_tracks: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -1057,6 +1077,13 @@ fn build_library_status(session: &AppSession) -> Result<LibraryStatusDto, String
             ..TrackQuery::default()
         })
         .map_err(|e| e.to_string())?;
+    let duplicates_quarantine_tracks = session
+        .db
+        .count_tracks(&TrackQuery {
+            duplicates_only: true,
+            ..TrackQuery::default()
+        })
+        .map_err(|e| e.to_string())?;
 
     Ok(LibraryStatusDto {
         local_library_root: session.config.local_library_root.to_string_lossy().into_owned(),
@@ -1064,6 +1091,7 @@ fn build_library_status(session: &AppSession) -> Result<LibraryStatusDto, String
         server_library_root: session.config.server_library_root.clone(),
         total_tracks,
         staging_tracks,
+        duplicates_quarantine_tracks,
     })
 }
 
@@ -1325,7 +1353,7 @@ pub fn preview_tag_batch(
 ) -> Result<BatchPlanPreviewDto, String> {
     with_session(|session| {
         let core_patch = TagPatch::try_from(patch)?;
-        let plan = plan_tag_batch(
+        let mut plan = plan_tag_batch(
             &session.db,
             &session.config,
             &track_ids,
@@ -1333,6 +1361,15 @@ pub fn preview_tag_batch(
             description,
         )
         .map_err(|e| e.to_string())?;
+        if KEEP_LIBRARY_ORGANIZED.load(Ordering::Relaxed) {
+            append_auto_organize_moves(
+                &session.db,
+                &session.config,
+                &mut plan,
+                &SanitizeOptions::default(),
+            )
+            .map_err(|e| e.to_string())?;
+        }
         Ok(cache_and_build_preview(session, plan))
     })
 }
@@ -1354,7 +1391,7 @@ pub fn preview_trim_whitespace_batch(
                 .list_whitespace_dirty_track_ids(true)
                 .map_err(|e| e.to_string())?,
         };
-        let plan = plan_clean_whitespace_batch(
+        let mut plan = plan_clean_whitespace_batch(
             &session.db,
             &session.config,
             &resolved_ids,
@@ -1362,6 +1399,15 @@ pub fn preview_trim_whitespace_batch(
             description,
         )
         .map_err(|e| e.to_string())?;
+        if KEEP_LIBRARY_ORGANIZED.load(Ordering::Relaxed) {
+            append_auto_organize_moves(
+                &session.db,
+                &session.config,
+                &mut plan,
+                &SanitizeOptions::default(),
+            )
+            .map_err(|e| e.to_string())?;
+        }
         Ok(cache_and_build_preview(session, plan))
     })
 }
@@ -1460,6 +1506,45 @@ pub fn preview_auto_file_batch(
         )
         .map_err(|e| e.to_string())?;
         Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn preview_quarantine_duplicates_batch(
+    track_ids: Vec<i64>,
+    description: String,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let plan = plan_quarantine_duplicates_batch(
+            &session.db,
+            &session.config,
+            &track_ids,
+            description,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn preview_restore_duplicates_batch(
+    track_ids: Vec<i64>,
+    description: String,
+) -> Result<BatchPlanPreviewDto, String> {
+    with_session(|session| {
+        let plan = plan_restore_duplicates_batch(
+            &session.db,
+            &session.config,
+            &track_ids,
+            description,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(cache_and_build_preview(session, plan))
+    })
+}
+
+pub fn empty_duplicates_quarantine() -> Result<u64, String> {
+    with_session(|session| {
+        core_empty_duplicates_quarantine(&mut session.db, &session.config)
+            .map_err(|e| e.to_string())
     })
 }
 
@@ -2071,6 +2156,7 @@ mod tests {
             playlist_id: None,
             include_staging: true,
             staging_only: false,
+            duplicates_only: None,
             hygiene_filter: None,
             sort_by: TrackSortFieldDto::RelPath,
             sort_dir: SortDirectionDto::Asc,
@@ -2157,6 +2243,7 @@ mod tests {
             playlist_id: Some(pid),
             include_staging: true,
             staging_only: false,
+            duplicates_only: None,
             hygiene_filter: None,
             sort_by: TrackSortFieldDto::RelPath,
             sort_dir: SortDirectionDto::Asc,

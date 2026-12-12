@@ -571,6 +571,8 @@ impl LibraryDb {
 
         if !include_staging {
             where_clauses.push("t.in_staging = 0".to_string());
+        } else {
+            where_clauses.push("t.rel_path NOT LIKE '.tagdeck_duplicates/%'".to_string());
         }
         if let Some(pid) = playlist_id {
             bind_values.push(Value::Integer(pid));
@@ -670,18 +672,29 @@ impl LibraryDb {
 
         let dup_clause =
             hygiene_where_clause(HygieneIssueKind::DuplicateArtistVariants, include_staging);
-        let dup_sql = if include_staging {
-            format!("SELECT COUNT(*) FROM tracks t WHERE {dup_clause}")
-        } else {
-            format!("SELECT COUNT(*) FROM tracks t WHERE t.in_staging = 0 AND {dup_clause}")
+        let same_album_clause =
+            hygiene_where_clause(HygieneIssueKind::SameAlbumDuplicates, include_staging);
+        let cross_album_clause =
+            hygiene_where_clause(HygieneIssueKind::CrossAlbumDuplicates, include_staging);
+        let count_for = |clause: &str| -> Result<u64> {
+            let sql = if include_staging {
+                format!("SELECT COUNT(*) FROM tracks t WHERE {clause}")
+            } else {
+                format!("SELECT COUNT(*) FROM tracks t WHERE t.in_staging = 0 AND {clause}")
+            };
+            let n: i64 = self.conn.query_row(&sql, [], |r| r.get(0))?;
+            Ok(n as u64)
         };
-        let duplicate_artist_variants: i64 =
-            self.conn.query_row(&dup_sql, [], |r| r.get(0))?;
+        let duplicate_artist_variants = count_for(dup_clause)?;
+        let same_album_duplicates = count_for(same_album_clause)?;
+        let cross_album_duplicates = count_for(cross_album_clause)?;
 
         Ok(HygieneSummary {
             leading_trailing_whitespace,
             double_spaces,
-            duplicate_artist_variants: duplicate_artist_variants as u64,
+            duplicate_artist_variants,
+            same_album_duplicates,
+            cross_album_duplicates,
             missing_title,
             missing_artist,
             missing_genre,
@@ -762,6 +775,14 @@ impl LibraryDb {
             tracks.push(item?);
         }
         Ok(tracks)
+    }
+
+    pub fn delete_duplicates_quarantine_rows(&self) -> Result<u64> {
+        let deleted = self.conn.execute(
+            "DELETE FROM tracks WHERE rel_path LIKE '.tagdeck_duplicates/%'",
+            [],
+        )?;
+        Ok(deleted as u64)
     }
 
     pub fn count_tracks(&self, query: &TrackQuery) -> Result<u64> {
@@ -1015,10 +1036,16 @@ fn build_track_query_where(query: &TrackQuery) -> (String, Vec<Value>) {
     let mut where_clauses = Vec::new();
     let mut bind_values = Vec::new();
 
-    if query.staging_only {
-        where_clauses.push("t.in_staging = 1".to_string());
+    if query.duplicates_only {
+        where_clauses.push("t.rel_path LIKE '.tagdeck_duplicates/%'".to_string());
+    } else if query.staging_only {
+        where_clauses.push(
+            "t.in_staging = 1 AND t.rel_path NOT LIKE '.tagdeck_duplicates/%'".to_string(),
+        );
     } else if !query.include_staging {
         where_clauses.push("t.in_staging = 0".to_string());
+    } else {
+        where_clauses.push("t.rel_path NOT LIKE '.tagdeck_duplicates/%'".to_string());
     }
 
     if let Some(pid) = query.playlist_id {
@@ -1145,6 +1172,56 @@ fn hygiene_where_clause(issue: HygieneIssueKind, include_staging: bool) -> &'sta
                   (SELECT lower(trim(artist)) FROM tracks \
                    WHERE in_staging = 0 AND artist IS NOT NULL AND trim(artist) != '' \
                    GROUP BY lower(trim(artist)) HAVING COUNT(DISTINCT artist) > 1))"
+            }
+        }
+        HygieneIssueKind::SameAlbumDuplicates => {
+            if include_staging {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' \
+                  AND t.album IS NOT NULL AND trim(t.album) != '' \
+                  AND t.title IS NOT NULL AND trim(t.title) != '' \
+                  AND t.duration_ms > 0 \
+                  AND (lower(trim(t.artist)), lower(trim(t.album)), lower(trim(t.title)), CAST(t.duration_ms / 2000 AS INTEGER)) IN \
+                  (SELECT lower(trim(artist)), lower(trim(album)), lower(trim(title)), CAST(duration_ms / 2000 AS INTEGER) FROM tracks \
+                   WHERE artist IS NOT NULL AND trim(artist) != '' \
+                     AND album IS NOT NULL AND trim(album) != '' \
+                     AND title IS NOT NULL AND trim(title) != '' \
+                     AND duration_ms > 0 \
+                   GROUP BY 1, 2, 3, 4 HAVING COUNT(*) > 1))"
+            } else {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' \
+                  AND t.album IS NOT NULL AND trim(t.album) != '' \
+                  AND t.title IS NOT NULL AND trim(t.title) != '' \
+                  AND t.duration_ms > 0 \
+                  AND (lower(trim(t.artist)), lower(trim(t.album)), lower(trim(t.title)), CAST(t.duration_ms / 2000 AS INTEGER)) IN \
+                  (SELECT lower(trim(artist)), lower(trim(album)), lower(trim(title)), CAST(duration_ms / 2000 AS INTEGER) FROM tracks \
+                   WHERE in_staging = 0 AND artist IS NOT NULL AND trim(artist) != '' \
+                     AND album IS NOT NULL AND trim(album) != '' \
+                     AND title IS NOT NULL AND trim(title) != '' \
+                     AND duration_ms > 0 \
+                   GROUP BY 1, 2, 3, 4 HAVING COUNT(*) > 1))"
+            }
+        }
+        HygieneIssueKind::CrossAlbumDuplicates => {
+            if include_staging {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' \
+                  AND t.title IS NOT NULL AND trim(t.title) != '' \
+                  AND t.duration_ms > 0 \
+                  AND (lower(trim(t.artist)), lower(trim(t.title)), CAST(t.duration_ms / 2000 AS INTEGER)) IN \
+                  (SELECT lower(trim(artist)), lower(trim(title)), CAST(duration_ms / 2000 AS INTEGER) FROM tracks \
+                   WHERE artist IS NOT NULL AND trim(artist) != '' \
+                     AND title IS NOT NULL AND trim(title) != '' \
+                     AND duration_ms > 0 \
+                   GROUP BY 1, 2, 3 HAVING COUNT(*) > 1))"
+            } else {
+                "(t.artist IS NOT NULL AND trim(t.artist) != '' \
+                  AND t.title IS NOT NULL AND trim(t.title) != '' \
+                  AND t.duration_ms > 0 \
+                  AND (lower(trim(t.artist)), lower(trim(t.title)), CAST(t.duration_ms / 2000 AS INTEGER)) IN \
+                  (SELECT lower(trim(artist)), lower(trim(title)), CAST(duration_ms / 2000 AS INTEGER) FROM tracks \
+                   WHERE in_staging = 0 AND artist IS NOT NULL AND trim(artist) != '' \
+                     AND title IS NOT NULL AND trim(title) != '' \
+                     AND duration_ms > 0 \
+                   GROUP BY 1, 2, 3 HAVING COUNT(*) > 1))"
             }
         }
         HygieneIssueKind::MissingTitle => "(t.title IS NULL OR trim(t.title) = '')",

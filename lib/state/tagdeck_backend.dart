@@ -147,6 +147,20 @@ abstract class TagDeckBackend {
     required String description,
   });
 
+  Future<frb.BatchPlanPreviewDto> previewQuarantineDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  });
+
+  Future<frb.BatchPlanPreviewDto> previewRestoreDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  });
+
+  Future<int> emptyDuplicatesQuarantine();
+
+  Future<void> setKeepLibraryOrganized({required bool enabled});
+
   Future<frb.BatchPlanPreviewDto> previewBoxSetBatch({
     required frb.BoxSetBatchRequestDto request,
   });
@@ -386,6 +400,34 @@ class FrbTagDeckBackend implements TagDeckBackend {
         trackIds: Int64List.fromList(trackIds),
         description: description,
       );
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewQuarantineDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      frb.previewQuarantineDuplicatesBatch(
+        trackIds: Int64List.fromList(trackIds),
+        description: description,
+      );
+
+  @override
+  Future<frb.BatchPlanPreviewDto> previewRestoreDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      frb.previewRestoreDuplicatesBatch(
+        trackIds: Int64List.fromList(trackIds),
+        description: description,
+      );
+
+  @override
+  Future<int> emptyDuplicatesQuarantine() async =>
+      (await frb.emptyDuplicatesQuarantine()).toInt();
+
+  @override
+  Future<void> setKeepLibraryOrganized({required bool enabled}) =>
+      frb.setKeepLibraryOrganized(enabled: enabled);
 
   @override
   Future<frb.BatchPlanPreviewDto> previewBoxSetBatch({

@@ -38,7 +38,7 @@ Free and open source, for **Linux, macOS, and Windows**.
 
 **A tidy front door for new music.** Drop a fresh download onto TagDeck—even a single-file EAC rip with a `.cue` sheet (FLAC, WavPack, APE, TTA, or ALAC). It automatically splits `.cue` album images into lossless tagged FLAC tracks in a holding area while you review them, then files everything neatly into your library with sensible folder and file names on every system.
 
-**Catches the small stuff.** Stray spaces, double spaces, near-duplicate names: the invisible mess that splits one artist into two. TagDeck finds it in the sidebar and cleans it in one go.
+**Catches the small stuff—and duplicates.** Stray spaces, double spaces, near-duplicate artist names, and accidental same-album or cross-album duplicates: TagDeck flags them in the sidebar, moves unwanted copies safely into a reversible **Duplicates Quarantine** (never silent deletion), and can optionally keep your folders organized automatically as you edit tags.
 
 **Big libraries welcome.** Built for collections of 100,000 tracks and more, whether they live on your computer or on a home network drive. Scrolling stays smooth and searching is instant.
 
@@ -89,7 +89,7 @@ flutter build linux --release   # or macos / windows
 Linux AppImage:
 
 ```bash
-DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.1.0
+DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.2.0
 ```
 
 </details>

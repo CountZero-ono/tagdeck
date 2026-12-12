@@ -151,6 +151,17 @@ class _SidebarPaneState extends State<SidebarPane> {
               selected: c.viewSource == LibraryViewSource.staging,
               onTap: () => c.setViewSource(LibraryViewSource.staging),
             ),
+            if ((status?.duplicatesQuarantineTracks.toInt() ?? 0) > 0 ||
+                c.viewSource == LibraryViewSource.duplicatesQuarantine)
+              _SidebarItem(
+                icon: Icons.delete_sweep_outlined,
+                label: 'Duplicates Quarantine',
+                count: status?.duplicatesQuarantineTracks.toInt(),
+                selected:
+                    c.viewSource == LibraryViewSource.duplicatesQuarantine,
+                onTap: () =>
+                    c.setViewSource(LibraryViewSource.duplicatesQuarantine),
+              ),
             if (c.hygieneSummary != null)
               _buildAlertsSection(p, c, c.hygieneSummary!),
             const SizedBox(height: 8),
@@ -295,6 +306,16 @@ class _SidebarPaneState extends State<SidebarPane> {
         kind: HygieneIssueKindDto.duplicateArtistVariants,
         count: summary.duplicateArtistVariants.toInt(),
         severityAmber: true,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.sameAlbumDuplicates,
+        count: summary.sameAlbumDuplicates.toInt(),
+        severityAmber: true,
+      ),
+      _AlertEntry(
+        kind: HygieneIssueKindDto.crossAlbumDuplicates,
+        count: summary.crossAlbumDuplicates.toInt(),
+        severityAmber: false,
       ),
       _AlertEntry(
         kind: HygieneIssueKindDto.missingTitle,

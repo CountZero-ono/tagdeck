@@ -30,6 +30,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
 
   late bool _lmsAutoRescan;
   late bool _volumioAutoRescan;
+  late bool _keepLibraryOrganized;
   late CoverArtModeDto _coverArtMode;
   FpcalcStatusDto? _fpcalcStatus;
   int _fpcalcNonce = 0;
@@ -59,6 +60,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
     _ffmpegPathCtrl = TextEditingController(text: c.ffmpegPath ?? '');
     _lmsAutoRescan = c.lmsAutoRescan;
     _volumioAutoRescan = c.volumioAutoRescan;
+    _keepLibraryOrganized = c.keepLibraryOrganized;
     _coverArtMode = c.defaultCoverArtMode;
     _refreshFpcalc();
     _refreshFfmpeg();
@@ -249,6 +251,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
         acoustidApiKey: _acoustidKeyCtrl.text,
         fpcalcPath: _fpcalcPathCtrl.text,
         ffmpegPath: _ffmpegPathCtrl.text,
+        keepLibraryOrganized: _keepLibraryOrganized,
         defaultCoverArtMode: _coverArtMode,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -622,6 +625,24 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              Divider(height: 1, color: p.border),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const ValueKey('keep-library-organized-switch'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text(
+                  'Keep library folder organized (auto-rename on tag edits)',
+                  style: TextStyle(fontSize: 12),
+                ),
+                subtitle: Text(
+                  'When enabled, editing Artist, Album, Title, or Track/Disc # also previews renaming the folder and file in the same Undo Journal batch.',
+                  style: TextStyle(fontSize: 11, color: p.textMuted),
+                ),
+                value: _keepLibraryOrganized,
+                onChanged: (v) => setState(() => _keepLibraryOrganized = v),
               ),
             ],
           ),

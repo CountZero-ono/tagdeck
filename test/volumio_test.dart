@@ -45,6 +45,7 @@ class _VolumioFakeBackend implements TagDeckBackend {
         serverLibraryRoot: serverLibraryRoot,
         totalTracks: BigInt.from(tracks.length),
         stagingTracks: BigInt.zero,
+        duplicatesQuarantineTracks: BigInt.zero,
       );
 
   @override
@@ -53,6 +54,7 @@ class _VolumioFakeBackend implements TagDeckBackend {
         dbPath: '/tmp/lib.sqlite',
         totalTracks: BigInt.from(tracks.length),
         stagingTracks: BigInt.zero,
+        duplicatesQuarantineTracks: BigInt.zero,
       );
 
   @override
@@ -89,6 +91,8 @@ class _VolumioFakeBackend implements TagDeckBackend {
         leadingTrailingWhitespace: BigInt.zero,
         doubleSpaces: BigInt.zero,
         duplicateArtistVariants: BigInt.zero,
+        sameAlbumDuplicates: BigInt.zero,
+        crossAlbumDuplicates: BigInt.zero,
         missingTitle: BigInt.zero,
         missingArtist: BigInt.zero,
         missingGenre: BigInt.zero,
@@ -182,6 +186,26 @@ class _VolumioFakeBackend implements TagDeckBackend {
     required String description,
   }) =>
       throw UnimplementedError();
+
+  @override
+  Future<BatchPlanPreviewDto> previewQuarantineDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<BatchPlanPreviewDto> previewRestoreDuplicatesBatch({
+    required List<int> trackIds,
+    required String description,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<int> emptyDuplicatesQuarantine() async => 0;
+
+  @override
+  Future<void> setKeepLibraryOrganized({required bool enabled}) async {}
 
   @override
   Future<BatchPlanPreviewDto> previewBoxSetBatch({

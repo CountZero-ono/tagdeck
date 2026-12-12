@@ -39,6 +39,7 @@ class UiPrefs {
     this.acoustidApiKey,
     this.fpcalcPath,
     this.ffmpegPath,
+    this.keepLibraryOrganized = false,
     this.defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile,
   }) : browserDimensions =
            browserDimensions ??
@@ -83,6 +84,7 @@ class UiPrefs {
   final String? acoustidApiKey;
   final String? fpcalcPath;
   final String? ffmpegPath;
+  final bool keepLibraryOrganized;
   final CoverArtModeDto defaultCoverArtMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -111,6 +113,7 @@ class UiPrefs {
     'acoustidApiKey': acoustidApiKey,
     'fpcalcPath': fpcalcPath,
     'ffmpegPath': ffmpegPath,
+    'keepLibraryOrganized': keepLibraryOrganized,
     'defaultCoverArtMode': defaultCoverArtMode.name,
   };
 
@@ -215,6 +218,7 @@ class UiPrefs {
       acoustidApiKey: optStr('acoustidApiKey'),
       fpcalcPath: optStr('fpcalcPath'),
       ffmpegPath: optStr('ffmpegPath'),
+      keepLibraryOrganized: boolOr('keepLibraryOrganized', false),
       defaultCoverArtMode: defaultCoverArtMode,
     );
   }

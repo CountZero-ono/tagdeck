@@ -288,3 +288,159 @@ fn clean_whitespace_batch_collapses_double_spaces_and_rolls_back() {
         .iter()
         .any(|w| w.contains("vanished.flac")));
 }
+
+#[test]
+fn duplicate_detection_and_quarantine_commit_and_rollback() {
+    use tagdeck_core::{
+        plan_quarantine_duplicates_batch, HygieneIssueKind, TrackQuery,
+    };
+
+    let dir = TempDir::new().unwrap();
+    let flac_a = dir.path().join("Artist/Album/01 Song.flac");
+    let mp3_a = dir.path().join("Artist/Album/01 Song.mp3");
+    let flac_comp = dir.path().join("Compilations/Best Of/05 Song.flac");
+    fs::create_dir_all(flac_a.parent().unwrap()).unwrap();
+    fs::create_dir_all(flac_comp.parent().unwrap()).unwrap();
+    fs::copy(fixture_path("padded.flac"), &flac_a).unwrap();
+    fs::copy(fixture_path("sample.mp3"), &mp3_a).unwrap();
+    fs::copy(fixture_path("padded.flac"), &flac_comp).unwrap();
+
+    for (p, album) in [
+        (&flac_a, "Original Album"),
+        (&mp3_a, "Original Album"),
+        (&flac_comp, "Best Of"),
+    ] {
+        write_track_patch(
+            p,
+            &TagPatch {
+                artist: FieldPatch::Set("Same Artist".to_string()),
+                album: FieldPatch::Set(album.to_string()),
+                title: FieldPatch::Set("Same Song".to_string()),
+                ..TagPatch::default()
+            },
+            &TagWriteOptions::default(),
+        )
+        .unwrap();
+    }
+
+    let mut db = LibraryDb::open_in_memory().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+
+    let summary = db.query_hygiene_summary(false).unwrap();
+    assert_eq!(summary.same_album_duplicates, 2);
+    assert_eq!(summary.cross_album_duplicates, 3);
+
+    let same_album_tracks = db
+        .query_tracks(&TrackQuery {
+            hygiene_filter: Some(HygieneIssueKind::SameAlbumDuplicates),
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert_eq!(same_album_tracks.len(), 2);
+
+    let mp3_row = db
+        .get_track_by_rel_path("Artist/Album/01 Song.mp3")
+        .unwrap()
+        .unwrap();
+    let plan = plan_quarantine_duplicates_batch(
+        &db,
+        &cfg,
+        &[mp3_row.id],
+        "Quarantine duplicate MP3",
+    )
+    .unwrap();
+    assert_eq!(plan.operations.len(), 1);
+    assert!(plan.blocking_issues.is_empty());
+
+    let commit_rep = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(commit_rep.applied, 1);
+    assert!(!mp3_a.exists());
+    assert!(dir
+        .path()
+        .join(".tagdeck_duplicates/Artist/Album/01 Song.mp3")
+        .exists());
+
+    // Quarantined duplicate leaves both All Tracks and Staging Quarantine
+    let summary_after = db.query_hygiene_summary(false).unwrap();
+    assert_eq!(summary_after.same_album_duplicates, 0);
+    assert_eq!(summary_after.cross_album_duplicates, 2);
+    let staging_tracks = db
+        .query_tracks(&TrackQuery {
+            staging_only: true,
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert!(staging_tracks.is_empty());
+
+    // Rollback restores the file and counts cleanly
+    let rb = rollback_batch(&mut db, &cfg, &plan.id, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rb.rolled_back, 1);
+    assert!(mp3_a.exists());
+    assert_eq!(
+        db.query_hygiene_summary(false).unwrap().same_album_duplicates,
+        2
+    );
+}
+
+#[test]
+fn keep_library_organized_appends_folder_move_and_rolls_back_atomically() {
+    use tagdeck_core::{append_auto_organize_moves, SanitizeOptions};
+
+    let dir = TempDir::new().unwrap();
+    let bad_dir = dir.path().join(" Leading Artist/Album");
+    fs::create_dir_all(&bad_dir).unwrap();
+    let track_path = bad_dir.join("01 Prelude.flac");
+    fs::copy(fixture_path("padded.flac"), &track_path).unwrap();
+
+    write_track_patch(
+        &track_path,
+        &TagPatch {
+            artist: FieldPatch::Set(" Leading Artist".to_string()),
+            album_artist: FieldPatch::Set(" Leading Artist".to_string()),
+            album: FieldPatch::Set("Album".to_string()),
+            title: FieldPatch::Set("Prelude".to_string()),
+            track_number: FieldPatch::Set(1),
+            ..TagPatch::default()
+        },
+        &TagWriteOptions::default(),
+    )
+    .unwrap();
+
+    let mut db = LibraryDb::open_in_memory().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+
+    let row = db
+        .get_track_by_rel_path(" Leading Artist/Album/01 Prelude.flac")
+        .unwrap()
+        .unwrap();
+    let mut plan = plan_clean_whitespace_batch(
+        &db,
+        &cfg,
+        &[row.id],
+        false,
+        "Clean whitespace + organize",
+    )
+    .unwrap();
+    append_auto_organize_moves(&db, &cfg, &mut plan, &SanitizeOptions::default()).unwrap();
+
+    // Must contain both the Tag edit AND the Move to the clean folder
+    assert_eq!(plan.operations.len(), 2);
+
+    let commit_rep = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(commit_rep.applied, 2);
+    let clean_path = dir.path().join("Leading Artist/Album/01 - Prelude.flac");
+    assert!(clean_path.exists(), "expected moved file at {}", clean_path.display());
+    assert!(!track_path.exists());
+    let (meta_after, _) = read_track(&clean_path).unwrap();
+    assert_eq!(meta_after.artist.as_deref(), Some("Leading Artist"));
+
+    // LIFO rollback moves file back first, then restores original leading-space tag
+    let rb = rollback_batch(&mut db, &cfg, &plan.id, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rb.rolled_back, 2);
+    assert!(track_path.exists());
+    assert!(!clean_path.exists());
+    let (meta_rb, _) = read_track(&track_path).unwrap();
+    assert_eq!(meta_rb.artist.as_deref(), Some(" Leading Artist"));
+}

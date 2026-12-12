@@ -10,6 +10,7 @@ import 'package:tagdeck/utils/formatters.dart';
 enum LibraryViewSource {
   allTracks,
   staging,
+  duplicatesQuarantine,
   playlist,
   hygiene,
 }
@@ -48,6 +49,8 @@ String hygieneIssueLabel(HygieneIssueKindDto kind) {
     HygieneIssueKindDto.leadingTrailingWhitespace => 'Leading/Trailing Spaces',
     HygieneIssueKindDto.doubleSpaces => 'Double Spaces',
     HygieneIssueKindDto.duplicateArtistVariants => 'Artist Name Variants',
+    HygieneIssueKindDto.sameAlbumDuplicates => 'Same-Album Duplicates',
+    HygieneIssueKindDto.crossAlbumDuplicates => 'Cross-Album Duplicates',
     HygieneIssueKindDto.missingTitle => 'Missing Title',
     HygieneIssueKindDto.missingArtist => 'Missing Artist',
     HygieneIssueKindDto.missingGenre => 'Missing Genre',
@@ -114,7 +117,9 @@ class LibraryController extends ChangeNotifier {
       acoustidApiKey = prefs.acoustidApiKey;
       fpcalcPath = prefs.fpcalcPath;
       ffmpegPath = prefs.ffmpegPath;
+      keepLibraryOrganized = prefs.keepLibraryOrganized;
       defaultCoverArtMode = prefs.defaultCoverArtMode;
+      backend.setKeepLibraryOrganized(enabled: keepLibraryOrganized);
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
     } else {
       _resetPanes(standardPreset);
@@ -170,6 +175,7 @@ class LibraryController extends ChangeNotifier {
   String? acoustidApiKey;
   String? fpcalcPath;
   String? ffmpegPath;
+  bool keepLibraryOrganized = false;
   CoverArtModeDto defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile;
   TrackCoverArtDto? selectedTrackCoverArt;
   int? _loadedCoverArtTrackId;
@@ -284,6 +290,7 @@ class LibraryController extends ChangeNotifier {
         acoustidApiKey: acoustidApiKey,
         fpcalcPath: fpcalcPath,
         ffmpegPath: ffmpegPath,
+        keepLibraryOrganized: keepLibraryOrganized,
         defaultCoverArtMode: defaultCoverArtMode,
       ),
     );
@@ -767,6 +774,7 @@ class LibraryController extends ChangeNotifier {
           viewSource == LibraryViewSource.playlist ? activePlaylistId : null,
       includeStaging: viewSource != LibraryViewSource.allTracks,
       stagingOnly: viewSource == LibraryViewSource.staging,
+      duplicatesOnly: viewSource == LibraryViewSource.duplicatesQuarantine,
       hygieneFilter:
           viewSource == LibraryViewSource.hygiene ? activeHygieneIssue : null,
       sortBy: sortBy,
@@ -1023,6 +1031,58 @@ class LibraryController extends ChangeNotifier {
     }
   }
 
+  Future<BatchPlanPreviewDto?> previewQuarantineDuplicates(
+    List<int> trackIds,
+  ) async {
+    if (trackIds.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.previewQuarantineDuplicatesBatch(
+        trackIds: trackIds,
+        description:
+            'Quarantine ${trackIds.length} duplicate track(s) to .tagdeck_duplicates/',
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<BatchPlanPreviewDto?> previewRestoreDuplicates(
+    List<int> trackIds,
+  ) async {
+    if (trackIds.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.previewRestoreDuplicatesBatch(
+        trackIds: trackIds,
+        description:
+            'Restore ${trackIds.length} track(s) from Duplicates Quarantine',
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<int?> emptyDuplicatesQuarantine() async {
+    errorMessage = null;
+    try {
+      final removed = await backend.emptyDuplicatesQuarantine();
+      statusBanner =
+          'Permanently deleted ${formatCount(removed)} quarantined duplicate(s)';
+      status = await backend.getLibraryStatus();
+      await refreshAll(fromPane: 0);
+      return removed;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<BatchPlanPreviewDto?> previewBoxSet(
     BoxSetBatchRequestDto request,
   ) async {
@@ -1164,6 +1224,7 @@ class LibraryController extends ChangeNotifier {
     String? acoustidApiKey,
     String? fpcalcPath,
     String? ffmpegPath,
+    bool? keepLibraryOrganized,
     required CoverArtModeDto defaultCoverArtMode,
   }) async {
     this.serverLibraryRoot = _cleanOpt(serverLibraryRoot);
@@ -1180,6 +1241,10 @@ class LibraryController extends ChangeNotifier {
     this.fpcalcPath = _cleanOpt(fpcalcPath);
     if (ffmpegPath != null) {
       this.ffmpegPath = _cleanOpt(ffmpegPath);
+    }
+    if (keepLibraryOrganized != null) {
+      this.keepLibraryOrganized = keepLibraryOrganized;
+      await backend.setKeepLibraryOrganized(enabled: keepLibraryOrganized);
     }
     this.defaultCoverArtMode = defaultCoverArtMode;
     savePrefs();

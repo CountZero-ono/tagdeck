@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1065346472;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1489454006;
 
 // Section: executor
 
@@ -390,6 +390,38 @@ fn wire__crate__api__library__discard_tag_plan_impl(
             move |context| {
                 transform_result_sse::<_, String>((move || {
                     let output_ok = crate::api::library::discard_tag_plan(api_plan_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__empty_duplicates_quarantine_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "empty_duplicates_quarantine",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::empty_duplicates_quarantine()?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1164,6 +1196,80 @@ fn wire__crate__api__library__preview_cloud_merge_batch_impl(
         },
     )
 }
+fn wire__crate__api__library__preview_quarantine_duplicates_batch_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_quarantine_duplicates_batch",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            let api_description = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::preview_quarantine_duplicates_batch(
+                        api_track_ids,
+                        api_description,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__preview_restore_duplicates_batch_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_restore_duplicates_batch",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            let api_description = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::preview_restore_duplicates_batch(
+                        api_track_ids,
+                        api_description,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__library__preview_tag_batch_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1518,6 +1624,41 @@ fn wire__crate__api__library__scan_watch_folder_impl(
                 transform_result_sse::<_, String>((move || {
                     let output_ok =
                         crate::api::library::scan_watch_folder(api_watch_dir, api_ffmpeg_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__set_keep_library_organized_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_keep_library_organized",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_enabled = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::library::set_keep_library_organized(api_enabled);
+                    })?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2064,11 +2205,13 @@ impl SseDecode for crate::api::library::HygieneIssueKindDto {
             0 => crate::api::library::HygieneIssueKindDto::LeadingTrailingWhitespace,
             1 => crate::api::library::HygieneIssueKindDto::DoubleSpaces,
             2 => crate::api::library::HygieneIssueKindDto::DuplicateArtistVariants,
-            3 => crate::api::library::HygieneIssueKindDto::MissingTitle,
-            4 => crate::api::library::HygieneIssueKindDto::MissingArtist,
-            5 => crate::api::library::HygieneIssueKindDto::MissingGenre,
-            6 => crate::api::library::HygieneIssueKindDto::MissingTrackNumber,
-            7 => crate::api::library::HygieneIssueKindDto::MissingYear,
+            3 => crate::api::library::HygieneIssueKindDto::SameAlbumDuplicates,
+            4 => crate::api::library::HygieneIssueKindDto::CrossAlbumDuplicates,
+            5 => crate::api::library::HygieneIssueKindDto::MissingTitle,
+            6 => crate::api::library::HygieneIssueKindDto::MissingArtist,
+            7 => crate::api::library::HygieneIssueKindDto::MissingGenre,
+            8 => crate::api::library::HygieneIssueKindDto::MissingTrackNumber,
+            9 => crate::api::library::HygieneIssueKindDto::MissingYear,
             _ => unreachable!("Invalid variant for HygieneIssueKindDto: {}", inner),
         };
     }
@@ -2080,6 +2223,8 @@ impl SseDecode for crate::api::library::HygieneSummaryDto {
         let mut var_leadingTrailingWhitespace = <u64>::sse_decode(deserializer);
         let mut var_doubleSpaces = <u64>::sse_decode(deserializer);
         let mut var_duplicateArtistVariants = <u64>::sse_decode(deserializer);
+        let mut var_sameAlbumDuplicates = <u64>::sse_decode(deserializer);
+        let mut var_crossAlbumDuplicates = <u64>::sse_decode(deserializer);
         let mut var_missingTitle = <u64>::sse_decode(deserializer);
         let mut var_missingArtist = <u64>::sse_decode(deserializer);
         let mut var_missingGenre = <u64>::sse_decode(deserializer);
@@ -2089,6 +2234,8 @@ impl SseDecode for crate::api::library::HygieneSummaryDto {
             leading_trailing_whitespace: var_leadingTrailingWhitespace,
             double_spaces: var_doubleSpaces,
             duplicate_artist_variants: var_duplicateArtistVariants,
+            same_album_duplicates: var_sameAlbumDuplicates,
+            cross_album_duplicates: var_crossAlbumDuplicates,
             missing_title: var_missingTitle,
             missing_artist: var_missingArtist,
             missing_genre: var_missingGenre,
@@ -2174,12 +2321,14 @@ impl SseDecode for crate::api::library::LibraryStatusDto {
         let mut var_serverLibraryRoot = <Option<String>>::sse_decode(deserializer);
         let mut var_totalTracks = <u64>::sse_decode(deserializer);
         let mut var_stagingTracks = <u64>::sse_decode(deserializer);
+        let mut var_duplicatesQuarantineTracks = <u64>::sse_decode(deserializer);
         return crate::api::library::LibraryStatusDto {
             local_library_root: var_localLibraryRoot,
             db_path: var_dbPath,
             server_library_root: var_serverLibraryRoot,
             total_tracks: var_totalTracks,
             staging_tracks: var_stagingTracks,
+            duplicates_quarantine_tracks: var_duplicatesQuarantineTracks,
         };
     }
 }
@@ -2475,6 +2624,17 @@ impl SseDecode for Option<String> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<bool>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -2852,6 +3012,7 @@ impl SseDecode for crate::api::library::TrackQueryDto {
         let mut var_playlistId = <Option<i64>>::sse_decode(deserializer);
         let mut var_includeStaging = <bool>::sse_decode(deserializer);
         let mut var_stagingOnly = <bool>::sse_decode(deserializer);
+        let mut var_duplicatesOnly = <Option<bool>>::sse_decode(deserializer);
         let mut var_hygieneFilter =
             <Option<crate::api::library::HygieneIssueKindDto>>::sse_decode(deserializer);
         let mut var_sortBy = <crate::api::library::TrackSortFieldDto>::sse_decode(deserializer);
@@ -2864,6 +3025,7 @@ impl SseDecode for crate::api::library::TrackQueryDto {
             playlist_id: var_playlistId,
             include_staging: var_includeStaging,
             staging_only: var_stagingOnly,
+            duplicates_only: var_duplicatesOnly,
             hygiene_filter: var_hygieneFilter,
             sort_by: var_sortBy,
             sort_dir: var_sortDir,
@@ -3105,102 +3267,126 @@ fn pde_ffi_dispatcher_primary_impl(
         8 => wire__crate__api__library__detect_ffmpeg_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__library__detect_fpcalc_impl(port, ptr, rust_vec_len, data_len),
         10 => wire__crate__api__library__discard_tag_plan_impl(port, ptr, rust_vec_len, data_len),
-        11 => {
+        11 => wire__crate__api__library__empty_duplicates_quarantine_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        12 => {
             wire__crate__api__library__export_playlist_m3u8_impl(port, ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__library__export_playlist_volumio_impl(
+        13 => wire__crate__api__library__export_playlist_volumio_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        13 => wire__crate__api__library__export_tracks_m3u8_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        14 => wire__crate__api__library__export_tracks_m3u8_impl(port, ptr, rust_vec_len, data_len),
+        15 => {
             wire__crate__api__library__export_tracks_volumio_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => wire__crate__api__library__fetch_cover_art_candidates_impl(
+        16 => wire__crate__api__library__fetch_cover_art_candidates_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => {
+        17 => {
             wire__crate__api__spike__generate_dummy_tracks_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__library__ingest_paths_to_staging_impl(
+        18 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__library__ingest_paths_to_staging_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
-        24 => {
+        23 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__library__list_journal_batches_impl(port, ptr, rust_vec_len, data_len)
         }
-        25 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__library__preview_auto_file_batch_impl(
+        26 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__library__preview_auto_file_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => {
+        32 => {
             wire__crate__api__library__preview_box_set_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        32 => wire__crate__api__library__preview_cloud_merge_batch_impl(
+        33 => wire__crate__api__library__preview_cloud_merge_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        33 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
+        34 => wire__crate__api__library__preview_quarantine_duplicates_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
-        36 => {
+        35 => wire__crate__api__library__preview_restore_duplicates_batch_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        36 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        38 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__library__query_hygiene_summary_impl(port, ptr, rust_vec_len, data_len)
         }
-        37 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
-        38 => {
+        40 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
+        41 => {
             wire__crate__api__library__read_track_cover_art_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__library__rollback_journal_batch_impl(
+        42 => wire__crate__api__library__rollback_journal_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__library__scan_library_incremental_impl(
+        43 => wire__crate__api__library__scan_library_incremental_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__library__scan_progress_dto_default_impl(
+        44 => wire__crate__api__library__scan_progress_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        42 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__library__set_server_library_root_impl(
+        45 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__library__set_keep_library_organized_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__library__volumio_ping_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__library__volumio_trigger_rescan_impl(
+        47 => wire__crate__api__library__set_server_library_root_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        48 => wire__crate__api__library__volumio_ping_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__library__volumio_trigger_rescan_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3218,9 +3404,9 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        18 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3745,11 +3931,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::HygieneIssueKindDto 
             Self::LeadingTrailingWhitespace => 0.into_dart(),
             Self::DoubleSpaces => 1.into_dart(),
             Self::DuplicateArtistVariants => 2.into_dart(),
-            Self::MissingTitle => 3.into_dart(),
-            Self::MissingArtist => 4.into_dart(),
-            Self::MissingGenre => 5.into_dart(),
-            Self::MissingTrackNumber => 6.into_dart(),
-            Self::MissingYear => 7.into_dart(),
+            Self::SameAlbumDuplicates => 3.into_dart(),
+            Self::CrossAlbumDuplicates => 4.into_dart(),
+            Self::MissingTitle => 5.into_dart(),
+            Self::MissingArtist => 6.into_dart(),
+            Self::MissingGenre => 7.into_dart(),
+            Self::MissingTrackNumber => 8.into_dart(),
+            Self::MissingYear => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3774,6 +3962,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::HygieneSummaryDto {
                 .into_dart(),
             self.double_spaces.into_into_dart().into_dart(),
             self.duplicate_artist_variants.into_into_dart().into_dart(),
+            self.same_album_duplicates.into_into_dart().into_dart(),
+            self.cross_album_duplicates.into_into_dart().into_dart(),
             self.missing_title.into_into_dart().into_dart(),
             self.missing_artist.into_into_dart().into_dart(),
             self.missing_genre.into_into_dart().into_dart(),
@@ -3875,6 +4065,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::LibraryStatusDto {
             self.server_library_root.into_into_dart().into_dart(),
             self.total_tracks.into_into_dart().into_dart(),
             self.staging_tracks.into_into_dart().into_dart(),
+            self.duplicates_quarantine_tracks
+                .into_into_dart()
+                .into_dart(),
         ]
         .into_dart()
     }
@@ -4309,6 +4502,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TrackQueryDto {
             self.playlist_id.into_into_dart().into_dart(),
             self.include_staging.into_into_dart().into_dart(),
             self.staging_only.into_into_dart().into_dart(),
+            self.duplicates_only.into_into_dart().into_dart(),
             self.hygiene_filter.into_into_dart().into_dart(),
             self.sort_by.into_into_dart().into_dart(),
             self.sort_dir.into_into_dart().into_dart(),
@@ -4825,11 +5019,13 @@ impl SseEncode for crate::api::library::HygieneIssueKindDto {
                 crate::api::library::HygieneIssueKindDto::LeadingTrailingWhitespace => 0,
                 crate::api::library::HygieneIssueKindDto::DoubleSpaces => 1,
                 crate::api::library::HygieneIssueKindDto::DuplicateArtistVariants => 2,
-                crate::api::library::HygieneIssueKindDto::MissingTitle => 3,
-                crate::api::library::HygieneIssueKindDto::MissingArtist => 4,
-                crate::api::library::HygieneIssueKindDto::MissingGenre => 5,
-                crate::api::library::HygieneIssueKindDto::MissingTrackNumber => 6,
-                crate::api::library::HygieneIssueKindDto::MissingYear => 7,
+                crate::api::library::HygieneIssueKindDto::SameAlbumDuplicates => 3,
+                crate::api::library::HygieneIssueKindDto::CrossAlbumDuplicates => 4,
+                crate::api::library::HygieneIssueKindDto::MissingTitle => 5,
+                crate::api::library::HygieneIssueKindDto::MissingArtist => 6,
+                crate::api::library::HygieneIssueKindDto::MissingGenre => 7,
+                crate::api::library::HygieneIssueKindDto::MissingTrackNumber => 8,
+                crate::api::library::HygieneIssueKindDto::MissingYear => 9,
                 _ => {
                     unimplemented!("");
                 }
@@ -4845,6 +5041,8 @@ impl SseEncode for crate::api::library::HygieneSummaryDto {
         <u64>::sse_encode(self.leading_trailing_whitespace, serializer);
         <u64>::sse_encode(self.double_spaces, serializer);
         <u64>::sse_encode(self.duplicate_artist_variants, serializer);
+        <u64>::sse_encode(self.same_album_duplicates, serializer);
+        <u64>::sse_encode(self.cross_album_duplicates, serializer);
         <u64>::sse_encode(self.missing_title, serializer);
         <u64>::sse_encode(self.missing_artist, serializer);
         <u64>::sse_encode(self.missing_genre, serializer);
@@ -4908,6 +5106,7 @@ impl SseEncode for crate::api::library::LibraryStatusDto {
         <Option<String>>::sse_encode(self.server_library_root, serializer);
         <u64>::sse_encode(self.total_tracks, serializer);
         <u64>::sse_encode(self.staging_tracks, serializer);
+        <u64>::sse_encode(self.duplicates_quarantine_tracks, serializer);
     }
 }
 
@@ -5126,6 +5325,16 @@ impl SseEncode for Option<String> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<bool> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <bool>::sse_encode(value, serializer);
         }
     }
 }
@@ -5397,6 +5606,7 @@ impl SseEncode for crate::api::library::TrackQueryDto {
         <Option<i64>>::sse_encode(self.playlist_id, serializer);
         <bool>::sse_encode(self.include_staging, serializer);
         <bool>::sse_encode(self.staging_only, serializer);
+        <Option<bool>>::sse_encode(self.duplicates_only, serializer);
         <Option<crate::api::library::HygieneIssueKindDto>>::sse_encode(
             self.hygiene_filter,
             serializer,
