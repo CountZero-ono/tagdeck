@@ -6,11 +6,12 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::error::{Result, TagDeckError};
 use crate::model::{
-    AudioFormat, AudioProperties, BrowserBucket, BrowserDimension, BrowserFilter, HygieneIssueKind,
-    HygieneSummary, SortDirection, TrackMetadata, TrackQuery, TrackRecord, TrackSortField,
+    parse_compilation_flag, AudioFormat, AudioProperties, BrowserBucket, BrowserDimension,
+    BrowserFilter, HygieneIssueKind, HygieneSummary, SortDirection, TrackMetadata, TrackQuery,
+    TrackRecord, TrackSortField,
 };
 
-const CURRENT_SCHEMA_VERSION: i32 = 2;
+const CURRENT_SCHEMA_VERSION: i32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanIndexEntry {
@@ -128,6 +129,7 @@ impl LibraryDb {
                     label TEXT,
                     catalog_number TEXT,
                     comment TEXT,
+                    compilation INTEGER NOT NULL DEFAULT 0,
                     has_artwork INTEGER NOT NULL DEFAULT 0,
                     artwork_count INTEGER NOT NULL DEFAULT 0,
                     extra_tags_json TEXT NOT NULL DEFAULT '{}',
@@ -146,6 +148,7 @@ impl LibraryDb {
                 CREATE INDEX IF NOT EXISTS idx_tracks_year ON tracks(year);
                 CREATE INDEX IF NOT EXISTS idx_tracks_format ON tracks(format);
                 CREATE INDEX IF NOT EXISTS idx_tracks_label ON tracks(label);
+                CREATE INDEX IF NOT EXISTS idx_tracks_compilation ON tracks(compilation);
 
                 CREATE VIRTUAL TABLE IF NOT EXISTS tracks_fts USING fts5(
                     title,
@@ -260,6 +263,82 @@ impl LibraryDb {
             )?;
         }
 
+        if version < 3 {
+            let has_compilation_col = {
+                let mut stmt = self.conn.prepare("PRAGMA table_info(tracks)")?;
+                let cols = stmt.query_map([], |row| row.get::<_, String>(1))?;
+                let mut found = false;
+                for col in cols {
+                    if col? == "compilation" {
+                        found = true;
+                        break;
+                    }
+                }
+                found
+            };
+            if !has_compilation_col {
+                self.conn.execute(
+                    "ALTER TABLE tracks ADD COLUMN compilation INTEGER NOT NULL DEFAULT 0",
+                    [],
+                )?;
+            }
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_tracks_compilation ON tracks(compilation)",
+                [],
+            )?;
+
+            // Backfill compilation=1 from legacy extra_tags_json entries and strip COMPILATION key.
+            let candidates: Vec<(i64, String)> = {
+                let mut stmt = self.conn.prepare(
+                    "SELECT id, extra_tags_json FROM tracks WHERE extra_tags_json LIKE '%COMPILATION%' COLLATE NOCASE",
+                )?;
+                let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+                let mut out = Vec::new();
+                for r in rows {
+                    out.push(r?);
+                }
+                out
+            };
+            if !candidates.is_empty() {
+                let tx = self.conn.transaction()?;
+                {
+                    let mut upd = tx.prepare(
+                        "UPDATE tracks SET compilation = CASE WHEN compilation = 1 OR ?2 = 1 THEN 1 ELSE 0 END, extra_tags_json = ?3 WHERE id = ?1",
+                    )?;
+                    for (id, raw_json) in candidates {
+                        let Ok(mut map) =
+                            serde_json::from_str::<BTreeMap<String, Vec<String>>>(&raw_json)
+                        else {
+                            continue;
+                        };
+                        let comp_keys: Vec<String> = map
+                            .keys()
+                            .filter(|k| k.eq_ignore_ascii_case("COMPILATION"))
+                            .cloned()
+                            .collect();
+                        if comp_keys.is_empty() {
+                            continue;
+                        }
+                        let mut is_comp = false;
+                        for k in comp_keys {
+                            if let Some(vals) = map.remove(&k) {
+                                if vals.iter().any(|v| parse_compilation_flag(v)) {
+                                    is_comp = true;
+                                }
+                            }
+                        }
+                        let cleaned_json = serde_json::to_string(&map)?;
+                        upd.execute(params![
+                            id,
+                            if is_comp { 1i64 } else { 0i64 },
+                            cleaned_json
+                        ])?;
+                    }
+                }
+                tx.commit()?;
+            }
+        }
+
         if version < CURRENT_SCHEMA_VERSION {
             self.conn
                 .pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
@@ -343,7 +422,7 @@ impl LibraryDb {
                 title, artist, album_artist, album, genre, year, date,
                 track_number, total_tracks, disc_number, total_discs,
                 composer, conductor, performer, orchestra, work, movement,
-                disc_subtitle, grouping, label, catalog_number, comment,
+                disc_subtitle, grouping, label, catalog_number, comment, compilation,
                 has_artwork, artwork_count, extra_tags_json, date_added
             ) VALUES (
                 ?1, ?2, ?3, ?4, ?5,
@@ -351,8 +430,8 @@ impl LibraryDb {
                 ?12, ?13, ?14, ?15, ?16, ?17, ?18,
                 ?19, ?20, ?21, ?22,
                 ?23, ?24, ?25, ?26, ?27, ?28,
-                ?29, ?30, ?31, ?32, ?33,
-                ?34, ?35, ?36, ?37
+                ?29, ?30, ?31, ?32, ?33, ?34,
+                ?35, ?36, ?37, ?38
             )
             ON CONFLICT(rel_path) DO UPDATE SET
                 file_size = excluded.file_size,
@@ -387,6 +466,7 @@ impl LibraryDb {
                 label = excluded.label,
                 catalog_number = excluded.catalog_number,
                 comment = excluded.comment,
+                compilation = excluded.compilation,
                 has_artwork = excluded.has_artwork,
                 artwork_count = excluded.artwork_count,
                 extra_tags_json = excluded.extra_tags_json
@@ -425,6 +505,7 @@ impl LibraryDb {
                 m.label,
                 m.catalog_number,
                 m.comment,
+                if m.compilation { 1i64 } else { 0i64 },
                 if m.has_artwork { 1i64 } else { 0i64 },
                 m.artwork_count as i64,
                 extra_json,
@@ -493,9 +574,10 @@ impl LibraryDb {
                 label = ?24,
                 catalog_number = ?25,
                 comment = ?26,
-                has_artwork = ?27,
-                artwork_count = ?28,
-                extra_tags_json = ?29
+                compilation = ?27,
+                has_artwork = ?28,
+                artwork_count = ?29,
+                extra_tags_json = ?30
             WHERE id = ?1
             "#,
             params![
@@ -525,6 +607,7 @@ impl LibraryDb {
                 meta.label,
                 meta.catalog_number,
                 meta.comment,
+                if meta.compilation { 1i64 } else { 0i64 },
                 if meta.has_artwork { 1i64 } else { 0i64 },
                 meta.artwork_count as i64,
                 extra_json,
@@ -607,7 +690,7 @@ impl LibraryDb {
             "SELECT {expr} AS val, COUNT(*) AS cnt \
              FROM tracks t {where_sql} \
              GROUP BY val \
-             ORDER BY CASE WHEN val = '' THEN 0 ELSE 1 END, ltrim(val) COLLATE NOCASE ASC, val ASC"
+             ORDER BY CASE WHEN val = char(1) || 'COMPILATIONS' THEN 0 WHEN val = '' THEN 1 ELSE 2 END, ltrim(val) COLLATE NOCASE ASC, val ASC"
         );
 
         let mut stmt = self.conn.prepare(&sql)?;
@@ -979,11 +1062,11 @@ SELECT t.id, t.rel_path, t.file_size, t.mtime_secs, t.mtime_nanos, t.in_staging,
        t.title, t.artist, t.album_artist, t.album, t.genre, t.year, t.date, \
        t.track_number, t.total_tracks, t.disc_number, t.total_discs, \
        t.composer, t.conductor, t.performer, t.orchestra, t.work, t.movement, \
-       t.disc_subtitle, t.grouping, t.label, t.catalog_number, t.comment, \
+       t.disc_subtitle, t.grouping, t.label, t.catalog_number, t.comment, t.compilation, \
        t.has_artwork, t.artwork_count, t.extra_tags_json";
 
 fn row_to_track_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRecord> {
-    let extra_raw: String = row.get(36)?;
+    let extra_raw: String = row.get(37)?;
     let extra_tags: BTreeMap<String, Vec<String>> =
         serde_json::from_str(&extra_raw).unwrap_or_default();
 
@@ -1025,8 +1108,9 @@ fn row_to_track_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRecord>
             label: row.get(31)?,
             catalog_number: row.get(32)?,
             comment: row.get(33)?,
-            has_artwork: row.get::<_, i64>(34)? != 0,
-            artwork_count: row.get::<_, i64>(35)? as u32,
+            compilation: row.get::<_, i64>(34)? != 0,
+            has_artwork: row.get::<_, i64>(35)? != 0,
+            artwork_count: row.get::<_, i64>(36)? as u32,
             extra_tags,
         },
     })
@@ -1104,8 +1188,12 @@ fn append_filter_clauses(
 fn dimension_sql_expr(dim: BrowserDimension) -> &'static str {
     match dim {
         BrowserDimension::Genre => "COALESCE(t.genre, '')",
-        BrowserDimension::Artist => "COALESCE(t.artist, '')",
-        BrowserDimension::AlbumArtist => "COALESCE(t.album_artist, '')",
+        BrowserDimension::Artist => {
+            "CASE WHEN t.compilation = 1 THEN char(1) || 'COMPILATIONS' ELSE COALESCE(t.artist, '') END"
+        }
+        BrowserDimension::AlbumArtist => {
+            "CASE WHEN t.compilation = 1 THEN char(1) || 'COMPILATIONS' ELSE COALESCE(t.album_artist, '') END"
+        }
         BrowserDimension::Composer => "COALESCE(t.composer, '')",
         BrowserDimension::Conductor => "COALESCE(t.conductor, '')",
         BrowserDimension::Performer => "COALESCE(t.performer, '')",

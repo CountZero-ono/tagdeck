@@ -22,6 +22,7 @@ class _VolumioFakeBackend implements TagDeckBackend {
       album: 'The Four Seasons',
       trackNumber: 1,
       discNumber: 1,
+      compilation: false,
       hasArtwork: false,
       artworkCount: 0,
     ),

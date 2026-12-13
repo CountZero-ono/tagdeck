@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use crate::error::{Result, TagDeckError};
 use crate::model::{
-    parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata,
+    parse_compilation_flag, parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch,
+    TrackMetadata,
 };
 use crate::tagging::{
     join_multi_artist, parse_slash_pair, split_multi_artist, TagWriteOptions, TagWriteOutcome,
@@ -270,6 +271,9 @@ fn vorbis_comments_to_metadata(
             "CATALOGNUMBER" => meta.catalog_number = Some(val),
             "COMMENT" | "DESCRIPTION" if meta.comment.is_none() => {
                 meta.comment = Some(val);
+            }
+            "COMPILATION" => {
+                meta.compilation = parse_compilation_flag(&val);
             }
             _ => {
                 meta.extra_tags.entry(key).or_default().push(val);
@@ -857,6 +861,16 @@ fn apply_patch_to_vorbis_comments(
     apply_str_field(&mut comments, &["LABEL", "ORGANIZATION"], &patch.label);
     apply_str_field(&mut comments, &["CATALOGNUMBER"], &patch.catalog_number);
     apply_str_field(&mut comments, &["COMMENT", "DESCRIPTION"], &patch.comment);
+    match patch.compilation {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(true) => {
+            comments.retain(|(k, _)| !k.eq_ignore_ascii_case("COMPILATION"));
+            comments.push(("COMPILATION".to_string(), "1".to_string()));
+        }
+        FieldPatch::Set(false) | FieldPatch::Clear => {
+            comments.retain(|(k, _)| !k.eq_ignore_ascii_case("COMPILATION"));
+        }
+    }
 
     for rem in &patch.extra_remove {
         let upper = rem.to_ascii_uppercase();

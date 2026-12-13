@@ -1978,6 +1978,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BoolPatchDto dco_decode_bool_patch_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return BoolPatchDto(
+      kind: dco_decode_patch_kind_dto(arr[0]),
+      value: dco_decode_opt_box_autoadd_bool(arr[1]),
+    );
+  }
+
+  @protected
   bool dco_decode_box_autoadd_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
@@ -2821,8 +2833,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TagPatchDto dco_decode_tag_patch_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 22)
-      throw Exception('unexpected arr length: expect 22 but see ${arr.length}');
+    if (arr.length != 23)
+      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
     return TagPatchDto(
       title: dco_decode_string_patch_dto(arr[0]),
       artist: dco_decode_string_patch_dto(arr[1]),
@@ -2846,6 +2858,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       label: dco_decode_string_patch_dto(arr[19]),
       catalogNumber: dco_decode_string_patch_dto(arr[20]),
       comment: dco_decode_string_patch_dto(arr[21]),
+      compilation: dco_decode_bool_patch_dto(arr[22]),
     );
   }
 
@@ -2899,8 +2912,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TrackRowDto dco_decode_track_row_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 34)
-      throw Exception('unexpected arr length: expect 34 but see ${arr.length}');
+    if (arr.length != 35)
+      throw Exception('unexpected arr length: expect 35 but see ${arr.length}');
     return TrackRowDto(
       id: dco_decode_i_64(arr[0]),
       relPath: dco_decode_String(arr[1]),
@@ -2934,8 +2947,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       label: dco_decode_opt_String(arr[29]),
       catalogNumber: dco_decode_opt_String(arr[30]),
       comment: dco_decode_opt_String(arr[31]),
-      hasArtwork: dco_decode_bool(arr[32]),
-      artworkCount: dco_decode_u_32(arr[33]),
+      compilation: dco_decode_bool(arr[32]),
+      hasArtwork: dco_decode_bool(arr[33]),
+      artworkCount: dco_decode_u_32(arr[34]),
     );
   }
 
@@ -3107,6 +3121,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  BoolPatchDto sse_decode_bool_patch_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kind = sse_decode_patch_kind_dto(deserializer);
+    var var_value = sse_decode_opt_box_autoadd_bool(deserializer);
+    return BoolPatchDto(kind: var_kind, value: var_value);
   }
 
   @protected
@@ -4249,6 +4271,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_label = sse_decode_string_patch_dto(deserializer);
     var var_catalogNumber = sse_decode_string_patch_dto(deserializer);
     var var_comment = sse_decode_string_patch_dto(deserializer);
+    var var_compilation = sse_decode_bool_patch_dto(deserializer);
     return TagPatchDto(
       title: var_title,
       artist: var_artist,
@@ -4272,6 +4295,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       label: var_label,
       catalogNumber: var_catalogNumber,
       comment: var_comment,
+      compilation: var_compilation,
     );
   }
 
@@ -4364,6 +4388,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_label = sse_decode_opt_String(deserializer);
     var var_catalogNumber = sse_decode_opt_String(deserializer);
     var var_comment = sse_decode_opt_String(deserializer);
+    var var_compilation = sse_decode_bool(deserializer);
     var var_hasArtwork = sse_decode_bool(deserializer);
     var var_artworkCount = sse_decode_u_32(deserializer);
     return TrackRowDto(
@@ -4399,6 +4424,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       label: var_label,
       catalogNumber: var_catalogNumber,
       comment: var_comment,
+      compilation: var_compilation,
       hasArtwork: var_hasArtwork,
       artworkCount: var_artworkCount,
     );
@@ -4552,6 +4578,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_bool_patch_dto(BoolPatchDto self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_patch_kind_dto(self.kind, serializer);
+    sse_encode_opt_box_autoadd_bool(self.value, serializer);
   }
 
   @protected
@@ -5500,6 +5533,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_string_patch_dto(self.label, serializer);
     sse_encode_string_patch_dto(self.catalogNumber, serializer);
     sse_encode_string_patch_dto(self.comment, serializer);
+    sse_encode_bool_patch_dto(self.compilation, serializer);
   }
 
   @protected
@@ -5577,6 +5611,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.label, serializer);
     sse_encode_opt_String(self.catalogNumber, serializer);
     sse_encode_opt_String(self.comment, serializer);
+    sse_encode_bool(self.compilation, serializer);
     sse_encode_bool(self.hasArtwork, serializer);
     sse_encode_u_32(self.artworkCount, serializer);
   }

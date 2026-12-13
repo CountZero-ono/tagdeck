@@ -17,7 +17,10 @@ use lofty::tag::{ItemKey, Tag, TagType};
 use lofty::TextEncoding;
 
 use crate::error::{Result, TagDeckError};
-use crate::model::{parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch, TrackMetadata};
+use crate::model::{
+    parse_compilation_flag, parse_year_prefix, AudioFormat, AudioProperties, FieldPatch, TagPatch,
+    TrackMetadata,
+};
 use crate::tagging::flac_inplace::read_flac_track_fast;
 use crate::tagging::{
     join_multi_artist, parse_slash_pair, split_multi_artist, TagWriteOptions, TagWriteOutcome,
@@ -635,6 +638,9 @@ fn extract_vorbis_comments_metadata(vc: &VorbisComments) -> TrackMetadata {
             "COMMENT" | "DESCRIPTION" if meta.comment.is_none() => {
                 meta.comment = Some(val.to_string());
             }
+            "COMPILATION" => {
+                meta.compilation = parse_compilation_flag(val);
+            }
             _ => {
                 meta.extra_tags
                     .entry(key)
@@ -703,6 +709,9 @@ fn extract_tag_metadata(tag: &Tag) -> TrackMetadata {
         .map(str::to_string);
     meta.catalog_number = tag.get_string(ItemKey::CatalogNumber).map(str::to_string);
     meta.comment = tag.get_string(ItemKey::Comment).map(str::to_string);
+    meta.compilation = tag
+        .get_string(ItemKey::FlagCompilation)
+        .is_some_and(parse_compilation_flag);
 
     meta
 }
@@ -777,6 +786,15 @@ fn apply_patch_to_lofty_tag(tag: &mut Tag, patch: &TagPatch) {
 
     apply_lofty_str(tag, ItemKey::CatalogNumber, &patch.catalog_number);
     apply_lofty_str(tag, ItemKey::Comment, &patch.comment);
+    match patch.compilation {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(true) => {
+            tag.insert_text(ItemKey::FlagCompilation, "1".to_string());
+        }
+        FieldPatch::Set(false) | FieldPatch::Clear => {
+            tag.remove_key(ItemKey::FlagCompilation);
+        }
+    }
 }
 
 fn apply_lofty_str(tag: &mut Tag, key: ItemKey, patch: &FieldPatch<String>) {

@@ -8,6 +8,7 @@ export 'package:tagdeck/src/rust/api/library.dart'
         BatchCommitReportDto,
         BatchPlanPreviewDto,
         BatchRollbackReportDto,
+        BoolPatchDto,
         BoxSetBatchRequestDto,
         BoxSetDiscPlanDto,
         BrowserBucketDto,

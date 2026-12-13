@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`, `ScanActiveGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<void> setKeepLibraryOrganized({required bool enabled}) => RustLib
     .instance
@@ -396,6 +396,24 @@ class BatchRollbackReportDto {
           rolledBack == other.rolledBack &&
           failed == other.failed &&
           errors == other.errors;
+}
+
+class BoolPatchDto {
+  final PatchKindDto kind;
+  final bool? value;
+
+  const BoolPatchDto({required this.kind, this.value});
+
+  @override
+  int get hashCode => kind.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is BoolPatchDto &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          value == other.value;
 }
 
 class BoxSetBatchRequestDto {
@@ -1551,6 +1569,7 @@ class TagPatchDto {
   final StringPatchDto label;
   final StringPatchDto catalogNumber;
   final StringPatchDto comment;
+  final BoolPatchDto compilation;
 
   const TagPatchDto({
     required this.title,
@@ -1575,6 +1594,7 @@ class TagPatchDto {
     required this.label,
     required this.catalogNumber,
     required this.comment,
+    required this.compilation,
   });
 
   @override
@@ -1600,7 +1620,8 @@ class TagPatchDto {
       grouping.hashCode ^
       label.hashCode ^
       catalogNumber.hashCode ^
-      comment.hashCode;
+      comment.hashCode ^
+      compilation.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1628,7 +1649,8 @@ class TagPatchDto {
           grouping == other.grouping &&
           label == other.label &&
           catalogNumber == other.catalogNumber &&
-          comment == other.comment;
+          comment == other.comment &&
+          compilation == other.compilation;
 }
 
 class TrackCoverArtDto {
@@ -1765,6 +1787,7 @@ class TrackRowDto {
   final String? label;
   final String? catalogNumber;
   final String? comment;
+  final bool compilation;
   final bool hasArtwork;
   final int artworkCount;
 
@@ -1801,6 +1824,7 @@ class TrackRowDto {
     this.label,
     this.catalogNumber,
     this.comment,
+    required this.compilation,
     required this.hasArtwork,
     required this.artworkCount,
   });
@@ -1839,6 +1863,7 @@ class TrackRowDto {
       label.hashCode ^
       catalogNumber.hashCode ^
       comment.hashCode ^
+      compilation.hashCode ^
       hasArtwork.hashCode ^
       artworkCount.hashCode;
 
@@ -1879,6 +1904,7 @@ class TrackRowDto {
           label == other.label &&
           catalogNumber == other.catalogNumber &&
           comment == other.comment &&
+          compilation == other.compilation &&
           hasArtwork == other.hasArtwork &&
           artworkCount == other.artworkCount;
 }

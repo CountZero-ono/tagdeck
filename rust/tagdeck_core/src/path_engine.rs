@@ -279,12 +279,15 @@ pub fn render_auto_file_rel_path(
     extension: &str,
     opts: &SanitizeOptions,
 ) -> String {
-    let raw_artist = meta
-        .album_artist
-        .as_deref()
-        .filter(|s| !s.trim().is_empty())
-        .or_else(|| meta.artist.as_deref().filter(|s| !s.trim().is_empty()))
-        .unwrap_or("Unknown Artist");
+    let raw_artist = if meta.compilation {
+        "Compilations"
+    } else {
+        meta.album_artist
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| meta.artist.as_deref().filter(|s| !s.trim().is_empty()))
+            .unwrap_or("Unknown Artist")
+    };
 
     let raw_album = meta
         .album

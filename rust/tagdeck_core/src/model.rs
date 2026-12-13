@@ -78,6 +78,8 @@ pub struct TrackMetadata {
     pub label: Option<String>,
     pub catalog_number: Option<String>,
     pub comment: Option<String>,
+    #[serde(default)]
+    pub compilation: bool,
 
     // Lossless custom / ReplayGain / MusicBrainz tags
     pub extra_tags: BTreeMap<String, Vec<String>>,
@@ -158,6 +160,8 @@ pub struct TagPatch {
     pub label: FieldPatch<String>,
     pub catalog_number: FieldPatch<String>,
     pub comment: FieldPatch<String>,
+    #[serde(default)]
+    pub compilation: FieldPatch<bool>,
     pub extra_set: BTreeMap<String, Vec<String>>,
     pub extra_remove: Vec<String>,
 }
@@ -203,6 +207,11 @@ impl TagPatch {
         out.label = self.label.apply(&meta.label);
         out.catalog_number = self.catalog_number.apply(&meta.catalog_number);
         out.comment = self.comment.apply(&meta.comment);
+        out.compilation = match self.compilation {
+            FieldPatch::Keep => meta.compilation,
+            FieldPatch::Set(v) => v,
+            FieldPatch::Clear => false,
+        };
 
         for key in &self.extra_remove {
             let norm = key.to_ascii_uppercase();
@@ -263,6 +272,7 @@ impl TagPatch {
             label: FieldPatch::from_option(&target.label),
             catalog_number: FieldPatch::from_option(&target.catalog_number),
             comment: FieldPatch::from_option(&target.comment),
+            compilation: FieldPatch::Set(target.compilation),
             extra_set,
             extra_remove,
         }
@@ -276,6 +286,18 @@ pub(crate) fn parse_year_prefix(raw: &str) -> Option<i32> {
     } else {
         None
     }
+}
+
+/// Sentinel bucket key used in `Artist` and `AlbumArtist` Column Browser panes
+/// to group `compilation == true` tracks at the top without colliding with any
+/// real artist literally named `"Compilations"`.
+pub const COMPILATIONS_BUCKET_SENTINEL: &str = "\x01COMPILATIONS";
+
+pub fn parse_compilation_flag(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed == "1"
+        || trimmed.eq_ignore_ascii_case("true")
+        || trimmed.eq_ignore_ascii_case("yes")
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

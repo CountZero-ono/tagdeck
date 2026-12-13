@@ -385,3 +385,58 @@ fn flac_and_opus_write_and_read_repeated_multivalue_artist_vorbis_tags() {
         );
     }
 }
+
+#[test]
+fn compilation_flag_roundtrip_across_all_formats() {
+    let dir = TempDir::new().unwrap();
+    for name in ["padded.flac", "sample.mp3", "sample.m4a", "sample.opus"] {
+        let p = dir.path().join(name);
+        fs::copy(fixture_path(name), &p).unwrap();
+
+        let (initial, _) = read_track(&p).unwrap();
+        assert!(!initial.compilation, "{name} should default to compilation=false");
+
+        write_track_patch(
+            &p,
+            &TagPatch {
+                compilation: FieldPatch::Set(true),
+                ..TagPatch::default()
+            },
+            &TagWriteOptions::default(),
+        )
+        .unwrap();
+
+        let (after_set, _) = read_track(&p).unwrap();
+        assert!(after_set.compilation, "{name} should read back compilation=true");
+        assert!(
+            !after_set
+                .extra_tags
+                .keys()
+                .any(|k| k.eq_ignore_ascii_case("COMPILATION")),
+            "{name} should not duplicate COMPILATION in extra_tags"
+        );
+
+        write_track_patch(
+            &p,
+            &TagPatch {
+                compilation: FieldPatch::Set(false),
+                ..TagPatch::default()
+            },
+            &TagWriteOptions::default(),
+        )
+        .unwrap();
+
+        let (after_clear, _) = read_track(&p).unwrap();
+        assert!(
+            !after_clear.compilation,
+            "{name} should read back compilation=false after clearing"
+        );
+        assert!(
+            !after_clear
+                .extra_tags
+                .keys()
+                .any(|k| k.eq_ignore_ascii_case("COMPILATION")),
+            "{name} should not leave COMPILATION in extra_tags after clearing"
+        );
+    }
+}

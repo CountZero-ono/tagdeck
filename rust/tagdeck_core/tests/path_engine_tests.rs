@@ -164,3 +164,28 @@ fn case_only_rename_rejects_distinct_existing_file_on_case_sensitive_fs() {
         assert_eq!(fs::read(&lower).unwrap(), b"lower");
     }
 }
+
+#[test]
+fn auto_file_routes_compilations_to_compilations_folder() {
+    let opts = SanitizeOptions::default();
+    let mut meta = TrackMetadata {
+        artist: Some("Sviatoslav Richter".to_string()),
+        album_artist: Some("Sviatoslav Richter".to_string()),
+        album: Some("100 Best Adagios".to_string()),
+        title: Some("Adagio for Strings".to_string()),
+        track_number: Some(3),
+        compilation: true,
+        ..TrackMetadata::default()
+    };
+
+    assert_eq!(
+        render_auto_file_rel_path(&meta, "flac", &opts),
+        "Compilations/100 Best Adagios/03 - Adagio for Strings.flac"
+    );
+
+    meta.compilation = false;
+    assert_eq!(
+        render_auto_file_rel_path(&meta, "flac", &opts),
+        "Sviatoslav Richter/100 Best Adagios/03 - Adagio for Strings.flac"
+    );
+}

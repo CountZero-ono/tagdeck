@@ -294,6 +294,7 @@ pub struct TrackRowDto {
     pub label: Option<String>,
     pub catalog_number: Option<String>,
     pub comment: Option<String>,
+    pub compilation: bool,
     pub has_artwork: bool,
     pub artwork_count: u32,
 }
@@ -333,6 +334,7 @@ impl From<TrackRecord> for TrackRowDto {
             label: r.metadata.label,
             catalog_number: r.metadata.catalog_number,
             comment: r.metadata.comment,
+            compilation: r.metadata.compilation,
             has_artwork: r.metadata.has_artwork,
             artwork_count: r.metadata.artwork_count,
         }
@@ -455,6 +457,27 @@ impl TryFrom<UintPatchDto> for FieldPatch<u32> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoolPatchDto {
+    pub kind: PatchKindDto,
+    pub value: Option<bool>,
+}
+
+impl TryFrom<BoolPatchDto> for FieldPatch<bool> {
+    type Error = String;
+
+    fn try_from(p: BoolPatchDto) -> Result<Self, String> {
+        match p.kind {
+            PatchKindDto::Keep => Ok(Self::Keep),
+            PatchKindDto::Set => p
+                .value
+                .map(Self::Set)
+                .ok_or_else(|| "Set bool patch requires a non-null boolean value".to_string()),
+            PatchKindDto::Clear => Ok(Self::Clear),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct TagPatchDto {
     pub title: StringPatchDto,
@@ -479,6 +502,7 @@ pub struct TagPatchDto {
     pub label: StringPatchDto,
     pub catalog_number: StringPatchDto,
     pub comment: StringPatchDto,
+    pub compilation: BoolPatchDto,
 }
 
 impl TryFrom<TagPatchDto> for TagPatch {
@@ -508,6 +532,7 @@ impl TryFrom<TagPatchDto> for TagPatch {
             label: p.label.try_into()?,
             catalog_number: p.catalog_number.try_into()?,
             comment: p.comment.try_into()?,
+            compilation: p.compilation.try_into()?,
             extra_set: BTreeMap::new(),
             extra_remove: Vec::new(),
         })
@@ -2052,6 +2077,14 @@ fn compute_metadata_diff(before: &TrackMetadata, after: &TrackMetadata) -> Vec<T
         after.catalog_number.clone(),
     );
     push_diff(&mut diffs, "Comment", before.comment.clone(), after.comment.clone());
+    if before.compilation != after.compilation {
+        push_diff(
+            &mut diffs,
+            "Compilation",
+            Some(if before.compilation { "Yes" } else { "No" }.to_string()),
+            Some(if after.compilation { "Yes" } else { "No" }.to_string()),
+        );
+    }
 
     for key in before
         .extra_tags
@@ -2125,6 +2158,10 @@ mod tests {
             label: keep_s(),
             catalog_number: keep_s(),
             comment: keep_s(),
+            compilation: BoolPatchDto {
+                kind: PatchKindDto::Keep,
+                value: None,
+            },
         }
     }
 

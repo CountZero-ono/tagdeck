@@ -1846,6 +1846,18 @@ impl SseDecode for bool {
     }
 }
 
+impl SseDecode for crate::api::library::BoolPatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_kind = <crate::api::library::PatchKindDto>::sse_decode(deserializer);
+        let mut var_value = <Option<bool>>::sse_decode(deserializer);
+        return crate::api::library::BoolPatchDto {
+            kind: var_kind,
+            value: var_value,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library::BoxSetBatchRequestDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2950,6 +2962,7 @@ impl SseDecode for crate::api::library::TagPatchDto {
         let mut var_label = <crate::api::library::StringPatchDto>::sse_decode(deserializer);
         let mut var_catalogNumber = <crate::api::library::StringPatchDto>::sse_decode(deserializer);
         let mut var_comment = <crate::api::library::StringPatchDto>::sse_decode(deserializer);
+        let mut var_compilation = <crate::api::library::BoolPatchDto>::sse_decode(deserializer);
         return crate::api::library::TagPatchDto {
             title: var_title,
             artist: var_artist,
@@ -2973,6 +2986,7 @@ impl SseDecode for crate::api::library::TagPatchDto {
             label: var_label,
             catalog_number: var_catalogNumber,
             comment: var_comment,
+            compilation: var_compilation,
         };
     }
 }
@@ -3070,6 +3084,7 @@ impl SseDecode for crate::api::library::TrackRowDto {
         let mut var_label = <Option<String>>::sse_decode(deserializer);
         let mut var_catalogNumber = <Option<String>>::sse_decode(deserializer);
         let mut var_comment = <Option<String>>::sse_decode(deserializer);
+        let mut var_compilation = <bool>::sse_decode(deserializer);
         let mut var_hasArtwork = <bool>::sse_decode(deserializer);
         let mut var_artworkCount = <u32>::sse_decode(deserializer);
         return crate::api::library::TrackRowDto {
@@ -3105,6 +3120,7 @@ impl SseDecode for crate::api::library::TrackRowDto {
             label: var_label,
             catalog_number: var_catalogNumber,
             comment: var_comment,
+            compilation: var_compilation,
             has_artwork: var_hasArtwork,
             artwork_count: var_artworkCount,
         };
@@ -3484,6 +3500,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::BatchRollbackReportD
     for crate::api::library::BatchRollbackReportDto
 {
     fn into_into_dart(self) -> crate::api::library::BatchRollbackReportDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::BoolPatchDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.kind.into_into_dart().into_dart(),
+            self.value.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::BoolPatchDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::BoolPatchDto>
+    for crate::api::library::BoolPatchDto
+{
+    fn into_into_dart(self) -> crate::api::library::BoolPatchDto {
         self
     }
 }
@@ -4435,6 +4472,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TagPatchDto {
             self.label.into_into_dart().into_dart(),
             self.catalog_number.into_into_dart().into_dart(),
             self.comment.into_into_dart().into_dart(),
+            self.compilation.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4559,6 +4597,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TrackRowDto {
             self.label.into_into_dart().into_dart(),
             self.catalog_number.into_into_dart().into_dart(),
             self.comment.into_into_dart().into_dart(),
+            self.compilation.into_into_dart().into_dart(),
             self.has_artwork.into_into_dart().into_dart(),
             self.artwork_count.into_into_dart().into_dart(),
         ]
@@ -4765,6 +4804,14 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for crate::api::library::BoolPatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <crate::api::library::PatchKindDto>::sse_encode(self.kind, serializer);
+        <Option<bool>>::sse_encode(self.value, serializer);
     }
 }
 
@@ -5578,6 +5625,7 @@ impl SseEncode for crate::api::library::TagPatchDto {
         <crate::api::library::StringPatchDto>::sse_encode(self.label, serializer);
         <crate::api::library::StringPatchDto>::sse_encode(self.catalog_number, serializer);
         <crate::api::library::StringPatchDto>::sse_encode(self.comment, serializer);
+        <crate::api::library::BoolPatchDto>::sse_encode(self.compilation, serializer);
     }
 }
 
@@ -5653,6 +5701,7 @@ impl SseEncode for crate::api::library::TrackRowDto {
         <Option<String>>::sse_encode(self.label, serializer);
         <Option<String>>::sse_encode(self.catalog_number, serializer);
         <Option<String>>::sse_encode(self.comment, serializer);
+        <bool>::sse_encode(self.compilation, serializer);
         <bool>::sse_encode(self.has_artwork, serializer);
         <u32>::sse_encode(self.artwork_count, serializer);
     }

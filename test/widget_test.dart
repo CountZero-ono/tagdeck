@@ -39,6 +39,7 @@ TrackRowDto _makeRow({
     totalDiscs: 1,
     composer: composer,
     conductor: 'Giovanni Antonini',
+    compilation: false,
     hasArtwork: true,
     artworkCount: 1,
   );

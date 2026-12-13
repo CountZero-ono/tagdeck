@@ -6,6 +6,8 @@ import 'package:tagdeck/theme/tagdeck_theme.dart';
 import 'package:tagdeck/utils/formatters.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 
+const String kCompilationsBucketSentinel = '\x01COMPILATIONS';
+
 class ColumnBrowser extends StatefulWidget {
   const ColumnBrowser({
     super.key,
@@ -458,14 +460,20 @@ class _ColumnBrowserState extends State<ColumnBrowser> {
                 );
               }
               final bucket = buckets[rowIdx - 1];
+              final isCompilations =
+                  bucket.value == kCompilationsBucketSentinel;
               final isSelected = selected.contains(bucket.value);
-              final dirtySpaces = bucket.value.isNotEmpty &&
+              final dirtySpaces = !isCompilations &&
+                  bucket.value.isNotEmpty &&
                   bucket.value != bucket.value.trim();
+              final label = isCompilations
+                  ? 'Compilations'
+                  : (bucket.value.isEmpty ? '(Empty)' : bucket.value);
               return _BrowserRow(
-                label: bucket.value.isEmpty ? '(Empty)' : bucket.value,
+                label: label,
                 count: bucket.trackCount.toInt(),
                 selected: isSelected,
-                italic: bucket.value.isEmpty,
+                italic: !isCompilations && bucket.value.isEmpty,
                 hasDirtyWhitespace: dirtySpaces,
                 onTap: () {
                   final kb = HardwareKeyboard.instance;

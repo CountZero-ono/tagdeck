@@ -665,7 +665,8 @@ pub fn append_auto_organize_moves(
             || tag_op.before.track_number != tag_op.after.track_number
             || tag_op.before.disc_number != tag_op.after.disc_number
             || tag_op.before.total_discs != tag_op.after.total_discs
-            || tag_op.before.disc_subtitle != tag_op.after.disc_subtitle;
+            || tag_op.before.disc_subtitle != tag_op.after.disc_subtitle
+            || tag_op.before.compilation != tag_op.after.compilation;
         if !path_tags_changed {
             continue;
         }

@@ -362,6 +362,7 @@ class CloudMergeModel {
             label: strPatch(CloudMergeField.label),
             catalogNumber: strPatch(CloudMergeField.catalogNumber),
             comment: const StringPatchDto(kind: PatchKindDto.keep, value: null),
+            compilation: const BoolPatchDto(kind: PatchKindDto.keep),
           ),
           extraSet: extraSet,
         ),

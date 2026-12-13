@@ -444,3 +444,69 @@ fn keep_library_organized_appends_folder_move_and_rolls_back_atomically() {
     let (meta_rb, _) = read_track(&track_path).unwrap();
     assert_eq!(meta_rb.artist.as_deref(), Some(" Leading Artist"));
 }
+
+#[test]
+fn compilation_toggle_diffs_auto_organizes_and_rolls_back() {
+    use tagdeck_core::journal::append_auto_organize_moves;
+    use tagdeck_core::path_engine::SanitizeOptions;
+
+    let dir = TempDir::new().unwrap();
+    let orig_dir = dir.path().join("Sviatoslav Richter/100 Best Adagios");
+    fs::create_dir_all(&orig_dir).unwrap();
+    let orig_path = orig_dir.join("01 - Adagio.flac");
+    fs::copy(fixture_path("padded.flac"), &orig_path).unwrap();
+
+    write_track_patch(
+        &orig_path,
+        &TagPatch {
+            artist: FieldPatch::Set("Sviatoslav Richter".to_string()),
+            album_artist: FieldPatch::Set("Sviatoslav Richter".to_string()),
+            album: FieldPatch::Set("100 Best Adagios".to_string()),
+            title: FieldPatch::Set("Adagio".to_string()),
+            track_number: FieldPatch::Set(1),
+            ..TagPatch::default()
+        },
+        &TagWriteOptions::default(),
+    )
+    .unwrap();
+
+    let mut db = LibraryDb::open_in_memory().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+
+    let row = db
+        .get_track_by_rel_path("Sviatoslav Richter/100 Best Adagios/01 - Adagio.flac")
+        .unwrap()
+        .unwrap();
+    assert!(!row.metadata.compilation);
+
+    let mut plan = plan_tag_batch(
+        &db,
+        &cfg,
+        &[row.id],
+        &TagPatch {
+            compilation: FieldPatch::Set(true),
+            ..TagPatch::default()
+        },
+        "Mark as compilation",
+    )
+    .unwrap();
+    append_auto_organize_moves(&db, &cfg, &mut plan, &SanitizeOptions::default()).unwrap();
+
+    assert_eq!(plan.operations.len(), 2);
+    let commit_rep = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(commit_rep.applied, 2);
+
+    let comp_path = dir.path().join("Compilations/100 Best Adagios/01 - Adagio.flac");
+    assert!(comp_path.exists(), "expected file at {}", comp_path.display());
+    assert!(!orig_path.exists());
+    let (meta_after, _) = read_track(&comp_path).unwrap();
+    assert!(meta_after.compilation);
+
+    let rb = rollback_batch(&mut db, &cfg, &plan.id, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rb.rolled_back, 2);
+    assert!(orig_path.exists());
+    assert!(!comp_path.exists());
+    let (meta_rb, _) = read_track(&orig_path).unwrap();
+    assert!(!meta_rb.compilation);
+}

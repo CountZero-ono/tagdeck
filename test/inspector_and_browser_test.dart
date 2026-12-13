@@ -31,6 +31,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
       composer: 'Antonio Vivaldi',
       conductor: 'Giovanni Antonini',
       discSubtitle: 'Concertos 1-6',
+      compilation: false,
       hasArtwork: true,
       artworkCount: 1,
     ),
@@ -55,6 +56,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
       composer: 'A. Vivaldi',
       conductor: 'Giovanni Antonini',
       discSubtitle: 'Concertos 1-6',
+      compilation: false,
       hasArtwork: true,
       artworkCount: 1,
     ),
@@ -76,6 +78,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
       year: 1959,
       trackNumber: 1,
       discNumber: 1,
+      compilation: false,
       hasArtwork: false,
       artworkCount: 0,
     ),
@@ -132,8 +135,10 @@ class FakeTagDeckBackend implements TagDeckBackend {
   String _dimValue(TrackRowDto t, BrowserDimensionDto dim) {
     return switch (dim) {
       BrowserDimensionDto.genre => t.genre ?? '',
-      BrowserDimensionDto.artist => t.artist ?? '',
-      BrowserDimensionDto.albumArtist => t.albumArtist ?? '',
+      BrowserDimensionDto.artist =>
+        t.compilation ? kCompilationsBucketSentinel : (t.artist ?? ''),
+      BrowserDimensionDto.albumArtist =>
+        t.compilation ? kCompilationsBucketSentinel : (t.albumArtist ?? ''),
       BrowserDimensionDto.composer => t.composer ?? '',
       BrowserDimensionDto.conductor => t.conductor ?? '',
       BrowserDimensionDto.performer => t.performer ?? '',
@@ -372,6 +377,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
           composer: patch.composer.value,
           conductor: t.conductor,
           discSubtitle: t.discSubtitle,
+          compilation: t.compilation,
           hasArtwork: t.hasArtwork,
           artworkCount: t.artworkCount,
         );
@@ -748,6 +754,7 @@ void main() {
         year: 2014,
         trackNumber: 1,
         discNumber: 1,
+        compilation: false,
         hasArtwork: false,
         artworkCount: 0,
       ),
@@ -859,5 +866,142 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('theme-toggle-btn')));
     await tester.pumpAndSettle();
     expect(appWidget().themeMode, ThemeMode.dark);
+  });
+
+  test(
+      'InspectorDraft tracks tri-state compilation flag without overwriting mixed selections',
+      () {
+    TrackRowDto makeTrack(int id, {required bool compilation}) => TrackRowDto(
+          id: id,
+          relPath: 'Album/$id.flac',
+          inStaging: false,
+          format: 'FLAC',
+          durationMs: BigInt.from(1000),
+          fileSize: BigInt.from(1000),
+          title: 'Track $id',
+          artist: 'Artist $id',
+          album: 'Album',
+          genre: 'Classical',
+          compilation: compilation,
+          hasArtwork: false,
+          artworkCount: 0,
+        );
+
+    // Uniform false
+    final uniformFalse = InspectorDraft([makeTrack(1, compilation: false)]);
+    expect(uniformFalse.compilationValue, false);
+    expect(uniformFalse.isCompilationEdited, false);
+    expect(uniformFalse.isDirty, false);
+    expect(uniformFalse.toTagPatchDto().compilation.kind, PatchKindDto.keep);
+
+    uniformFalse.setCompilation(true);
+    expect(uniformFalse.compilationValue, true);
+    expect(uniformFalse.isCompilationEdited, true);
+    expect(uniformFalse.dirtyFieldCount, 1);
+    expect(uniformFalse.toTagPatchDto().compilation.kind, PatchKindDto.set_);
+    expect(uniformFalse.toTagPatchDto().compilation.value, true);
+
+    // Toggling back to original uniform value clears dirty state
+    uniformFalse.setCompilation(false);
+    expect(uniformFalse.isCompilationEdited, false);
+    expect(uniformFalse.isDirty, false);
+
+    // Mixed selection: indeterminate (null) and keeps untouched when editing another field
+    final mixed = InspectorDraft([
+      makeTrack(1, compilation: false),
+      makeTrack(2, compilation: true),
+    ]);
+    expect(mixed.compilationValue, isNull);
+    expect(mixed.isDirty, false);
+    mixed.setField(TagFieldKey.genre, 'Jazz');
+    expect(mixed.toTagPatchDto().compilation.kind, PatchKindDto.keep);
+
+    // Explicitly setting compilation on mixed selection marks dirty
+    mixed.setCompilation(true);
+    expect(mixed.compilationValue, true);
+    expect(mixed.dirtyFieldCount, 2);
+    expect(mixed.toTagPatchDto().compilation.kind, PatchKindDto.set_);
+    expect(mixed.toTagPatchDto().compilation.value, true);
+
+    mixed.resetAll();
+    expect(mixed.compilationValue, isNull);
+    expect(mixed.isDirty, false);
+  });
+
+  testWidgets(
+      'TagInspector Part of a Compilation checkbox and ColumnBrowser Compilations label work',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeTagDeckBackend();
+    backend._tracks.add(
+      TrackRowDto(
+        id: 99,
+        relPath: 'Compilations/100 Best Adagios/01.flac',
+        inStaging: false,
+        format: 'FLAC',
+        durationMs: BigInt.from(200000),
+        fileSize: BigInt.from(15000000),
+        title: 'Adagio',
+        artist: 'Sviatoslav Richter',
+        albumArtist: 'Various Artists',
+        album: '100 Best Adagios',
+        genre: 'Classical',
+        compilation: true,
+        hasArtwork: false,
+        artworkCount: 0,
+      ),
+    );
+
+    final controller = LibraryController(
+      backend: backend,
+      dbPathResolver: () => '/tmp/tagdeck_test_comp.sqlite',
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: TagDeckTheme.dark(),
+        home: TagDeckWorkspace(controller: controller),
+      ),
+    );
+    await controller.openAndScanLibrary('/tmp/fake_music');
+    await tester.pumpAndSettle();
+
+    // Column Browser renders sentinel as 'Compilations'
+    expect(find.text('Compilations'), findsWidgets);
+    expect(find.text('\x01COMPILATIONS'), findsNothing);
+
+    // Select a non-compilation track and scroll Inspector to find Part of a Compilation checkbox
+    await tester.tap(find.text('Spring: I. Allegro'));
+    await tester.pumpAndSettle();
+
+    final checkboxFinder =
+        find.byKey(const ValueKey('inspector-compilation-checkbox'));
+    await tester.scrollUntilVisible(
+      checkboxFinder,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Part of a Compilation'), findsOneWidget);
+    expect(tester.widget<Checkbox>(checkboxFinder).value, false);
+
+    await tester.tap(checkboxFinder);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(checkboxFinder).value, true);
+    expect(controller.inspectorDraft.isDirty, true);
+    expect(
+      controller.inspectorDraft.toTagPatchDto().compilation,
+      const BoolPatchDto(kind: PatchKindDto.set_, value: true),
+    );
   });
 }

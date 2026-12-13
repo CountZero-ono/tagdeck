@@ -378,3 +378,128 @@ fn new_browser_dimensions_ltrim_sorting_and_hygiene_queries() {
         .unwrap();
     assert_eq!(dup_panes.len(), 2);
 }
+
+#[test]
+fn compilation_v2_backfill_and_swinsian_browser_grouping() {
+    use rusqlite::Connection;
+    use tagdeck_core::db::UpsertTrackInput;
+    use tagdeck_core::model::{
+        AudioFormat, AudioProperties, TrackMetadata, COMPILATIONS_BUCKET_SENTINEL,
+    };
+
+    let dir = TempDir::new().unwrap();
+    let db_path = dir.path().join("legacy_v2.sqlite");
+
+    // 1. Create a v2 database with a track that has COMPILATION=1 in extra_tags_json
+    {
+        let db = LibraryDb::open(&db_path).unwrap();
+        drop(db);
+        let conn = Connection::open(&db_path).unwrap();
+        conn.pragma_update(None, "user_version", 2i32).unwrap();
+        // Drop compilation column if it was created on v3, or simulate a pure v2 insert
+        let _ = conn.execute("UPDATE tracks SET compilation = 0", []);
+        conn.execute(
+            "INSERT INTO tracks (
+                rel_path, file_size, mtime_secs, mtime_nanos, in_staging,
+                format, duration_ms, title, artist, album_artist, album,
+                has_artwork, artwork_count, extra_tags_json, date_added
+            ) VALUES (
+                'Compilations/100 Best Adagios/01.flac', 1000, 1, 0, 0,
+                'FLAC', 120000, 'Adagio', 'Sviatoslav Richter', 'Various Artists', '100 Best Adagios',
+                0, 0, '{\"COMPILATION\":[\"1\"],\"REPLAYGAIN_TRACK_GAIN\":[\"-5 dB\"]}', 1000
+            )",
+            [],
+        )
+        .unwrap();
+    }
+
+    // 2. Reopen with LibraryDb::open -> v2->v3 migration must backfill compilation=1 and strip COMPILATION from extra_tags
+    let mut db = LibraryDb::open(&db_path).unwrap();
+    let migrated = db
+        .get_track_by_rel_path("Compilations/100 Best Adagios/01.flac")
+        .unwrap()
+        .unwrap();
+    assert!(migrated.metadata.compilation);
+    assert!(!migrated.metadata.extra_tags.contains_key("COMPILATION"));
+    assert_eq!(
+        migrated.metadata.extra_tags.get("REPLAYGAIN_TRACK_GAIN"),
+        Some(&vec!["-5 dB".to_string()])
+    );
+
+    // 3. Add a normal artist and a literal "Compilations" non-compilation artist to verify non-collision & pinning
+    db.upsert_track(&UpsertTrackInput {
+        rel_path: "8 mm/Songs/01.flac".to_string(),
+        file_size: 1000,
+        mtime_secs: 1,
+        mtime_nanos: 0,
+        in_staging: false,
+        metadata: TrackMetadata {
+            title: Some("Track".to_string()),
+            artist: Some("8 mm".to_string()),
+            album_artist: Some("8 mm".to_string()),
+            album: Some("Songs".to_string()),
+            compilation: false,
+            ..TrackMetadata::default()
+        },
+        properties: AudioProperties {
+            format: AudioFormat::Flac,
+            duration_ms: 1000,
+            ..AudioProperties::default()
+        },
+    })
+    .unwrap();
+    db.upsert_track(&UpsertTrackInput {
+        rel_path: "Compilations Band/Debut/01.flac".to_string(),
+        file_size: 1000,
+        mtime_secs: 1,
+        mtime_nanos: 0,
+        in_staging: false,
+        metadata: TrackMetadata {
+            title: Some("Band Track".to_string()),
+            artist: Some("Compilations".to_string()),
+            album_artist: Some("Compilations".to_string()),
+            album: Some("Debut".to_string()),
+            compilation: false,
+            ..TrackMetadata::default()
+        },
+        properties: AudioProperties {
+            format: AudioFormat::Flac,
+            duration_ms: 1000,
+            ..AudioProperties::default()
+        },
+    })
+    .unwrap();
+
+    // Artist & AlbumArtist panes must pin COMPILATIONS_BUCKET_SENTINEL at index 0 and hide compilation artists
+    for dim in [BrowserDimension::Artist, BrowserDimension::AlbumArtist] {
+        let buckets = db
+            .query_browser_pane(dim, &[], None, None, false, None)
+            .unwrap();
+        let vals: Vec<&str> = buckets.iter().map(|b| b.value.as_str()).collect();
+        assert_eq!(vals[0], COMPILATIONS_BUCKET_SENTINEL);
+        assert!(vals.contains(&"8 mm"));
+        assert!(vals.contains(&"Compilations"));
+        assert!(!vals.contains(&"Sviatoslav Richter"));
+        assert!(!vals.contains(&"Various Artists"));
+    }
+
+    // Filtering by COMPILATIONS_BUCKET_SENTINEL cascades to Album pane and query_tracks without matching literal artist
+    let comp_filter = vec![BrowserFilter {
+        dimension: BrowserDimension::Artist,
+        values: vec![COMPILATIONS_BUCKET_SENTINEL.to_string()],
+    }];
+    let comp_albums = db
+        .query_browser_pane(BrowserDimension::Album, &comp_filter, None, None, false, None)
+        .unwrap();
+    assert_eq!(comp_albums.len(), 1);
+    assert_eq!(comp_albums[0].value, "100 Best Adagios");
+
+    let comp_tracks = db
+        .query_tracks(&TrackQuery {
+            filters: comp_filter,
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert_eq!(comp_tracks.len(), 1);
+    assert_eq!(comp_tracks[0].rel_path, "Compilations/100 Best Adagios/01.flac");
+}

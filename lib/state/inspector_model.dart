@@ -95,7 +95,8 @@ class InspectorDraft {
       raw.trim().replaceAll(RegExp(r' {2,}'), ' ');
 
   InspectorDraft(this.tracks)
-      : tracksWithWhitespaceIssues = _countTracksWithWhitespaceIssues(tracks) {
+      : tracksWithWhitespaceIssues = _countTracksWithWhitespaceIssues(tracks),
+        initialCompilation = _computeCompilationState(tracks) {
     for (final key in TagFieldKey.values) {
       _initial[key] = _computeTriState(tracks, key);
       _edits[key] = const _FieldEdit.untouched();
@@ -104,8 +105,35 @@ class InspectorDraft {
 
   final List<TrackRowDto> tracks;
   final int tracksWithWhitespaceIssues;
+  final bool? initialCompilation;
+  bool? _editedCompilation;
   final Map<TagFieldKey, TriStateField> _initial = {};
   final Map<TagFieldKey, _FieldEdit> _edits = {};
+
+  static bool? _computeCompilationState(List<TrackRowDto> rows) {
+    if (rows.isEmpty) return false;
+    final first = rows.first.compilation;
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i].compilation != first) return null;
+    }
+    return first;
+  }
+
+  bool? get compilationValue => _editedCompilation ?? initialCompilation;
+
+  bool get isCompilationEdited => _editedCompilation != null;
+
+  void setCompilation(bool value) {
+    if (initialCompilation != null && initialCompilation == value) {
+      _editedCompilation = null;
+    } else {
+      _editedCompilation = value;
+    }
+  }
+
+  void resetCompilation() {
+    _editedCompilation = null;
+  }
 
   bool get hasSelection => tracks.isNotEmpty;
 
@@ -151,9 +179,11 @@ class InspectorDraft {
   bool isMarkedClear(TagFieldKey key) =>
       _edits[key]?.state == _DraftEditState.clearValue;
 
-  int get dirtyFieldCount => _edits.values
-      .where((e) => e.state != _DraftEditState.untouched)
-      .length;
+  int get dirtyFieldCount =>
+      _edits.values
+          .where((e) => e.state != _DraftEditState.untouched)
+          .length +
+      (isCompilationEdited ? 1 : 0);
 
   bool get isDirty => dirtyFieldCount > 0;
 
@@ -231,6 +261,7 @@ class InspectorDraft {
     for (final key in TagFieldKey.values) {
       _edits[key] = const _FieldEdit.untouched();
     }
+    _editedCompilation = null;
   }
 
   TagPatchDto toTagPatchDto() {
@@ -301,6 +332,9 @@ class InspectorDraft {
       label: strPatch(TagFieldKey.label),
       catalogNumber: strPatch(TagFieldKey.catalogNumber),
       comment: strPatch(TagFieldKey.comment),
+      compilation: _editedCompilation == null
+          ? const BoolPatchDto(kind: PatchKindDto.keep)
+          : BoolPatchDto(kind: PatchKindDto.set_, value: _editedCompilation),
     );
   }
 

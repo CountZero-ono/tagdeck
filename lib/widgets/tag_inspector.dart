@@ -216,11 +216,90 @@ class _TagInspectorState extends State<TagInspector> {
                           ],
                         ),
                         _buildField(p, TagFieldKey.comment, maxLines: 3),
+                        const SizedBox(height: 6),
+                        _buildCompilationField(p, draft),
                       ],
                     ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCompilationField(TagDeckPalette p, InspectorDraft draft) {
+    final value = draft.compilationValue;
+    final edited = draft.isCompilationEdited;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            height: 22,
+            child: Checkbox(
+              key: const ValueKey('inspector-compilation-checkbox'),
+              tristate: true,
+              value: value,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              onChanged: (_) {
+                setState(() {
+                  draft.setCompilation(value != true);
+                });
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  draft.setCompilation(value != true);
+                });
+              },
+              child: Text(
+                value == null
+                    ? 'Part of a Compilation (<Keep Various>)'
+                    : 'Part of a Compilation',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: edited ? p.accent : p.textSecondary,
+                  fontWeight: edited ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+          if (edited)
+            Tooltip(
+              message: 'Revert Part of a Compilation edit',
+              child: InkWell(
+                onTap: () {
+                  setState(() {
+                    draft.resetCompilation();
+                  });
+                },
+                borderRadius: BorderRadius.circular(3),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    'Undo',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: p.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
