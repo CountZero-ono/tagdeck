@@ -148,7 +148,6 @@ impl LibraryDb {
                 CREATE INDEX IF NOT EXISTS idx_tracks_year ON tracks(year);
                 CREATE INDEX IF NOT EXISTS idx_tracks_format ON tracks(format);
                 CREATE INDEX IF NOT EXISTS idx_tracks_label ON tracks(label);
-                CREATE INDEX IF NOT EXISTS idx_tracks_compilation ON tracks(compilation);
 
                 CREATE VIRTUAL TABLE IF NOT EXISTS tracks_fts USING fts5(
                     title,

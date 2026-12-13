@@ -390,14 +390,71 @@ fn compilation_v2_backfill_and_swinsian_browser_grouping() {
     let dir = TempDir::new().unwrap();
     let db_path = dir.path().join("legacy_v2.sqlite");
 
-    // 1. Create a v2 database with a track that has COMPILATION=1 in extra_tags_json
+    // 1. Create a genuine v2 database (tracks table WITHOUT the compilation column)
     {
-        let db = LibraryDb::open(&db_path).unwrap();
-        drop(db);
         let conn = Connection::open(&db_path).unwrap();
-        conn.pragma_update(None, "user_version", 2i32).unwrap();
-        // Drop compilation column if it was created on v3, or simulate a pure v2 insert
-        let _ = conn.execute("UPDATE tracks SET compilation = 0", []);
+        conn.execute_batch(
+            r#"
+            CREATE TABLE tracks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                rel_path TEXT NOT NULL UNIQUE,
+                file_size INTEGER NOT NULL,
+                mtime_secs INTEGER NOT NULL,
+                mtime_nanos INTEGER NOT NULL,
+                in_staging INTEGER NOT NULL DEFAULT 0,
+                format TEXT NOT NULL,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                bitrate_kbps INTEGER,
+                sample_rate_hz INTEGER,
+                bit_depth INTEGER,
+                channels INTEGER,
+                title TEXT,
+                artist TEXT,
+                album_artist TEXT,
+                album TEXT,
+                genre TEXT,
+                year INTEGER,
+                date TEXT,
+                track_number INTEGER,
+                total_tracks INTEGER,
+                disc_number INTEGER,
+                total_discs INTEGER,
+                composer TEXT,
+                conductor TEXT,
+                performer TEXT,
+                orchestra TEXT,
+                work TEXT,
+                movement TEXT,
+                disc_subtitle TEXT,
+                grouping TEXT,
+                label TEXT,
+                catalog_number TEXT,
+                comment TEXT,
+                has_artwork INTEGER NOT NULL DEFAULT 0,
+                artwork_count INTEGER NOT NULL DEFAULT 0,
+                extra_tags_json TEXT NOT NULL DEFAULT '{}',
+                date_added INTEGER NOT NULL
+            );
+            CREATE VIRTUAL TABLE tracks_fts USING fts5(
+                title, artist, album_artist, album, composer, conductor,
+                genre, disc_subtitle, grouping, work, label, rel_path,
+                content='tracks', content_rowid='id',
+                tokenize='unicode61 remove_diacritics 2'
+            );
+            CREATE TRIGGER tracks_ai AFTER INSERT ON tracks BEGIN
+                INSERT INTO tracks_fts(
+                    rowid, title, artist, album_artist, album, composer, conductor,
+                    genre, disc_subtitle, grouping, work, label, rel_path
+                ) VALUES (
+                    new.id, new.title, new.artist, new.album_artist, new.album,
+                    new.composer, new.conductor, new.genre, new.disc_subtitle,
+                    new.grouping, new.work, new.label, new.rel_path
+                );
+            END;
+            PRAGMA user_version = 2;
+            "#,
+        )
+        .unwrap();
         conn.execute(
             "INSERT INTO tracks (
                 rel_path, file_size, mtime_secs, mtime_nanos, in_staging,

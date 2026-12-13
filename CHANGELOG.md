@@ -2,6 +2,11 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.2.2] - 2026-12-13
+
+### Fixed
+- **SQLite v2 → v3 Upgrade Migration Order:** Fixed an upgrade error (`no such column: compilation`) when opening an existing v2 `library.sqlite` database by ensuring `idx_tracks_compilation` is created only after `ALTER TABLE tracks ADD COLUMN compilation` runs.
+
 ## [1.2.1] - 2026-12-13
 
 ### Added
