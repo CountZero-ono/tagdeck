@@ -2,6 +2,19 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.2.1] - 2026-12-13
+
+### Added
+- **Swinsian-Style Compilation Support:**
+  - Added a tri-state **Part of a Compilation** checkbox at the bottom of the Tag Inspector (checked, unchecked, or `<Keep Various>` mixed state) wired into Dry-Run Preview and LIFO Undo.
+  - Native multi-format reading and writing of compilation tags: `COMPILATION=1` (FLAC, Opus, Ogg Vorbis), `TCMP` (MP3), and `cpil` (MP4/ALAC), removing the tag cleanly when unchecked.
+  - SQLite schema v3 migration with automatic backfill from existing `COMPILATION` entries in cached `extra_tags_json` (no NAS rescan required).
+  - Pinned a **Compilations** entry at the top of both the **Artist** and **Album Artist** Column Browser panes, grouping compilation tracks cleanly without polluting individual artist lists or colliding with literal artist names.
+  - Swinsian/iTunes-style Auto-File and **Keep Library Folder Organized** routing to `Compilations/<Album>/<Track>.ext` when marked as a compilation (and back to `<Album Artist>/<Album>/<Track>.ext` when unchecked).
+
+### Fixed
+- **macOS 12 Monterey (Intel Iris) Launch Hang:** Disabled Impeller on macOS (`FLTEnableImpeller=false`, using Metal-backed Skia instead) and pinned `MACOSX_DEPLOYMENT_TARGET=12.0` in release builds to prevent infinite Dock-bounce hangs inside Monterey's Intel Iris Metal shader compiler.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added
