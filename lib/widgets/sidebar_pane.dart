@@ -1,4 +1,5 @@
 import 'package:desktop_drop/desktop_drop.dart' as dd;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
@@ -179,6 +180,35 @@ class _SidebarPaneState extends State<SidebarPane> {
                     ),
                   ),
                   const Spacer(),
+                  if (c.playlists.length > 1)
+                    Tooltip(
+                      message:
+                          'Select all playlists (or Ctrl/Shift+click to multi-select)',
+                      child: InkWell(
+                        key: const ValueKey('select-all-playlists-btn'),
+                        onTap: c.selectAllPlaylists,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            'All',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: (c.viewSource ==
+                                          LibraryViewSource.playlist &&
+                                      c.activePlaylistIds.length ==
+                                          c.playlists.length)
+                                  ? p.accent
+                                  : p.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   IconButton(
                     key: const ValueKey('import-staging-btn'),
                     tooltip: 'Import Folder to Staging',
@@ -255,14 +285,19 @@ class _SidebarPaneState extends State<SidebarPane> {
                             final pl = c.playlists[index];
                             final selected =
                                 c.viewSource == LibraryViewSource.playlist &&
-                                    c.activePlaylistId == pl.id;
+                                    c.activePlaylistIds.contains(pl.id);
                             return _PlaylistRow(
                               playlist: pl,
                               selected: selected,
-                              onTap: () => c.setViewSource(
-                                LibraryViewSource.playlist,
-                                playlistId: pl.id,
-                              ),
+                              onTap: () {
+                                final kb = HardwareKeyboard.instance;
+                                c.selectPlaylist(
+                                  pl.id,
+                                  additive:
+                                      kb.isControlPressed || kb.isMetaPressed,
+                                  range: kb.isShiftPressed,
+                                );
+                              },
                               onExport: widget.onExportPlaylist == null
                                   ? null
                                   : () => widget.onExportPlaylist!(pl),

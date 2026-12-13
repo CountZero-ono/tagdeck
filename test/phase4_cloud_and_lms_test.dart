@@ -124,6 +124,7 @@ class _Phase4FakeBackend implements TagDeckBackend {
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     int? playlistId,
+    List<int>? playlistIds,
     required bool includeStaging,
     HygieneIssueKindDto? hygieneFilter,
   }) async =>

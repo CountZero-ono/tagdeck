@@ -1376,6 +1376,7 @@ fn wire__crate__api__library__query_browser_pane_impl(
                 <Vec<crate::api::library::BrowserFilterDto>>::sse_decode(&mut deserializer);
             let api_search_fts = <Option<String>>::sse_decode(&mut deserializer);
             let api_playlist_id = <Option<i64>>::sse_decode(&mut deserializer);
+            let api_playlist_ids = <Option<Vec<i64>>>::sse_decode(&mut deserializer);
             let api_include_staging = <bool>::sse_decode(&mut deserializer);
             let api_hygiene_filter =
                 <Option<crate::api::library::HygieneIssueKindDto>>::sse_decode(&mut deserializer);
@@ -1387,6 +1388,7 @@ fn wire__crate__api__library__query_browser_pane_impl(
                         api_upstream_filters,
                         api_search_fts,
                         api_playlist_id,
+                        api_playlist_ids,
                         api_include_staging,
                         api_hygiene_filter,
                     )?;
@@ -3024,6 +3026,7 @@ impl SseDecode for crate::api::library::TrackQueryDto {
             <Vec<crate::api::library::BrowserFilterDto>>::sse_decode(deserializer);
         let mut var_searchFts = <Option<String>>::sse_decode(deserializer);
         let mut var_playlistId = <Option<i64>>::sse_decode(deserializer);
+        let mut var_playlistIds = <Option<Vec<i64>>>::sse_decode(deserializer);
         let mut var_includeStaging = <bool>::sse_decode(deserializer);
         let mut var_stagingOnly = <bool>::sse_decode(deserializer);
         let mut var_duplicatesOnly = <Option<bool>>::sse_decode(deserializer);
@@ -3037,6 +3040,7 @@ impl SseDecode for crate::api::library::TrackQueryDto {
             filters: var_filters,
             search_fts: var_searchFts,
             playlist_id: var_playlistId,
+            playlist_ids: var_playlistIds,
             include_staging: var_includeStaging,
             staging_only: var_stagingOnly,
             duplicates_only: var_duplicatesOnly,
@@ -4538,6 +4542,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TrackQueryDto {
             self.filters.into_into_dart().into_dart(),
             self.search_fts.into_into_dart().into_dart(),
             self.playlist_id.into_into_dart().into_dart(),
+            self.playlist_ids.into_into_dart().into_dart(),
             self.include_staging.into_into_dart().into_dart(),
             self.staging_only.into_into_dart().into_dart(),
             self.duplicates_only.into_into_dart().into_dart(),
@@ -5652,6 +5657,7 @@ impl SseEncode for crate::api::library::TrackQueryDto {
         <Vec<crate::api::library::BrowserFilterDto>>::sse_encode(self.filters, serializer);
         <Option<String>>::sse_encode(self.search_fts, serializer);
         <Option<i64>>::sse_encode(self.playlist_id, serializer);
+        <Option<Vec<i64>>>::sse_encode(self.playlist_ids, serializer);
         <bool>::sse_encode(self.include_staging, serializer);
         <bool>::sse_encode(self.staging_only, serializer);
         <Option<bool>>::sse_encode(self.duplicates_only, serializer);

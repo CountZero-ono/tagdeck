@@ -233,6 +233,7 @@ class FakeTagDeckBackend implements TagDeckBackend {
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     int? playlistId,
+    List<int>? playlistIds,
     required bool includeStaging,
     HygieneIssueKindDto? hygieneFilter,
   }) async {
@@ -1003,5 +1004,56 @@ void main() {
       controller.inspectorDraft.toTagPatchDto().compilation,
       const BoolPatchDto(kind: PatchKindDto.set_, value: true),
     );
+  });
+
+  test(
+      'LibraryController supports single, Ctrl-toggle, Shift-range, and Select All multi-playlist selection',
+      () async {
+    final backend = FakeTagDeckBackend();
+    final controller = LibraryController(
+      backend: backend,
+      dbPathResolver: () => '/tmp/tagdeck_test_multi_pl.sqlite',
+    );
+    addTearDown(controller.dispose);
+    await controller.openAndScanLibrary('/tmp/fake_music');
+
+    controller.playlists = <PlaylistDto>[
+      PlaylistDto(
+        id: 10,
+        name: 'CD 1',
+        isStaging: true,
+        trackCount: BigInt.from(5),
+      ),
+      PlaylistDto(
+        id: 11,
+        name: 'CD 2',
+        isStaging: true,
+        trackCount: BigInt.from(5),
+      ),
+      PlaylistDto(
+        id: 12,
+        name: 'CD 3',
+        isStaging: true,
+        trackCount: BigInt.from(5),
+      ),
+    ];
+
+    // Single click
+    await controller.selectPlaylist(10);
+    expect(controller.viewSource, LibraryViewSource.playlist);
+    expect(controller.activePlaylistIds, {10});
+
+    // Shift+Click range from CD 1 to CD 3
+    await controller.selectPlaylist(12, range: true);
+    expect(controller.activePlaylistIds, {10, 11, 12});
+    expect(controller.isViewingStagingPlaylist, true);
+
+    // Ctrl+Click toggles CD 2 off
+    await controller.selectPlaylist(11, additive: true);
+    expect(controller.activePlaylistIds, {10, 12});
+
+    // Select All grabs all 3
+    await controller.selectAllPlaylists();
+    expect(controller.activePlaylistIds, {10, 11, 12});
   });
 }

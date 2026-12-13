@@ -42,6 +42,7 @@ Future<List<BrowserBucketDto>> queryBrowserPane({
   required List<BrowserFilterDto> upstreamFilters,
   String? searchFts,
   PlatformInt64? playlistId,
+  Int64List? playlistIds,
   required bool includeStaging,
   HygieneIssueKindDto? hygieneFilter,
 }) => RustLib.instance.api.crateApiLibraryQueryBrowserPane(
@@ -49,6 +50,7 @@ Future<List<BrowserBucketDto>> queryBrowserPane({
   upstreamFilters: upstreamFilters,
   searchFts: searchFts,
   playlistId: playlistId,
+  playlistIds: playlistIds,
   includeStaging: includeStaging,
   hygieneFilter: hygieneFilter,
 );
@@ -1699,6 +1701,7 @@ class TrackQueryDto {
   final List<BrowserFilterDto> filters;
   final String? searchFts;
   final PlatformInt64? playlistId;
+  final Int64List? playlistIds;
   final bool includeStaging;
   final bool stagingOnly;
   final bool? duplicatesOnly;
@@ -1712,6 +1715,7 @@ class TrackQueryDto {
     required this.filters,
     this.searchFts,
     this.playlistId,
+    this.playlistIds,
     required this.includeStaging,
     required this.stagingOnly,
     this.duplicatesOnly,
@@ -1727,6 +1731,7 @@ class TrackQueryDto {
       filters.hashCode ^
       searchFts.hashCode ^
       playlistId.hashCode ^
+      playlistIds.hashCode ^
       includeStaging.hashCode ^
       stagingOnly.hashCode ^
       duplicatesOnly.hashCode ^
@@ -1744,6 +1749,7 @@ class TrackQueryDto {
           filters == other.filters &&
           searchFts == other.searchFts &&
           playlistId == other.playlistId &&
+          playlistIds == other.playlistIds &&
           includeStaging == other.includeStaging &&
           stagingOnly == other.stagingOnly &&
           duplicatesOnly == other.duplicatesOnly &&

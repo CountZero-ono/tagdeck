@@ -647,6 +647,26 @@ impl LibraryDb {
         include_staging: bool,
         hygiene_filter: Option<HygieneIssueKind>,
     ) -> Result<Vec<BrowserBucket>> {
+        let ids: Vec<i64> = playlist_id.into_iter().collect();
+        self.query_browser_pane_for_playlists(
+            target,
+            upstream_filters,
+            search_fts,
+            &ids,
+            include_staging,
+            hygiene_filter,
+        )
+    }
+
+    pub fn query_browser_pane_for_playlists(
+        &self,
+        target: BrowserDimension,
+        upstream_filters: &[BrowserFilter],
+        search_fts: Option<&str>,
+        playlist_ids: &[i64],
+        include_staging: bool,
+        hygiene_filter: Option<HygieneIssueKind>,
+    ) -> Result<Vec<BrowserBucket>> {
         let expr = dimension_sql_expr(target);
         let mut where_clauses = Vec::new();
         let mut bind_values: Vec<Value> = Vec::new();
@@ -656,13 +676,7 @@ impl LibraryDb {
         } else {
             where_clauses.push("t.rel_path NOT LIKE '.tagdeck_duplicates/%'".to_string());
         }
-        if let Some(pid) = playlist_id {
-            bind_values.push(Value::Integer(pid));
-            where_clauses.push(format!(
-                "EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id = ?{} AND pt.track_id = t.id)",
-                bind_values.len()
-            ));
-        }
+        append_playlist_filter_clause(playlist_ids, &mut where_clauses, &mut bind_values);
         if let Some(issue) = hygiene_filter {
             where_clauses.push(hygiene_where_clause(issue, include_staging).to_string());
         }
@@ -1131,13 +1145,13 @@ fn build_track_query_where(query: &TrackQuery) -> (String, Vec<Value>) {
         where_clauses.push("t.rel_path NOT LIKE '.tagdeck_duplicates/%'".to_string());
     }
 
+    let mut effective_playlist_ids = query.playlist_ids.clone();
     if let Some(pid) = query.playlist_id {
-        bind_values.push(Value::Integer(pid));
-        where_clauses.push(format!(
-            "EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id = ?{} AND pt.track_id = t.id)",
-            bind_values.len()
-        ));
+        if !effective_playlist_ids.contains(&pid) {
+            effective_playlist_ids.push(pid);
+        }
     }
+    append_playlist_filter_clause(&effective_playlist_ids, &mut where_clauses, &mut bind_values);
 
     if let Some(issue) = query.hygiene_filter {
         let effective_include_staging = query.include_staging || query.staging_only;
@@ -1163,6 +1177,25 @@ fn build_track_query_where(query: &TrackQuery) -> (String, Vec<Value>) {
     };
 
     (where_sql, bind_values)
+}
+
+fn append_playlist_filter_clause(
+    playlist_ids: &[i64],
+    where_clauses: &mut Vec<String>,
+    bind_values: &mut Vec<Value>,
+) {
+    if playlist_ids.is_empty() {
+        return;
+    }
+    let mut placeholders = Vec::with_capacity(playlist_ids.len());
+    for &pid in playlist_ids {
+        bind_values.push(Value::Integer(pid));
+        placeholders.push(format!("?{}", bind_values.len()));
+    }
+    where_clauses.push(format!(
+        "EXISTS (SELECT 1 FROM playlist_tracks pt WHERE pt.playlist_id IN ({}) AND pt.track_id = t.id)",
+        placeholders.join(", ")
+    ));
 }
 
 fn append_filter_clauses(

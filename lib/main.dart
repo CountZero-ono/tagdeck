@@ -1082,11 +1082,13 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
 
     final targets = _actionTargetTracks(c);
     final activePlaylistName = c.isViewingStagingPlaylist
-        ? (c.playlists
-                  .where((pl) => pl.id == c.activePlaylistId)
-                  .firstOrNull
-                  ?.name ??
-              'Staging Playlist')
+        ? (c.activePlaylistIds.length > 1
+              ? '${c.activePlaylistIds.length} Playlists'
+              : (c.playlists
+                        .where((pl) => pl.id == c.activePlaylistId)
+                        .firstOrNull
+                        ?.name ??
+                    'Staging Playlist'))
         : 'Staging Quarantine';
     final watchName = c.stagingWatchFolder == null
         ? 'Set Watch Folder'

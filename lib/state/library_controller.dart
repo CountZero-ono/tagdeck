@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
@@ -183,6 +184,8 @@ class LibraryController extends ChangeNotifier {
   // Sidebar navigation
   LibraryViewSource viewSource = LibraryViewSource.allTracks;
   int? activePlaylistId;
+  final Set<int> activePlaylistIds = <int>{};
+  int? _playlistSelectionAnchorId;
   HygieneIssueKindDto? activeHygieneIssue;
   List<PlaylistDto> playlists = const <PlaylistDto>[];
 
@@ -221,7 +224,8 @@ class LibraryController extends ChangeNotifier {
 
   bool get isViewingStagingPlaylist =>
       viewSource == LibraryViewSource.playlist &&
-      playlists.any((p) => p.id == activePlaylistId && p.isStaging);
+      activePlaylistIds.isNotEmpty &&
+      playlists.any((p) => activePlaylistIds.contains(p.id) && p.isStaging);
 
   TrackRowDto? get primarySelectedTrack =>
       selectedTracks.isNotEmpty ? selectedTracks.first : null;
@@ -510,9 +514,80 @@ class LibraryController extends ChangeNotifier {
     HygieneIssueKindDto? hygieneIssue,
   }) async {
     viewSource = source;
-    activePlaylistId = source == LibraryViewSource.playlist ? playlistId : null;
+    activePlaylistIds.clear();
+    if (source == LibraryViewSource.playlist && playlistId != null) {
+      activePlaylistIds.add(playlistId);
+      activePlaylistId = playlistId;
+      _playlistSelectionAnchorId = playlistId;
+    } else {
+      activePlaylistId = null;
+      _playlistSelectionAnchorId = null;
+    }
     activeHygieneIssue =
         source == LibraryViewSource.hygiene ? hygieneIssue : null;
+    for (final s in paneSelections) {
+      s.clear();
+    }
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> selectPlaylist(
+    int playlistId, {
+    bool additive = false,
+    bool range = false,
+  }) async {
+    if (viewSource != LibraryViewSource.playlist || (!additive && !range)) {
+      await setViewSource(LibraryViewSource.playlist, playlistId: playlistId);
+      return;
+    }
+
+    if (range && playlists.isNotEmpty) {
+      final anchorId = _playlistSelectionAnchorId ??
+          (activePlaylistIds.isNotEmpty ? activePlaylistIds.first : playlistId);
+      final anchorIdx = playlists.indexWhere((p) => p.id == anchorId);
+      final targetIdx = playlists.indexWhere((p) => p.id == playlistId);
+      if (anchorIdx >= 0 && targetIdx >= 0) {
+        final lo = anchorIdx < targetIdx ? anchorIdx : targetIdx;
+        final hi = anchorIdx < targetIdx ? targetIdx : anchorIdx;
+        if (!additive) {
+          activePlaylistIds.clear();
+        }
+        for (var i = lo; i <= hi; i++) {
+          activePlaylistIds.add(playlists[i].id);
+        }
+      } else {
+        activePlaylistIds.add(playlistId);
+      }
+    } else if (additive) {
+      if (activePlaylistIds.contains(playlistId)) {
+        activePlaylistIds.remove(playlistId);
+      } else {
+        activePlaylistIds.add(playlistId);
+      }
+      _playlistSelectionAnchorId = playlistId;
+    }
+
+    if (activePlaylistIds.isEmpty) {
+      await setViewSource(LibraryViewSource.allTracks);
+      return;
+    }
+
+    activePlaylistId = activePlaylistIds.first;
+    for (final s in paneSelections) {
+      s.clear();
+    }
+    await refreshAll(fromPane: 0);
+  }
+
+  Future<void> selectAllPlaylists() async {
+    if (playlists.isEmpty) return;
+    viewSource = LibraryViewSource.playlist;
+    activeHygieneIssue = null;
+    activePlaylistIds
+      ..clear()
+      ..addAll(playlists.map((p) => p.id));
+    activePlaylistId = playlists.first.id;
+    _playlistSelectionAnchorId = playlists.first.id;
     for (final s in paneSelections) {
       s.clear();
     }
@@ -537,8 +612,14 @@ class LibraryController extends ChangeNotifier {
       await backend.deletePlaylist(playlistId: playlistId);
       playlists = await backend.listPlaylists();
       if (viewSource == LibraryViewSource.playlist &&
-          activePlaylistId == playlistId) {
-        await setViewSource(LibraryViewSource.allTracks);
+          activePlaylistIds.contains(playlistId)) {
+        activePlaylistIds.remove(playlistId);
+        if (activePlaylistIds.isEmpty) {
+          await setViewSource(LibraryViewSource.allTracks);
+        } else {
+          activePlaylistId = activePlaylistIds.first;
+          await refreshAll(fromPane: 0);
+        }
       } else {
         notifyListeners();
       }
@@ -711,8 +792,10 @@ class LibraryController extends ChangeNotifier {
 
     try {
       final includeStaging = viewSource != LibraryViewSource.allTracks;
-      final playlistId =
-          viewSource == LibraryViewSource.playlist ? activePlaylistId : null;
+      final selectedPlaylistIds = viewSource == LibraryViewSource.playlist &&
+              activePlaylistIds.isNotEmpty
+          ? activePlaylistIds.toList()
+          : null;
       final hygieneFilter =
           viewSource == LibraryViewSource.hygiene ? activeHygieneIssue : null;
       final trimmedSearch =
@@ -724,7 +807,10 @@ class LibraryController extends ChangeNotifier {
           target: browserDimensions[i],
           upstreamFilters: upstream,
           searchFts: trimmedSearch,
-          playlistId: playlistId,
+          playlistId: selectedPlaylistIds?.length == 1
+              ? selectedPlaylistIds!.first
+              : null,
+          playlistIds: selectedPlaylistIds,
           includeStaging: includeStaging,
           hygieneFilter: hygieneFilter,
         );
@@ -767,11 +853,19 @@ class LibraryController extends ChangeNotifier {
   Future<void> _loadTracksInternal(int nonce) async {
     final trimmedSearch =
         _searchQuery.trim().isEmpty ? null : _searchQuery.trim();
+    final selectedPlaylistIds = viewSource == LibraryViewSource.playlist &&
+            activePlaylistIds.isNotEmpty
+        ? activePlaylistIds.toList()
+        : null;
     final query = TrackQueryDto(
       filters: _filtersUpTo(browserDimensions.length),
       searchFts: trimmedSearch,
-      playlistId:
-          viewSource == LibraryViewSource.playlist ? activePlaylistId : null,
+      playlistId: selectedPlaylistIds?.length == 1
+          ? selectedPlaylistIds!.first
+          : null,
+      playlistIds: selectedPlaylistIds == null
+          ? null
+          : Int64List.fromList(selectedPlaylistIds),
       includeStaging: viewSource != LibraryViewSource.allTracks,
       stagingOnly: viewSource == LibraryViewSource.staging,
       duplicatesOnly: viewSource == LibraryViewSource.duplicatesQuarantine,

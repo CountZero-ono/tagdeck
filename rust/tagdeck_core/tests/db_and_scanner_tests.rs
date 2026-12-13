@@ -560,3 +560,74 @@ fn compilation_v2_backfill_and_swinsian_browser_grouping() {
     assert_eq!(comp_tracks.len(), 1);
     assert_eq!(comp_tracks[0].rel_path, "Compilations/100 Best Adagios/01.flac");
 }
+
+#[test]
+fn multi_playlist_query_unions_and_deduplicates_tracks_and_browser_buckets() {
+    use tagdeck_core::db::UpsertTrackInput;
+    use tagdeck_core::model::{AudioFormat, AudioProperties, TrackMetadata};
+
+    let mut db = LibraryDb::open_in_memory().unwrap();
+    let mut ids = Vec::new();
+    for (idx, album) in ["CD 1", "CD 2", "CD 3"].iter().enumerate() {
+        let id = db
+            .upsert_track(&UpsertTrackInput {
+                rel_path: format!("Box/{album}/01.flac"),
+                file_size: 1000,
+                mtime_secs: 1,
+                mtime_nanos: 0,
+                in_staging: true,
+                metadata: TrackMetadata {
+                    title: Some(format!("Track {}", idx + 1)),
+                    artist: Some("Berlin Phil".to_string()),
+                    album: Some((*album).to_string()),
+                    ..TrackMetadata::default()
+                },
+                properties: AudioProperties {
+                    format: AudioFormat::Flac,
+                    duration_ms: 1000,
+                    ..AudioProperties::default()
+                },
+            })
+            .unwrap();
+        ids.push(id);
+    }
+
+    let pl1 = db.create_playlist("CD 1", true).unwrap();
+    let pl2 = db.create_playlist("CD 2", true).unwrap();
+    let pl3 = db.create_playlist("CD 3", true).unwrap();
+    // Put track 0 in both pl1 and pl2 to verify deduplication
+    db.add_tracks_to_playlist(pl1, &[ids[0]]).unwrap();
+    db.add_tracks_to_playlist(pl2, &[ids[0], ids[1]]).unwrap();
+    db.add_tracks_to_playlist(pl3, &[ids[2]]).unwrap();
+
+    let tracks = db
+        .query_tracks(&TrackQuery {
+            playlist_ids: vec![pl1, pl2],
+            include_staging: true,
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert_eq!(tracks.len(), 2);
+
+    let count = db
+        .count_tracks(&TrackQuery {
+            playlist_ids: vec![pl1, pl2],
+            include_staging: true,
+            ..TrackQuery::default()
+        })
+        .unwrap();
+    assert_eq!(count, 2);
+
+    let albums = db
+        .query_browser_pane_for_playlists(
+            BrowserDimension::Album,
+            &[],
+            None,
+            &[pl1, pl2],
+            true,
+            None,
+        )
+        .unwrap();
+    let album_names: Vec<&str> = albums.iter().map(|b| b.value.as_str()).collect();
+    assert_eq!(album_names, vec!["CD 1", "CD 2"]);
+}

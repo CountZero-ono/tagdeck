@@ -77,6 +77,7 @@ abstract class TagDeckBackend {
     required List<frb.BrowserFilterDto> upstreamFilters,
     String? searchFts,
     int? playlistId,
+    List<int>? playlistIds,
     required bool includeStaging,
     frb.HygieneIssueKindDto? hygieneFilter,
   });
@@ -282,6 +283,7 @@ class FrbTagDeckBackend implements TagDeckBackend {
     required List<frb.BrowserFilterDto> upstreamFilters,
     String? searchFts,
     int? playlistId,
+    List<int>? playlistIds,
     required bool includeStaging,
     frb.HygieneIssueKindDto? hygieneFilter,
   }) =>
@@ -290,6 +292,8 @@ class FrbTagDeckBackend implements TagDeckBackend {
         upstreamFilters: upstreamFilters,
         searchFts: searchFts,
         playlistId: playlistId,
+        playlistIds:
+            playlistIds == null ? null : Int64List.fromList(playlistIds),
         includeStaging: includeStaging,
         hygieneFilter: hygieneFilter,
       );

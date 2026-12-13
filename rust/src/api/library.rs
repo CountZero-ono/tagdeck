@@ -346,6 +346,7 @@ pub struct TrackQueryDto {
     pub filters: Vec<BrowserFilterDto>,
     pub search_fts: Option<String>,
     pub playlist_id: Option<i64>,
+    pub playlist_ids: Option<Vec<i64>>,
     pub include_staging: bool,
     pub staging_only: bool,
     pub duplicates_only: Option<bool>,
@@ -369,6 +370,7 @@ impl From<TrackQueryDto> for TrackQuery {
                 .collect(),
             search_fts: q.search_fts,
             playlist_id: q.playlist_id,
+            playlist_ids: q.playlist_ids.unwrap_or_default(),
             include_staging: q.include_staging,
             staging_only: q.staging_only,
             duplicates_only: q.duplicates_only.unwrap_or(false),
@@ -1249,6 +1251,7 @@ pub fn query_browser_pane(
     upstream_filters: Vec<BrowserFilterDto>,
     search_fts: Option<String>,
     playlist_id: Option<i64>,
+    playlist_ids: Option<Vec<i64>>,
     include_staging: bool,
     hygiene_filter: Option<HygieneIssueKindDto>,
 ) -> Result<Vec<BrowserBucketDto>, String> {
@@ -1260,13 +1263,19 @@ pub fn query_browser_pane(
                 values: f.values,
             })
             .collect();
+        let mut effective_pids = playlist_ids.unwrap_or_default();
+        if let Some(pid) = playlist_id {
+            if !effective_pids.contains(&pid) {
+                effective_pids.push(pid);
+            }
+        }
         let buckets = session
             .db
-            .query_browser_pane(
+            .query_browser_pane_for_playlists(
                 target.into(),
                 &core_filters,
                 search_fts.as_deref(),
-                playlist_id,
+                &effective_pids,
                 include_staging,
                 hygiene_filter.map(Into::into),
             )
@@ -2191,6 +2200,7 @@ mod tests {
             filters: vec![],
             search_fts: None,
             playlist_id: None,
+            playlist_ids: None,
             include_staging: true,
             staging_only: false,
             duplicates_only: None,
@@ -2221,6 +2231,7 @@ mod tests {
         let composers = query_browser_pane(
             BrowserDimensionDto::Composer,
             vec![],
+            None,
             None,
             None,
             true,
@@ -2278,6 +2289,7 @@ mod tests {
             filters: vec![],
             search_fts: None,
             playlist_id: Some(pid),
+            playlist_ids: None,
             include_staging: true,
             staging_only: false,
             duplicates_only: None,

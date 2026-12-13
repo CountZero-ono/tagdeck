@@ -392,6 +392,8 @@ pub struct TrackQuery {
     pub filters: Vec<BrowserFilter>,
     pub search_fts: Option<String>,
     pub playlist_id: Option<i64>,
+    #[serde(default)]
+    pub playlist_ids: Vec<i64>,
     pub include_staging: bool,
     pub staging_only: bool,
     pub duplicates_only: bool,
@@ -408,6 +410,7 @@ impl Default for TrackQuery {
             filters: Vec::new(),
             search_fts: None,
             playlist_id: None,
+            playlist_ids: Vec::new(),
             include_staging: true,
             staging_only: false,
             duplicates_only: false,

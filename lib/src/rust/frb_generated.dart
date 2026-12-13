@@ -244,6 +244,7 @@ abstract class RustLibApi extends BaseApi {
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     PlatformInt64? playlistId,
+    Int64List? playlistIds,
     required bool includeStaging,
     HygieneIssueKindDto? hygieneFilter,
   });
@@ -1511,6 +1512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required List<BrowserFilterDto> upstreamFilters,
     String? searchFts,
     PlatformInt64? playlistId,
+    Int64List? playlistIds,
     required bool includeStaging,
     HygieneIssueKindDto? hygieneFilter,
   }) {
@@ -1522,6 +1524,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_browser_filter_dto(upstreamFilters, serializer);
           sse_encode_opt_String(searchFts, serializer);
           sse_encode_opt_box_autoadd_i_64(playlistId, serializer);
+          sse_encode_opt_list_prim_i_64_strict(playlistIds, serializer);
           sse_encode_bool(includeStaging, serializer);
           sse_encode_opt_box_autoadd_hygiene_issue_kind_dto(
             hygieneFilter,
@@ -1544,6 +1547,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           upstreamFilters,
           searchFts,
           playlistId,
+          playlistIds,
           includeStaging,
           hygieneFilter,
         ],
@@ -1560,6 +1564,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "upstreamFilters",
           "searchFts",
           "playlistId",
+          "playlistIds",
           "includeStaging",
           "hygieneFilter",
         ],
@@ -2891,20 +2896,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TrackQueryDto dco_decode_track_query_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return TrackQueryDto(
       filters: dco_decode_list_browser_filter_dto(arr[0]),
       searchFts: dco_decode_opt_String(arr[1]),
       playlistId: dco_decode_opt_box_autoadd_i_64(arr[2]),
-      includeStaging: dco_decode_bool(arr[3]),
-      stagingOnly: dco_decode_bool(arr[4]),
-      duplicatesOnly: dco_decode_opt_box_autoadd_bool(arr[5]),
-      hygieneFilter: dco_decode_opt_box_autoadd_hygiene_issue_kind_dto(arr[6]),
-      sortBy: dco_decode_track_sort_field_dto(arr[7]),
-      sortDir: dco_decode_sort_direction_dto(arr[8]),
-      limit: dco_decode_u_32(arr[9]),
-      offset: dco_decode_u_32(arr[10]),
+      playlistIds: dco_decode_opt_list_prim_i_64_strict(arr[3]),
+      includeStaging: dco_decode_bool(arr[4]),
+      stagingOnly: dco_decode_bool(arr[5]),
+      duplicatesOnly: dco_decode_opt_box_autoadd_bool(arr[6]),
+      hygieneFilter: dco_decode_opt_box_autoadd_hygiene_issue_kind_dto(arr[7]),
+      sortBy: dco_decode_track_sort_field_dto(arr[8]),
+      sortDir: dco_decode_sort_direction_dto(arr[9]),
+      limit: dco_decode_u_32(arr[10]),
+      offset: dco_decode_u_32(arr[11]),
     );
   }
 
@@ -4328,6 +4334,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_filters = sse_decode_list_browser_filter_dto(deserializer);
     var var_searchFts = sse_decode_opt_String(deserializer);
     var var_playlistId = sse_decode_opt_box_autoadd_i_64(deserializer);
+    var var_playlistIds = sse_decode_opt_list_prim_i_64_strict(deserializer);
     var var_includeStaging = sse_decode_bool(deserializer);
     var var_stagingOnly = sse_decode_bool(deserializer);
     var var_duplicatesOnly = sse_decode_opt_box_autoadd_bool(deserializer);
@@ -4342,6 +4349,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       filters: var_filters,
       searchFts: var_searchFts,
       playlistId: var_playlistId,
+      playlistIds: var_playlistIds,
       includeStaging: var_includeStaging,
       stagingOnly: var_stagingOnly,
       duplicatesOnly: var_duplicatesOnly,
@@ -5563,6 +5571,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_browser_filter_dto(self.filters, serializer);
     sse_encode_opt_String(self.searchFts, serializer);
     sse_encode_opt_box_autoadd_i_64(self.playlistId, serializer);
+    sse_encode_opt_list_prim_i_64_strict(self.playlistIds, serializer);
     sse_encode_bool(self.includeStaging, serializer);
     sse_encode_bool(self.stagingOnly, serializer);
     sse_encode_opt_box_autoadd_bool(self.duplicatesOnly, serializer);
