@@ -2,6 +2,13 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.2.3] - 2026-12-13
+
+### Added
+- **Multi-Select Playlists in Sidebar:**
+  - Support `Ctrl/Cmd+Click` (toggle), `Shift+Click` (range), and a one-click **`All`** button in the `PLAYLISTS` header to view and bulk-edit tracks across multiple playlists at once.
+  - Deduplicated multi-playlist union queries across both the Column Browser and Track Table, with `N Playlists` summary in the Staging banner.
+
 ## [1.2.2] - 2026-12-13
 
 ### Fixed
