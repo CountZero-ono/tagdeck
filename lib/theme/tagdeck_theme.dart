@@ -282,6 +282,30 @@ class TagDeckPalette extends ThemeExtension<TagDeckPalette> {
 }
 
 class TagDeckTheme {
+  static ScrollbarThemeData _scrollbarTheme(TagDeckPalette p) =>
+      ScrollbarThemeData(
+        thickness: WidgetStateProperty.resolveWith<double>(
+          (states) =>
+              states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.dragged)
+              ? 6.0
+              : 4.5,
+        ),
+        radius: const Radius.circular(3),
+        crossAxisMargin: 2.0,
+        mainAxisMargin: 2.0,
+        trackVisibility: const WidgetStatePropertyAll<bool>(false),
+        thumbColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => p.textMuted.withValues(
+            alpha:
+                states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.dragged)
+                ? 0.55
+                : 0.25,
+          ),
+        ),
+      );
+
   static ThemeData dark() {
     const p = TagDeckPalette.dark;
     return ThemeData.dark(useMaterial3: true).copyWith(
@@ -290,6 +314,7 @@ class TagDeckTheme {
         primary: p.accent,
         surface: p.bgToolbar,
       ),
+      scrollbarTheme: _scrollbarTheme(p),
       extensions: const <ThemeExtension<dynamic>>[p],
     );
   }
@@ -302,6 +327,7 @@ class TagDeckTheme {
         primary: p.accent,
         surface: p.bgToolbar,
       ),
+      scrollbarTheme: _scrollbarTheme(p),
       extensions: const <ThemeExtension<dynamic>>[p],
     );
   }

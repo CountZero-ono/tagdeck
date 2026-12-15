@@ -521,3 +521,63 @@ fn ingest_move_sources_prunes_completely_empty_source_dir() {
     assert_eq!(rep.imported_count, 1);
     assert!(!album_src.exists(), "empty source dir should be removed after move");
 }
+
+#[test]
+fn precheck_flags_flac_replacing_mp3_as_quality_upgrade_with_track_id() {
+    let lib_dir = TempDir::new().unwrap();
+    let drop_dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(lib_dir.path());
+    let mut db = LibraryDb::open(&lib_dir.path().join("index.sqlite")).unwrap();
+
+    // Existing MP3 in library
+    seed_external(
+        lib_dir.path(),
+        "Miles Davis/Kind of Blue/01 - So What.mp3",
+        "sample.mp3",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("So What".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    tagdeck_core::scanner::scan_library(
+        &mut db,
+        &cfg,
+        &tagdeck_core::scanner::ScanOptions::default(),
+        None::<fn(tagdeck_core::scanner::ScanProgress)>,
+    )
+    .unwrap();
+    let mp3_track = db
+        .get_track_by_rel_path("Miles Davis/Kind of Blue/01 - So What.mp3")
+        .unwrap()
+        .unwrap();
+
+    // Incoming FLAC rip
+    let incoming = drop_dir.path().join("Kind of Blue [FLAC]");
+    seed_external(
+        &incoming,
+        "01 - So What.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("So What".to_string()),
+            ..TagPatch::default()
+        },
+    );
+
+    let rep = tagdeck_core::ingest::inspect_ingest_candidates(
+        &db,
+        &cfg,
+        std::slice::from_ref(&incoming),
+        &tagdeck_core::ingest::IngestOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(rep.duplicate_matches.len(), 1);
+    let m = &rep.duplicate_matches[0];
+    assert_eq!(m.matched_library_track_id, mp3_track.id);
+    assert!(m.is_quality_upgrade, "FLAC replacing MP3 must be flagged as upgrade");
+    assert!(m.incoming_spec.starts_with("FLAC"));
+    assert!(m.existing_spec.starts_with("MP3"));
+}

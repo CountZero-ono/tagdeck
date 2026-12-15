@@ -1101,22 +1101,34 @@ class HygieneSummaryDto {
 class IngestDuplicateMatchDto {
   final String sourcePath;
   final String displayLabel;
+  final PlatformInt64 matchedLibraryTrackId;
   final String matchedLibraryRelPath;
   final String matchReason;
+  final String incomingSpec;
+  final String existingSpec;
+  final bool isQualityUpgrade;
 
   const IngestDuplicateMatchDto({
     required this.sourcePath,
     required this.displayLabel,
+    required this.matchedLibraryTrackId,
     required this.matchedLibraryRelPath,
     required this.matchReason,
+    required this.incomingSpec,
+    required this.existingSpec,
+    required this.isQualityUpgrade,
   });
 
   @override
   int get hashCode =>
       sourcePath.hashCode ^
       displayLabel.hashCode ^
+      matchedLibraryTrackId.hashCode ^
       matchedLibraryRelPath.hashCode ^
-      matchReason.hashCode;
+      matchReason.hashCode ^
+      incomingSpec.hashCode ^
+      existingSpec.hashCode ^
+      isQualityUpgrade.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1125,8 +1137,12 @@ class IngestDuplicateMatchDto {
           runtimeType == other.runtimeType &&
           sourcePath == other.sourcePath &&
           displayLabel == other.displayLabel &&
+          matchedLibraryTrackId == other.matchedLibraryTrackId &&
           matchedLibraryRelPath == other.matchedLibraryRelPath &&
-          matchReason == other.matchReason;
+          matchReason == other.matchReason &&
+          incomingSpec == other.incomingSpec &&
+          existingSpec == other.existingSpec &&
+          isQualityUpgrade == other.isQualityUpgrade;
 }
 
 class IngestPrecheckReportDto {

@@ -2422,13 +2422,21 @@ impl SseDecode for crate::api::library::IngestDuplicateMatchDto {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_sourcePath = <String>::sse_decode(deserializer);
         let mut var_displayLabel = <String>::sse_decode(deserializer);
+        let mut var_matchedLibraryTrackId = <i64>::sse_decode(deserializer);
         let mut var_matchedLibraryRelPath = <String>::sse_decode(deserializer);
         let mut var_matchReason = <String>::sse_decode(deserializer);
+        let mut var_incomingSpec = <String>::sse_decode(deserializer);
+        let mut var_existingSpec = <String>::sse_decode(deserializer);
+        let mut var_isQualityUpgrade = <bool>::sse_decode(deserializer);
         return crate::api::library::IngestDuplicateMatchDto {
             source_path: var_sourcePath,
             display_label: var_displayLabel,
+            matched_library_track_id: var_matchedLibraryTrackId,
             matched_library_rel_path: var_matchedLibraryRelPath,
             match_reason: var_matchReason,
+            incoming_spec: var_incomingSpec,
+            existing_spec: var_existingSpec,
+            is_quality_upgrade: var_isQualityUpgrade,
         };
     }
 }
@@ -4366,8 +4374,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::IngestDuplicateMatch
         [
             self.source_path.into_into_dart().into_dart(),
             self.display_label.into_into_dart().into_dart(),
+            self.matched_library_track_id.into_into_dart().into_dart(),
             self.matched_library_rel_path.into_into_dart().into_dart(),
             self.match_reason.into_into_dart().into_dart(),
+            self.incoming_spec.into_into_dart().into_dart(),
+            self.existing_spec.into_into_dart().into_dart(),
+            self.is_quality_upgrade.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5621,8 +5633,12 @@ impl SseEncode for crate::api::library::IngestDuplicateMatchDto {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.source_path, serializer);
         <String>::sse_encode(self.display_label, serializer);
+        <i64>::sse_encode(self.matched_library_track_id, serializer);
         <String>::sse_encode(self.matched_library_rel_path, serializer);
         <String>::sse_encode(self.match_reason, serializer);
+        <String>::sse_encode(self.incoming_spec, serializer);
+        <String>::sse_encode(self.existing_spec, serializer);
+        <bool>::sse_encode(self.is_quality_upgrade, serializer);
     }
 }
 

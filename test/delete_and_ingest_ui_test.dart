@@ -17,15 +17,23 @@ void main() {
           IngestDuplicateMatchDto(
             sourcePath: '/tmp/drop/01.flac',
             displayLabel: '01 - So What.flac',
-            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/01 - So What.flac',
+            matchedLibraryTrackId: 101,
+            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/01 - So What.mp3',
             matchReason: 'Same artist, album, title & duration',
+            incomingSpec: 'FLAC • 16-bit/44.1kHz',
+            existingSpec: 'MP3 • 320 kbps',
+            isQualityUpgrade: true,
           ),
           IngestDuplicateMatchDto(
             sourcePath: '/tmp/drop/02.flac',
             displayLabel: '02 - Freddie Freeloader.flac',
+            matchedLibraryTrackId: 102,
             matchedLibraryRelPath:
-                'Miles Davis/Kind of Blue/02 - Freddie Freeloader.flac',
+                'Miles Davis/Kind of Blue/02 - Freddie Freeloader.mp3',
             matchReason: 'Same artist, album, title & duration',
+            incomingSpec: 'FLAC • 16-bit/44.1kHz',
+            existingSpec: 'MP3 • 320 kbps',
+            isQualityUpgrade: true,
           ),
         ],
       );
@@ -59,7 +67,9 @@ void main() {
 
       expect(find.text('Already in Your Collection'), findsOneWidget);
       expect(find.text('01 - So What.flac'), findsOneWidget);
+      expect(find.text('Upgrade'), findsNWidgets(2));
       expect(find.text('Skip Existing (1 new)'), findsOneWidget);
+      expect(find.text('Replace (Quarantine 2 Old)'), findsOneWidget);
 
       // Switch transfer mode from Copy to Move
       await tester.tap(find.text('Move'));
@@ -87,14 +97,22 @@ void main() {
           IngestDuplicateMatchDto(
             sourcePath: '/tmp/drop/01.flac',
             displayLabel: '01.flac',
-            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/01.flac',
+            matchedLibraryTrackId: 201,
+            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/01.mp3',
             matchReason: 'Same artist, album, title & duration',
+            incomingSpec: 'FLAC • 16-bit/44.1kHz',
+            existingSpec: 'MP3 • 320 kbps',
+            isQualityUpgrade: true,
           ),
           IngestDuplicateMatchDto(
             sourcePath: '/tmp/drop/02.flac',
             displayLabel: '02.flac',
-            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/02.flac',
+            matchedLibraryTrackId: 202,
+            matchedLibraryRelPath: 'Miles Davis/Kind of Blue/02.mp3',
             matchReason: 'Same artist, album, title & duration',
+            incomingSpec: 'FLAC • 16-bit/44.1kHz',
+            existingSpec: 'MP3 • 320 kbps',
+            isQualityUpgrade: true,
           ),
         ],
       );

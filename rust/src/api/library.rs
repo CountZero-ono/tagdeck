@@ -566,8 +566,12 @@ pub struct PermanentDeleteReportDto {
 pub struct IngestDuplicateMatchDto {
     pub source_path: String,
     pub display_label: String,
+    pub matched_library_track_id: i64,
     pub matched_library_rel_path: String,
     pub match_reason: String,
+    pub incoming_spec: String,
+    pub existing_spec: String,
+    pub is_quality_upgrade: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -1554,8 +1558,12 @@ pub fn inspect_ingest_candidates(
                 .map(|m| IngestDuplicateMatchDto {
                     source_path: m.source_path,
                     display_label: m.display_label,
+                    matched_library_track_id: m.matched_library_track_id,
                     matched_library_rel_path: m.matched_library_rel_path,
                     match_reason: m.match_reason,
+                    incoming_spec: m.incoming_spec,
+                    existing_spec: m.existing_spec,
+                    is_quality_upgrade: m.is_quality_upgrade,
                 })
                 .collect(),
             matching_folders: rep.matching_folders,

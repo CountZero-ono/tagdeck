@@ -646,6 +646,7 @@ class _TrackTableState extends State<TrackTable> {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       controller: _bodyHController,
+                      padding: const EdgeInsets.only(bottom: 10, right: 10),
                       child: SizedBox(
                         width: contentWidth,
                         height: bodyHeight,

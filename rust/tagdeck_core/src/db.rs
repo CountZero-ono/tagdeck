@@ -32,12 +32,17 @@ pub struct PlaylistRecord {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveLibraryMatchEntry {
+    pub id: i64,
     pub rel_path: String,
     pub artist: Option<String>,
     pub album_artist: Option<String>,
     pub album: Option<String>,
     pub title: Option<String>,
     pub duration_ms: u64,
+    pub format: String,
+    pub bit_depth: Option<u8>,
+    pub sample_rate_hz: Option<u32>,
+    pub bitrate_kbps: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -919,18 +924,24 @@ impl LibraryDb {
 
     pub fn list_active_library_match_entries(&self) -> Result<Vec<ActiveLibraryMatchEntry>> {
         let mut stmt = self.conn.prepare(
-            "SELECT rel_path, artist, album_artist, album, title, duration_ms \
+            "SELECT id, rel_path, artist, album_artist, album, title, duration_ms, \
+                    format, bit_depth, sample_rate_hz, bitrate_kbps \
              FROM tracks \
              WHERE in_staging = 0 AND rel_path NOT LIKE '.tagdeck_duplicates/%'",
         )?;
         let rows = stmt.query_map([], |row| {
             Ok(ActiveLibraryMatchEntry {
-                rel_path: row.get(0)?,
-                artist: row.get(1)?,
-                album_artist: row.get(2)?,
-                album: row.get(3)?,
-                title: row.get(4)?,
-                duration_ms: row.get::<_, i64>(5)?.max(0) as u64,
+                id: row.get(0)?,
+                rel_path: row.get(1)?,
+                artist: row.get(2)?,
+                album_artist: row.get(3)?,
+                album: row.get(4)?,
+                title: row.get(5)?,
+                duration_ms: row.get::<_, i64>(6)?.max(0) as u64,
+                format: row.get(7)?,
+                bit_depth: row.get::<_, Option<i64>>(8)?.map(|v| v as u8),
+                sample_rate_hz: row.get::<_, Option<i64>>(9)?.map(|v| v as u32),
+                bitrate_kbps: row.get::<_, Option<i64>>(10)?.map(|v| v as u32),
             })
         })?;
         let mut out = Vec::new();

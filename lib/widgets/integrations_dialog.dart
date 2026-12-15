@@ -295,6 +295,7 @@ class _IntegrationsDialogState extends State<IntegrationsDialog> {
       content: SizedBox(
         width: 580,
         child: SingleChildScrollView(
+          padding: const EdgeInsets.only(right: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,

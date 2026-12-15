@@ -40,8 +40,12 @@ pub struct IngestOptions {
 pub struct IngestDuplicateMatch {
     pub source_path: String,
     pub display_label: String,
+    pub matched_library_track_id: i64,
     pub matched_library_rel_path: String,
     pub match_reason: String,
+    pub incoming_spec: String,
+    pub existing_spec: String,
+    pub is_quality_upgrade: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -92,6 +96,72 @@ pub fn reject_overlapping_root(source: &Path, library_root: &Path) -> Result<()>
         )));
     }
     Ok(())
+}
+
+fn is_lossless_format(fmt: &str) -> bool {
+    matches!(
+        fmt.trim().to_ascii_uppercase().as_str(),
+        "FLAC" | "ALAC" | "WAV" | "AIFF"
+    )
+}
+
+fn format_audio_spec(
+    format: &str,
+    bit_depth: Option<u8>,
+    sample_rate_hz: Option<u32>,
+    bitrate_kbps: Option<u32>,
+) -> String {
+    let mut parts = vec![format.to_string()];
+    if is_lossless_format(format) {
+        match (bit_depth, sample_rate_hz) {
+            (Some(b), Some(sr)) => {
+                let khz = (sr as f64) / 1000.0;
+                let khz_str = if (khz.fract()).abs() < 0.05 {
+                    format!("{:.0}kHz", khz)
+                } else {
+                    format!("{:.1}kHz", khz)
+                };
+                parts.push(format!("{b}-bit/{khz_str}"));
+            }
+            (None, Some(sr)) => parts.push(format!("{:.1}kHz", (sr as f64) / 1000.0)),
+            _ => {}
+        }
+    } else if let Some(kbps) = bitrate_kbps {
+        parts.push(format!("{kbps} kbps"));
+    }
+    parts.join(" • ")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_is_quality_upgrade(
+    inc_fmt: &str,
+    inc_bits: Option<u8>,
+    inc_sr: Option<u32>,
+    inc_kbps: Option<u32>,
+    ex_fmt: &str,
+    ex_bits: Option<u8>,
+    ex_sr: Option<u32>,
+    ex_kbps: Option<u32>,
+) -> bool {
+    let inc_lossless = is_lossless_format(inc_fmt);
+    let ex_lossless = is_lossless_format(ex_fmt);
+    if inc_lossless && !ex_lossless {
+        return true;
+    }
+    if !inc_lossless && ex_lossless {
+        return false;
+    }
+    if inc_lossless && ex_lossless {
+        let ib = inc_bits.unwrap_or(16);
+        let eb = ex_bits.unwrap_or(16);
+        let isr = inc_sr.unwrap_or(44100);
+        let esr = ex_sr.unwrap_or(44100);
+        return (ib > eb && isr >= esr) || (isr > esr && ib >= eb);
+    }
+    match (inc_kbps, ex_kbps) {
+        (Some(i), Some(e)) => i > e + 32,
+        _ => false,
+    }
 }
 
 fn norm_key(s: Option<&str>) -> String {
@@ -160,12 +230,12 @@ pub fn inspect_ingest_candidates(
     let active_entries = db.list_active_library_match_entries()?;
     // Map normalized leaf folder -> example library folder path
     let mut lib_folders: HashMap<String, String> = HashMap::new();
-    // Map (artist, album, title) -> Vec<(duration_ms, rel_path)>
-    let mut lib_by_meta: HashMap<(String, String, String), Vec<(u64, String)>> = HashMap::new();
-    // Map (leaf_folder_lower, filename_lower) -> rel_path
-    let mut lib_by_folder_file: HashMap<(String, String), String> = HashMap::new();
+    // Map (artist, album, title) -> Vec<usize> (indices into active_entries)
+    let mut lib_by_meta: HashMap<(String, String, String), Vec<usize>> = HashMap::new();
+    // Map (leaf_folder_lower, filename_lower) -> usize (index into active_entries)
+    let mut lib_by_folder_file: HashMap<(String, String), usize> = HashMap::new();
 
-    for entry in &active_entries {
+    for (idx, entry) in active_entries.iter().enumerate() {
         let p = Path::new(&entry.rel_path);
         if let Some(parent) = p.parent() {
             let parent_str = parent.to_string_lossy().to_string();
@@ -176,7 +246,7 @@ pub fn inspect_ingest_candidates(
                     if let Some(fname) = p.file_name().and_then(|n| n.to_str()) {
                         lib_by_folder_file
                             .entry((leaf_low, fname.to_lowercase()))
-                            .or_insert_with(|| entry.rel_path.clone());
+                            .or_insert(idx);
                     }
                 }
             }
@@ -188,7 +258,7 @@ pub fn inspect_ingest_candidates(
             lib_by_meta
                 .entry((artist, album, title))
                 .or_default()
-                .push((entry.duration_ms, entry.rel_path.clone()));
+                .push(idx);
         }
     }
 
@@ -206,18 +276,20 @@ pub fn inspect_ingest_candidates(
 
     let mut duplicate_matches = Vec::new();
     for item in &collected {
-        let mut matched: Option<(String, String)> = None;
-        if let Ok((meta, props)) = read_track(&item.source_abs) {
+        let mut matched: Option<(usize, String)> = None;
+        let read_res = read_track(&item.source_abs).ok();
+        if let Some((ref meta, ref props)) = read_res {
             let artist = norm_key(meta.artist.as_deref().or(meta.album_artist.as_deref()));
             let album = norm_key(meta.album.as_deref());
             let title = norm_key(meta.title.as_deref());
             if !title.is_empty() && (!artist.is_empty() || !album.is_empty()) {
                 if let Some(candidates) = lib_by_meta.get(&(artist, album, title)) {
-                    for (dur_ms, rel) in candidates {
-                        let diff = props.duration_ms.abs_diff(*dur_ms);
-                        if diff <= 2_500 || props.duration_ms == 0 || *dur_ms == 0 {
+                    for &entry_idx in candidates {
+                        let ex = &active_entries[entry_idx];
+                        let diff = props.duration_ms.abs_diff(ex.duration_ms);
+                        if diff <= 2_500 || props.duration_ms == 0 || ex.duration_ms == 0 {
                             matched = Some((
-                                rel.clone(),
+                                entry_idx,
                                 "Same artist, album, title & duration".to_string(),
                             ));
                             break;
@@ -235,19 +307,54 @@ pub fn inspect_ingest_candidates(
                 item.source_abs.file_name().and_then(|n| n.to_str()),
             ) {
                 let key = (norm_key(Some(parent)), fname.to_lowercase());
-                if let Some(rel) = lib_by_folder_file.get(&key) {
-                    matched = Some((rel.clone(), "Same folder & filename".to_string()));
+                if let Some(&entry_idx) = lib_by_folder_file.get(&key) {
+                    matched = Some((entry_idx, "Same folder & filename".to_string()));
                 }
             }
         }
 
-        if let Some((matched_rel, reason)) = matched {
+        if let Some((entry_idx, reason)) = matched {
+            let ex = &active_entries[entry_idx];
+            let (inc_spec, is_upgrade) = if let Some((_, ref props)) = read_res {
+                let fmt = props.format.as_str();
+                (
+                    format_audio_spec(fmt, props.bit_depth, props.sample_rate_hz, props.bitrate_kbps),
+                    compute_is_quality_upgrade(
+                        fmt,
+                        props.bit_depth,
+                        props.sample_rate_hz,
+                        props.bitrate_kbps,
+                        &ex.format,
+                        ex.bit_depth,
+                        ex.sample_rate_hz,
+                        ex.bitrate_kbps,
+                    ),
+                )
+            } else {
+                let ext = item
+                    .source_abs
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("Audio")
+                    .to_ascii_uppercase();
+                (ext.clone(), is_lossless_format(&ext) && !is_lossless_format(&ex.format))
+            };
+            let ex_spec = format_audio_spec(
+                &ex.format,
+                ex.bit_depth,
+                ex.sample_rate_hz,
+                ex.bitrate_kbps,
+            );
             let display_label = item.target_rel_segments.join("/");
             duplicate_matches.push(IngestDuplicateMatch {
                 source_path: item.source_abs.to_string_lossy().into_owned(),
                 display_label,
-                matched_library_rel_path: matched_rel,
+                matched_library_track_id: ex.id,
+                matched_library_rel_path: ex.rel_path.clone(),
                 match_reason: reason,
+                incoming_spec: inc_spec,
+                existing_spec: ex_spec,
+                is_quality_upgrade: is_upgrade,
             });
         }
     }
@@ -256,31 +363,42 @@ pub fn inspect_ingest_candidates(
         let entry = &job.sheet.files[job.entry_idx];
         let album = norm_key(job.sheet.title.as_deref());
         let album_artist = norm_key(job.sheet.performer.as_deref());
-        let mut matched_rel: Option<String> = None;
+        let mut matched_idx: Option<usize> = None;
         for tr in &entry.tracks {
             let artist = norm_key(tr.performer.as_deref()).if_empty_or(&album_artist);
             let title = norm_key(tr.title.as_deref());
             if !title.is_empty() && (!artist.is_empty() || !album.is_empty()) {
                 if let Some(cands) = lib_by_meta.get(&(artist, album.clone(), title)) {
-                    if let Some((_, rel)) = cands.first() {
-                        matched_rel = Some(rel.clone());
+                    if let Some(&idx) = cands.first() {
+                        matched_idx = Some(idx);
                         break;
                     }
                 }
             }
         }
-        if let Some(rel) = matched_rel {
+        if let Some(idx) = matched_idx {
+            let ex = &active_entries[idx];
             let label = job
                 .cue_path
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("CUE album")
                 .to_string();
+            let ex_spec = format_audio_spec(
+                &ex.format,
+                ex.bit_depth,
+                ex.sample_rate_hz,
+                ex.bitrate_kbps,
+            );
             duplicate_matches.push(IngestDuplicateMatch {
                 source_path: job.cue_path.to_string_lossy().into_owned(),
                 display_label: label,
-                matched_library_rel_path: rel,
+                matched_library_track_id: ex.id,
+                matched_library_rel_path: ex.rel_path.clone(),
                 match_reason: "CUE album tracks already in library".to_string(),
+                incoming_spec: "FLAC (CUE split)".to_string(),
+                existing_spec: ex_spec,
+                is_quality_upgrade: !is_lossless_format(&ex.format),
             });
         }
     }

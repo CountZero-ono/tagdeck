@@ -6,6 +6,7 @@ import 'package:tagdeck/utils/formatters.dart';
 enum IngestPrecheckAction {
   cancel,
   skipExisting,
+  replaceQuarantineOld,
   importAnyway,
 }
 
@@ -66,10 +67,12 @@ class _IngestPrecheckDialogState extends State<IngestPrecheckDialog> {
       ),
       content: SizedBox(
         width: 600,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(right: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
             Text(
               dupCount > 0
                   ? '${formatCount(dupCount)} of ${formatCount(total)} incoming track(s) already match files in your library.'
@@ -134,18 +137,44 @@ class _IngestPrecheckDialogState extends State<IngestPrecheckDialog> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              m.displayLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: p.textPrimary,
-                              ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    m.displayLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (m.isQualityUpgrade)
+                                  Container(
+                                    margin: const EdgeInsets.only(left: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.success.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      'Upgrade',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.success,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                             Text(
-                              'Matches: ${m.matchedLibraryRelPath} (${m.matchReason})',
+                              '${m.incomingSpec}  →  replaces ${m.existingSpec} (${m.matchedLibraryRelPath})',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -198,6 +227,7 @@ class _IngestPrecheckDialogState extends State<IngestPrecheckDialog> {
             ),
           ],
         ),
+        ),
       ),
       actions: [
         TextButton(
@@ -220,6 +250,17 @@ class _IngestPrecheckDialogState extends State<IngestPrecheckDialog> {
               ),
             ),
             child: Text('Skip Existing ($newCount new)'),
+          ),
+        if (dupCount > 0)
+          FilledButton.tonal(
+            key: const ValueKey('precheck-replace-btn'),
+            onPressed: () => Navigator.of(context).pop(
+              IngestPrecheckDecision(
+                action: IngestPrecheckAction.replaceQuarantineOld,
+                moveSources: _moveSources,
+              ),
+            ),
+            child: Text('Replace (Quarantine $dupCount Old)'),
           ),
         FilledButton(
           key: const ValueKey('precheck-import-anyway-btn'),

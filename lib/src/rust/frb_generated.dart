@@ -2564,13 +2564,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   IngestDuplicateMatchDto dco_decode_ingest_duplicate_match_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return IngestDuplicateMatchDto(
       sourcePath: dco_decode_String(arr[0]),
       displayLabel: dco_decode_String(arr[1]),
-      matchedLibraryRelPath: dco_decode_String(arr[2]),
-      matchReason: dco_decode_String(arr[3]),
+      matchedLibraryTrackId: dco_decode_i_64(arr[2]),
+      matchedLibraryRelPath: dco_decode_String(arr[3]),
+      matchReason: dco_decode_String(arr[4]),
+      incomingSpec: dco_decode_String(arr[5]),
+      existingSpec: dco_decode_String(arr[6]),
+      isQualityUpgrade: dco_decode_bool(arr[7]),
     );
   }
 
@@ -3934,13 +3938,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_sourcePath = sse_decode_String(deserializer);
     var var_displayLabel = sse_decode_String(deserializer);
+    var var_matchedLibraryTrackId = sse_decode_i_64(deserializer);
     var var_matchedLibraryRelPath = sse_decode_String(deserializer);
     var var_matchReason = sse_decode_String(deserializer);
+    var var_incomingSpec = sse_decode_String(deserializer);
+    var var_existingSpec = sse_decode_String(deserializer);
+    var var_isQualityUpgrade = sse_decode_bool(deserializer);
     return IngestDuplicateMatchDto(
       sourcePath: var_sourcePath,
       displayLabel: var_displayLabel,
+      matchedLibraryTrackId: var_matchedLibraryTrackId,
       matchedLibraryRelPath: var_matchedLibraryRelPath,
       matchReason: var_matchReason,
+      incomingSpec: var_incomingSpec,
+      existingSpec: var_existingSpec,
+      isQualityUpgrade: var_isQualityUpgrade,
     );
   }
 
@@ -5487,8 +5499,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.sourcePath, serializer);
     sse_encode_String(self.displayLabel, serializer);
+    sse_encode_i_64(self.matchedLibraryTrackId, serializer);
     sse_encode_String(self.matchedLibraryRelPath, serializer);
     sse_encode_String(self.matchReason, serializer);
+    sse_encode_String(self.incomingSpec, serializer);
+    sse_encode_String(self.existingSpec, serializer);
+    sse_encode_bool(self.isQualityUpgrade, serializer);
   }
 
   @protected

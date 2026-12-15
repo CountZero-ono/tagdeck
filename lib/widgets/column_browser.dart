@@ -123,6 +123,7 @@ class _ColumnBrowserState extends State<ColumnBrowser> {
           child: SingleChildScrollView(
             controller: _hScrollController,
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: 10),
             child: SizedBox(width: desiredSum, child: row),
           ),
         );

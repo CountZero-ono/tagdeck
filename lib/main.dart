@@ -166,6 +166,18 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
         moveSourcesOverride: decision.moveSources,
         skipSourcePaths: skipPaths,
       );
+      if (decision.action == IngestPrecheckAction.replaceQuarantineOld &&
+          mounted) {
+        final oldIds = precheck.duplicateMatches
+            .map((m) => m.matchedLibraryTrackId.toInt())
+            .toSet()
+            .toList();
+        if (oldIds.isNotEmpty) {
+          await _runPreviewAndCommit(
+            () => c.previewQuarantineDuplicates(oldIds),
+          );
+        }
+      }
       return;
     }
     await c.ingestPathsToStaging(paths);
