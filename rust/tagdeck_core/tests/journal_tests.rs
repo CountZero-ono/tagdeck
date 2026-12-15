@@ -510,3 +510,108 @@ fn compilation_toggle_diffs_auto_organizes_and_rolls_back() {
     let (meta_rb, _) = read_track(&orig_path).unwrap();
     assert!(!meta_rb.compilation);
 }
+
+#[test]
+fn permanent_delete_refuses_main_library_track() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    let main_rel = "Artist/Album/01.flac";
+    let main_abs = dir.path().join(main_rel);
+    fs::create_dir_all(main_abs.parent().unwrap()).unwrap();
+    fs::copy(fixture_path("padded.flac"), &main_abs).unwrap();
+
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let track = db.get_track_by_rel_path(main_rel).unwrap().unwrap();
+
+    let err = tagdeck_core::journal::permanently_delete_staged_or_quarantined_tracks(
+        &mut db,
+        &cfg,
+        &[track.id],
+    )
+    .unwrap_err();
+    assert!(
+        matches!(err, tagdeck_core::error::TagDeckError::PathSafety(_)),
+        "expected PathSafety error, got {err:?}"
+    );
+    assert!(main_abs.exists());
+    assert!(db.get_track_by_id(track.id).unwrap().is_some());
+}
+
+#[test]
+fn permanent_delete_staging_prunes_empty_dirs_and_playlist() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    let batch_dir = dir.path().join(".tagdeck_staging/batch_01/CD 1");
+    fs::create_dir_all(&batch_dir).unwrap();
+    let f1 = batch_dir.join("01.flac");
+    let f2 = batch_dir.join("02.flac");
+    fs::copy(fixture_path("padded.flac"), &f1).unwrap();
+    fs::copy(fixture_path("padded.flac"), &f2).unwrap();
+
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let t1 = db.get_track_by_rel_path(".tagdeck_staging/batch_01/CD 1/01.flac").unwrap().unwrap();
+    let t2 = db.get_track_by_rel_path(".tagdeck_staging/batch_01/CD 1/02.flac").unwrap().unwrap();
+    let pl_id = db.create_playlist("Staging Batch", true).unwrap();
+    db.add_tracks_to_playlist(pl_id, &[t1.id, t2.id]).unwrap();
+
+    let report = tagdeck_core::journal::permanently_delete_staged_or_quarantined_tracks(
+        &mut db,
+        &cfg,
+        &[t1.id, t2.id],
+    )
+    .unwrap();
+    assert_eq!(report.deleted_count, 2);
+    assert_eq!(report.missing_on_disk, 0);
+    assert_eq!(report.pruned_playlists, 1);
+    assert!(!f1.exists());
+    assert!(!f2.exists());
+    assert!(!dir.path().join(".tagdeck_staging/batch_01").exists());
+    assert!(dir.path().join(".tagdeck_staging").exists());
+    assert!(db.list_playlists().unwrap().is_empty());
+}
+
+#[test]
+fn permanent_delete_quarantine_removes_selected_only() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    let album_dir = dir.path().join("Artist/Album");
+    fs::create_dir_all(&album_dir).unwrap();
+    fs::copy(fixture_path("padded.flac"), album_dir.join("01.flac")).unwrap();
+    fs::copy(fixture_path("padded.flac"), album_dir.join("02.flac")).unwrap();
+
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let t1 = db.get_track_by_rel_path("Artist/Album/01.flac").unwrap().unwrap();
+    let t2 = db.get_track_by_rel_path("Artist/Album/02.flac").unwrap().unwrap();
+
+    let q_plan = tagdeck_core::journal::plan_quarantine_duplicates_batch(
+        &db,
+        &cfg,
+        &[t1.id, t2.id],
+        "Quarantine two tracks",
+    )
+    .unwrap();
+    commit_plan(&mut db, &cfg, &q_plan, &TagWriteOptions::default()).unwrap();
+
+    let q1 = dir.path().join(".tagdeck_duplicates/Artist/Album/01.flac");
+    let q2 = dir.path().join(".tagdeck_duplicates/Artist/Album/02.flac");
+    assert!(q1.exists());
+    assert!(q2.exists());
+
+    let report = tagdeck_core::journal::permanently_delete_staged_or_quarantined_tracks(
+        &mut db,
+        &cfg,
+        &[t1.id],
+    )
+    .unwrap();
+    assert_eq!(report.deleted_count, 1);
+    assert!(!q1.exists());
+    assert!(q2.exists());
+    assert!(db.get_track_by_id(t1.id).unwrap().is_none());
+    assert!(db.get_track_by_id(t2.id).unwrap().is_some());
+}

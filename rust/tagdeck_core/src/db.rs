@@ -881,6 +881,32 @@ impl LibraryDb {
         Ok(deleted as u64)
     }
 
+    pub fn delete_tracks_by_ids(&mut self, track_ids: &[i64]) -> Result<u64> {
+        if track_ids.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.transaction()?;
+        let mut deleted: u64 = 0;
+        {
+            let mut stmt = tx.prepare("DELETE FROM tracks WHERE id = ?1")?;
+            for &id in track_ids {
+                deleted += stmt.execute(params![id])? as u64;
+            }
+        }
+        tx.commit()?;
+        Ok(deleted)
+    }
+
+    pub fn prune_empty_staging_playlists(&mut self) -> Result<u64> {
+        let deleted = self.conn.execute(
+            "DELETE FROM playlists \
+             WHERE is_staging = 1 \
+               AND id NOT IN (SELECT DISTINCT playlist_id FROM playlist_tracks)",
+            [],
+        )?;
+        Ok(deleted as u64)
+    }
+
     pub fn count_tracks(&self, query: &TrackQuery) -> Result<u64> {
         let (where_sql, bind_values) = build_track_query_where(query);
         let sql = format!("SELECT COUNT(*) FROM tracks t {where_sql}");

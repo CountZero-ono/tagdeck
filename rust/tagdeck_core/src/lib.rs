@@ -33,11 +33,12 @@ pub use ingest::{
 };
 pub use journal::{
     append_auto_organize_moves, commit_plan, empty_duplicates_quarantine, list_journal_batches,
-    plan_auto_file_batch, plan_box_set_batch, plan_clean_whitespace_batch, plan_move_batch,
-    plan_per_track_tag_batch, plan_quarantine_duplicates_batch, plan_restore_duplicates_batch,
-    plan_tag_batch, plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation,
-    BatchPlan, BatchRollbackReport, BatchStatus, BoxSetBatchSpec, BoxSetDiscSpec,
-    JournalBatchSummary, OpFailure, PlannedMoveOp, PlannedTagOp,
+    permanently_delete_staged_or_quarantined_tracks, plan_auto_file_batch, plan_box_set_batch,
+    plan_clean_whitespace_batch, plan_move_batch, plan_per_track_tag_batch,
+    plan_quarantine_duplicates_batch, plan_restore_duplicates_batch, plan_tag_batch,
+    plan_trim_whitespace_batch, rollback_batch, BatchCommitReport, BatchOperation, BatchPlan,
+    BatchRollbackReport, BatchStatus, BoxSetBatchSpec, BoxSetDiscSpec, JournalBatchSummary,
+    OpFailure, PermanentDeleteReport, PlannedMoveOp, PlannedTagOp,
 };
 pub use lms::{
     export_tracks_to_m3u8, lms_ping, lms_trigger_rescan, LmsConfig, LmsRescanMode, LmsServerStatus,

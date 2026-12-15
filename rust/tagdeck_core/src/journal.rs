@@ -641,6 +641,97 @@ pub fn empty_duplicates_quarantine(db: &mut LibraryDb, config: &LibraryConfig) -
     db.delete_duplicates_quarantine_rows()
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PermanentDeleteReport {
+    pub deleted_count: u64,
+    pub missing_on_disk: u64,
+    pub pruned_playlists: u64,
+}
+
+/// Permanently deletes selected tracks from disk and SQLite, strictly confined to
+/// `.tagdeck_staging/` and `.tagdeck_duplicates/` inside `local_library_root`.
+/// Refuses the entire batch if any track is outside those two directories.
+pub fn permanently_delete_staged_or_quarantined_tracks(
+    db: &mut LibraryDb,
+    config: &LibraryConfig,
+    track_ids: &[i64],
+) -> Result<PermanentDeleteReport> {
+    if track_ids.is_empty() {
+        return Ok(PermanentDeleteReport::default());
+    }
+
+    let staging_root = config.staging_root();
+    let quarantine_root = config.local_library_root.join(DEFAULT_DUPLICATES_DIR);
+
+    // Phase 1: Validate every track_id before deleting anything on disk.
+    let mut validated: Vec<(i64, std::path::PathBuf, std::path::PathBuf)> =
+        Vec::with_capacity(track_ids.len());
+    let mut seen = HashSet::new();
+    for &tid in track_ids {
+        if !seen.insert(tid) {
+            continue;
+        }
+        let track = db.get_track_by_id(tid)?.ok_or_else(|| {
+            TagDeckError::Journal(format!("Track id {tid} not found in index"))
+        })?;
+        let in_staging = config.is_in_staging(&track.rel_path);
+        let in_quarantine = config.is_in_duplicates_quarantine(&track.rel_path);
+        if !in_staging && !in_quarantine {
+            return Err(TagDeckError::PathSafety(format!(
+                "Refusing to permanently delete main-library track '{}'; move to Quarantine first",
+                track.rel_path
+            )));
+        }
+        let abs = config.resolve_rel_path(&track.rel_path)?;
+        let boundary = if in_staging {
+            staging_root.clone()
+        } else {
+            quarantine_root.clone()
+        };
+        if !abs.starts_with(&boundary) || abs == boundary {
+            return Err(TagDeckError::PathSafety(format!(
+                "Resolved path '{}' is outside allowed delete boundary",
+                abs.display()
+            )));
+        }
+        validated.push((tid, abs, boundary));
+    }
+
+    // Phase 2: Remove files on disk and prune empty parent directories up to boundary.
+    let mut missing_on_disk: u64 = 0;
+    let mut ids_to_delete: Vec<i64> = Vec::with_capacity(validated.len());
+    for (tid, abs, boundary) in &validated {
+        match std::fs::remove_file(abs) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                missing_on_disk += 1;
+            }
+            Err(err) => return Err(TagDeckError::Io(err)),
+        }
+        // Prune empty parent directories strictly below `.tagdeck_staging` / `.tagdeck_duplicates`.
+        let mut cur = abs.parent();
+        while let Some(dir) = cur {
+            if dir == boundary.as_path() || !dir.starts_with(boundary) {
+                break;
+            }
+            if std::fs::remove_dir(dir).is_err() {
+                break;
+            }
+            cur = dir.parent();
+        }
+        ids_to_delete.push(*tid);
+    }
+
+    let deleted_count = db.delete_tracks_by_ids(&ids_to_delete)?;
+    let pruned_playlists = db.prune_empty_staging_playlists()?;
+
+    Ok(PermanentDeleteReport {
+        deleted_count,
+        missing_on_disk,
+        pruned_playlists,
+    })
+}
+
 /// When "Keep library folder organized" is enabled, appends `BatchOperation::Move`
 /// operations for every non-staging `BatchOperation::Tag` in `plan` whose path-relevant
 /// tags changed and whose rendered Auto-File path differs from its current path.
