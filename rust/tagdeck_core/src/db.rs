@@ -30,6 +30,16 @@ pub struct PlaylistRecord {
     pub track_count: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActiveLibraryMatchEntry {
+    pub rel_path: String,
+    pub artist: Option<String>,
+    pub album_artist: Option<String>,
+    pub album: Option<String>,
+    pub title: Option<String>,
+    pub duration_ms: u64,
+}
+
 #[derive(Debug, Clone)]
 pub struct UpsertTrackInput {
     pub rel_path: String,
@@ -905,6 +915,29 @@ impl LibraryDb {
             [],
         )?;
         Ok(deleted as u64)
+    }
+
+    pub fn list_active_library_match_entries(&self) -> Result<Vec<ActiveLibraryMatchEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT rel_path, artist, album_artist, album, title, duration_ms \
+             FROM tracks \
+             WHERE in_staging = 0 AND rel_path NOT LIKE '.tagdeck_duplicates/%'",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(ActiveLibraryMatchEntry {
+                rel_path: row.get(0)?,
+                artist: row.get(1)?,
+                album_artist: row.get(2)?,
+                album: row.get(3)?,
+                title: row.get(4)?,
+                duration_ms: row.get::<_, i64>(5)?.max(0) as u64,
+            })
+        })?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
     }
 
     pub fn count_tracks(&self, query: &TrackQuery) -> Result<u64> {

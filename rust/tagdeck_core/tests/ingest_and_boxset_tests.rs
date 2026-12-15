@@ -334,3 +334,190 @@ fn auto_file_collects_all_collisions_and_refuses_blocked_commit() {
     let err = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap_err();
     assert!(matches!(err, TagDeckError::Journal(_)));
 }
+
+#[test]
+fn precheck_detects_duplicate_album_folder_and_tracks() {
+    let lib_dir = TempDir::new().unwrap();
+    let drop_dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(lib_dir.path());
+    let mut db = LibraryDb::open(&lib_dir.path().join("index.sqlite")).unwrap();
+
+    // Seed 2 existing tracks in library under Miles Davis/Kind of Blue
+    seed_external(
+        lib_dir.path(),
+        "Miles Davis/Kind of Blue/01 - So What.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("So What".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    seed_external(
+        lib_dir.path(),
+        "Miles Davis/Kind of Blue/02 - Freddie Freeloader.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("Freddie Freeloader".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    tagdeck_core::scanner::scan_library(
+        &mut db,
+        &cfg,
+        &tagdeck_core::scanner::ScanOptions::default(),
+        None::<fn(tagdeck_core::scanner::ScanProgress)>,
+    )
+    .unwrap();
+
+    // Drop folder containing the 2 duplicates + 1 new track
+    let incoming = drop_dir.path().join("Kind of Blue");
+    seed_external(
+        &incoming,
+        "01 - So What.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("So What".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    seed_external(
+        &incoming,
+        "02 - Freddie Freeloader.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("Freddie Freeloader".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    seed_external(
+        &incoming,
+        "03 - Blue in Green.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Miles Davis".to_string()),
+            album: FieldPatch::Set("Kind of Blue".to_string()),
+            title: FieldPatch::Set("Blue in Green".to_string()),
+            ..TagPatch::default()
+        },
+    );
+
+    let report = tagdeck_core::ingest::inspect_ingest_candidates(
+        &db,
+        &cfg,
+        std::slice::from_ref(&incoming),
+        &tagdeck_core::ingest::IngestOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(report.total_candidates, 3);
+    assert_eq!(report.duplicate_matches.len(), 2);
+    assert_eq!(report.new_candidates, 1);
+    assert!(!report.matching_folders.is_empty());
+
+    // Skip Existing imports only the 1 new track
+    let skip_set: std::collections::HashSet<PathBuf> = report
+        .duplicate_matches
+        .iter()
+        .map(|m| PathBuf::from(&m.source_path))
+        .collect();
+    let ingest_rep = tagdeck_core::ingest::ingest_paths_to_staging_with_options(
+        &mut db,
+        &cfg,
+        std::slice::from_ref(&incoming),
+        None,
+        &tagdeck_core::ingest::IngestOptions {
+            skip_source_paths: skip_set,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(ingest_rep.imported_count, 1);
+    assert_eq!(ingest_rep.skipped_count, 2);
+}
+
+#[test]
+fn ingest_move_sources_removes_audio_and_keeps_non_audio() {
+    let lib_dir = TempDir::new().unwrap();
+    let drop_dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(lib_dir.path());
+    let mut db = LibraryDb::open(&lib_dir.path().join("index.sqlite")).unwrap();
+
+    let album_src = drop_dir.path().join("Move Album");
+    seed_external(
+        &album_src,
+        "01.flac",
+        "padded.flac",
+        TagPatch {
+            title: FieldPatch::Set("Track 1".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    seed_external(
+        &album_src,
+        "02.flac",
+        "padded.flac",
+        TagPatch {
+            title: FieldPatch::Set("Track 2".to_string()),
+            ..TagPatch::default()
+        },
+    );
+    let log_file = album_src.join("riplog.log");
+    fs::write(&log_file, b"EAC extraction log").unwrap();
+
+    let rep = tagdeck_core::ingest::ingest_paths_to_staging_with_options(
+        &mut db,
+        &cfg,
+        std::slice::from_ref(&album_src),
+        None,
+        &tagdeck_core::ingest::IngestOptions {
+            move_sources: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(rep.imported_count, 2);
+    assert!(!album_src.join("01.flac").exists());
+    assert!(!album_src.join("02.flac").exists());
+    assert!(log_file.exists(), "non-audio file must be preserved");
+    assert!(album_src.exists(), "non-empty source dir must be preserved");
+}
+
+#[test]
+fn ingest_move_sources_prunes_completely_empty_source_dir() {
+    let lib_dir = TempDir::new().unwrap();
+    let drop_dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(lib_dir.path());
+    let mut db = LibraryDb::open(&lib_dir.path().join("index.sqlite")).unwrap();
+
+    let album_src = drop_dir.path().join("Clean Move Album");
+    seed_external(
+        &album_src,
+        "CD 1/01.flac",
+        "padded.flac",
+        TagPatch {
+            title: FieldPatch::Set("Track 1".to_string()),
+            ..TagPatch::default()
+        },
+    );
+
+    let rep = tagdeck_core::ingest::ingest_paths_to_staging_with_options(
+        &mut db,
+        &cfg,
+        std::slice::from_ref(&album_src),
+        None,
+        &tagdeck_core::ingest::IngestOptions {
+            move_sources: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(rep.imported_count, 1);
+    assert!(!album_src.exists(), "empty source dir should be removed after move");
+}

@@ -27,9 +27,10 @@ pub use cue_split::{
 pub use db::{LibraryDb, PlaylistRecord, ScanIndexEntry, UpsertTrackInput};
 pub use error::{Result, TagDeckError};
 pub use ingest::{
-    ingest_paths_to_staging, ingest_paths_to_staging_with_options, reject_overlapping_root,
-    scan_watch_folder_to_staging, scan_watch_folder_to_staging_with_options, IngestError,
-    IngestOptions, IngestReport,
+    ingest_paths_to_staging, ingest_paths_to_staging_with_options, inspect_ingest_candidates,
+    reject_overlapping_root, scan_watch_folder_to_staging,
+    scan_watch_folder_to_staging_with_options, IngestDuplicateMatch, IngestError, IngestOptions,
+    IngestPrecheckReport, IngestReport,
 };
 pub use journal::{
     append_auto_organize_moves, commit_plan, empty_duplicates_quarantine, list_journal_batches,

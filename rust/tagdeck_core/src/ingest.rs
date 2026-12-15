@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -32,6 +32,24 @@ pub struct IngestReport {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct IngestOptions {
     pub ffmpeg_path: Option<String>,
+    pub move_sources: bool,
+    pub skip_source_paths: HashSet<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IngestDuplicateMatch {
+    pub source_path: String,
+    pub display_label: String,
+    pub matched_library_rel_path: String,
+    pub match_reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IngestPrecheckReport {
+    pub total_candidates: usize,
+    pub new_candidates: usize,
+    pub duplicate_matches: Vec<IngestDuplicateMatch>,
+    pub matching_folders: Vec<String>,
 }
 
 struct PendingIngestFile {
@@ -74,6 +92,221 @@ pub fn reject_overlapping_root(source: &Path, library_root: &Path) -> Result<()>
         )));
     }
     Ok(())
+}
+
+fn norm_key(s: Option<&str>) -> String {
+    s.unwrap_or("")
+        .trim()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn build_skip_set(paths: &HashSet<PathBuf>) -> HashSet<PathBuf> {
+    let mut out = HashSet::with_capacity(paths.len() * 2);
+    for p in paths {
+        out.insert(p.clone());
+        if let Ok(c) = fs::canonicalize(p) {
+            out.insert(c);
+        }
+    }
+    out
+}
+
+fn is_skipped_path(path: &Path, skip_set: &HashSet<PathBuf>) -> bool {
+    if skip_set.is_empty() {
+        return false;
+    }
+    if skip_set.contains(path) {
+        return true;
+    }
+    fs::canonicalize(path)
+        .map(|c| skip_set.contains(&c))
+        .unwrap_or(false)
+}
+
+/// Inspects candidate files/folders before copying or moving into `.tagdeck_staging/`,
+/// detecting album folders and audio tracks that already exist in the active library.
+pub fn inspect_ingest_candidates(
+    db: &LibraryDb,
+    config: &LibraryConfig,
+    source_paths: &[PathBuf],
+    _options: &IngestOptions,
+) -> Result<IngestPrecheckReport> {
+    if source_paths.is_empty() {
+        return Ok(IngestPrecheckReport::default());
+    }
+    for src in source_paths {
+        if !src.exists() {
+            return Err(TagDeckError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("Ingest source does not exist: {}", src.display()),
+            )));
+        }
+        reject_overlapping_root(src, &config.local_library_root)?;
+    }
+
+    let dir_count = source_paths.iter().filter(|p| p.is_dir()).count();
+    let multi_source_dirs = dir_count > 1 || (dir_count >= 1 && source_paths.len() > 1);
+    let (cue_jobs, handled_by_cue, _pre_errors) = collect_cue_jobs(source_paths, multi_source_dirs);
+    let mut collected = collect_audio_candidates(source_paths, multi_source_dirs, &handled_by_cue);
+    collected.sort_by(|a, b| a.target_rel_segments.cmp(&b.target_rel_segments));
+
+    let total_candidates = collected.len() + cue_jobs.len();
+    if total_candidates == 0 {
+        return Ok(IngestPrecheckReport::default());
+    }
+
+    let active_entries = db.list_active_library_match_entries()?;
+    // Map normalized leaf folder -> example library folder path
+    let mut lib_folders: HashMap<String, String> = HashMap::new();
+    // Map (artist, album, title) -> Vec<(duration_ms, rel_path)>
+    let mut lib_by_meta: HashMap<(String, String, String), Vec<(u64, String)>> = HashMap::new();
+    // Map (leaf_folder_lower, filename_lower) -> rel_path
+    let mut lib_by_folder_file: HashMap<(String, String), String> = HashMap::new();
+
+    for entry in &active_entries {
+        let p = Path::new(&entry.rel_path);
+        if let Some(parent) = p.parent() {
+            let parent_str = parent.to_string_lossy().to_string();
+            if let Some(leaf) = parent.file_name().and_then(|n| n.to_str()) {
+                let leaf_low = norm_key(Some(leaf));
+                if !leaf_low.is_empty() {
+                    lib_folders.entry(leaf_low.clone()).or_insert_with(|| parent_str.clone());
+                    if let Some(fname) = p.file_name().and_then(|n| n.to_str()) {
+                        lib_by_folder_file
+                            .entry((leaf_low, fname.to_lowercase()))
+                            .or_insert_with(|| entry.rel_path.clone());
+                    }
+                }
+            }
+        }
+        let artist = norm_key(entry.artist.as_deref().or(entry.album_artist.as_deref()));
+        let album = norm_key(entry.album.as_deref());
+        let title = norm_key(entry.title.as_deref());
+        if !title.is_empty() && (!artist.is_empty() || !album.is_empty()) {
+            lib_by_meta
+                .entry((artist, album, title))
+                .or_default()
+                .push((entry.duration_ms, entry.rel_path.clone()));
+        }
+    }
+
+    let mut matching_folders_set: BTreeSet<String> = BTreeSet::new();
+    for src in source_paths {
+        if src.is_dir() {
+            if let Some(leaf) = src.file_name().and_then(|n| n.to_str()) {
+                let low = norm_key(Some(leaf));
+                if let Some(existing_dir) = lib_folders.get(&low) {
+                    matching_folders_set.insert(existing_dir.clone());
+                }
+            }
+        }
+    }
+
+    let mut duplicate_matches = Vec::new();
+    for item in &collected {
+        let mut matched: Option<(String, String)> = None;
+        if let Ok((meta, props)) = read_track(&item.source_abs) {
+            let artist = norm_key(meta.artist.as_deref().or(meta.album_artist.as_deref()));
+            let album = norm_key(meta.album.as_deref());
+            let title = norm_key(meta.title.as_deref());
+            if !title.is_empty() && (!artist.is_empty() || !album.is_empty()) {
+                if let Some(candidates) = lib_by_meta.get(&(artist, album, title)) {
+                    for (dur_ms, rel) in candidates {
+                        let diff = props.duration_ms.abs_diff(*dur_ms);
+                        if diff <= 2_500 || props.duration_ms == 0 || *dur_ms == 0 {
+                            matched = Some((
+                                rel.clone(),
+                                "Same artist, album, title & duration".to_string(),
+                            ));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if matched.is_none() {
+            if let (Some(parent), Some(fname)) = (
+                item.source_abs
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str()),
+                item.source_abs.file_name().and_then(|n| n.to_str()),
+            ) {
+                let key = (norm_key(Some(parent)), fname.to_lowercase());
+                if let Some(rel) = lib_by_folder_file.get(&key) {
+                    matched = Some((rel.clone(), "Same folder & filename".to_string()));
+                }
+            }
+        }
+
+        if let Some((matched_rel, reason)) = matched {
+            let display_label = item.target_rel_segments.join("/");
+            duplicate_matches.push(IngestDuplicateMatch {
+                source_path: item.source_abs.to_string_lossy().into_owned(),
+                display_label,
+                matched_library_rel_path: matched_rel,
+                match_reason: reason,
+            });
+        }
+    }
+
+    for job in &cue_jobs {
+        let entry = &job.sheet.files[job.entry_idx];
+        let album = norm_key(job.sheet.title.as_deref());
+        let album_artist = norm_key(job.sheet.performer.as_deref());
+        let mut matched_rel: Option<String> = None;
+        for tr in &entry.tracks {
+            let artist = norm_key(tr.performer.as_deref()).if_empty_or(&album_artist);
+            let title = norm_key(tr.title.as_deref());
+            if !title.is_empty() && (!artist.is_empty() || !album.is_empty()) {
+                if let Some(cands) = lib_by_meta.get(&(artist, album.clone(), title)) {
+                    if let Some((_, rel)) = cands.first() {
+                        matched_rel = Some(rel.clone());
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(rel) = matched_rel {
+            let label = job
+                .cue_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("CUE album")
+                .to_string();
+            duplicate_matches.push(IngestDuplicateMatch {
+                source_path: job.cue_path.to_string_lossy().into_owned(),
+                display_label: label,
+                matched_library_rel_path: rel,
+                match_reason: "CUE album tracks already in library".to_string(),
+            });
+        }
+    }
+
+    let dup_count = duplicate_matches.len();
+    Ok(IngestPrecheckReport {
+        total_candidates,
+        new_candidates: total_candidates.saturating_sub(dup_count),
+        duplicate_matches,
+        matching_folders: matching_folders_set.into_iter().collect(),
+    })
+}
+
+trait StrEmptyExt {
+    fn if_empty_or(self, fallback: &str) -> String;
+}
+
+impl StrEmptyExt for String {
+    fn if_empty_or(self, fallback: &str) -> String {
+        if self.is_empty() {
+            fallback.to_string()
+        } else {
+            self
+        }
+    }
 }
 
 /// Copies dropped or picked external audio files/folders into a unique directory under
@@ -127,6 +360,21 @@ pub fn ingest_paths_to_staging_with_options(
     let mut collected = collect_audio_candidates(source_paths, multi_source_dirs, &handled_by_cue);
     collected.sort_by(|a, b| a.target_rel_segments.cmp(&b.target_rel_segments));
 
+    let skip_set = build_skip_set(&options.skip_source_paths);
+    let mut skipped_count = 0usize;
+    if !skip_set.is_empty() {
+        let before_files = collected.len();
+        collected.retain(|item| !is_skipped_path(&item.source_abs, &skip_set));
+        skipped_count += before_files.saturating_sub(collected.len());
+
+        let before_cues = cue_jobs.len();
+        cue_jobs.retain(|job| {
+            !is_skipped_path(&job.cue_path, &skip_set)
+                && !is_skipped_path(&job.image_path, &skip_set)
+        });
+        skipped_count += before_cues.saturating_sub(cue_jobs.len());
+    }
+
     let ffmpeg_bin = if !cue_jobs.is_empty() {
         let ff = detect_ffmpeg(options.ffmpeg_path.as_deref());
         if let (true, Some(bin)) = (ff.available, ff.resolved_path) {
@@ -149,23 +397,31 @@ pub fn ingest_paths_to_staging_with_options(
 
     if collected.is_empty() && cue_jobs.is_empty() {
         return Ok(IngestReport {
+            skipped_count,
             errors: pre_errors,
             ..IngestReport::default()
         });
     }
 
     let resolved_name = resolve_playlist_name(source_paths, playlist_name, &cue_jobs);
-    ingest_collected_batch(
+    let report = ingest_collected_batch(
         db,
         config,
         &collected,
         &cue_jobs,
         ffmpeg_bin.as_deref(),
         &resolved_name,
-        0,
+        skipped_count,
         false,
+        options.move_sources,
         pre_errors,
-    )
+    )?;
+
+    if options.move_sources && report.imported_count > 0 {
+        prune_empty_source_dirs(source_paths);
+    }
+
+    Ok(report)
 }
 
 /// Scans an external staging watch folder, copying only unseen or modified audio files
@@ -262,6 +518,7 @@ pub fn scan_watch_folder_to_staging_with_options(
         &playlist_name,
         skipped_count,
         true,
+        false,
         pre_errors,
     )
 }
@@ -681,6 +938,52 @@ fn copy_file_atomic(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
+fn transfer_file_safe(src: &Path, dst: &Path, expected_size: u64, move_source: bool) -> Result<()> {
+    let parent = dst.parent().ok_or_else(|| {
+        TagDeckError::PathSafety(format!("Missing parent dir for '{}'", dst.display()))
+    })?;
+    fs::create_dir_all(parent)?;
+
+    if move_source {
+        if fs::rename(src, dst).is_ok() {
+            return Ok(());
+        }
+        // Cross-filesystem move fallback: copy atomically -> verify size -> delete source.
+        copy_file_atomic(src, dst)?;
+        let dst_len = fs::metadata(dst)?.len();
+        if dst_len != expected_size {
+            let _ = fs::remove_file(dst);
+            return Err(TagDeckError::Io(std::io::Error::other(format!(
+                "Verified size mismatch moving '{}' (expected {expected_size}, got {dst_len})",
+                src.display()
+            ))));
+        }
+        fs::remove_file(src)?;
+        return Ok(());
+    }
+
+    copy_file_atomic(src, dst)
+}
+
+fn prune_empty_source_dirs(source_paths: &[PathBuf]) {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for src in source_paths {
+        if !src.is_dir() {
+            continue;
+        }
+        for entry in WalkDir::new(src).follow_links(false).into_iter().flatten() {
+            if entry.file_type().is_dir() {
+                dirs.push(entry.into_path());
+            }
+        }
+    }
+    // Deepest-first so child directories are removed before their parents.
+    dirs.sort_by(|a, b| b.components().count().cmp(&a.components().count()));
+    for dir in dirs {
+        let _ = fs::remove_dir(&dir);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn ingest_collected_batch(
     db: &mut LibraryDb,
@@ -691,6 +994,7 @@ fn ingest_collected_batch(
     playlist_name: &str,
     skipped_count: usize,
     mark_watch_imported: bool,
+    move_sources: bool,
     mut errors: Vec<IngestError>,
 ) -> Result<IngestReport> {
     let batch_dir = allocate_unique_batch_dir(&config.staging_root(), playlist_name)?;
@@ -708,7 +1012,7 @@ fn ingest_collected_batch(
         let dst = unique_dest_path(&desired, &mut claimed_paths);
 
         let import_res: Result<(i64, u64, i64)> = (|| {
-            copy_file_atomic(&item.source_abs, &dst)?;
+            transfer_file_safe(&item.source_abs, &dst, item.file_size, move_sources)?;
             let (metadata, properties) = read_track(&dst)?;
             let fs_meta = fs::metadata(&dst)?;
             let (file_size, mtime_secs, mtime_nanos) = stat_tuple(&fs_meta);
@@ -746,6 +1050,12 @@ fn ingest_collected_batch(
     }
 
     if let Some(bin) = ffmpeg_bin {
+        let mut cue_refs_remaining: HashMap<PathBuf, usize> = HashMap::new();
+        for job in cue_jobs {
+            *cue_refs_remaining.entry(job.cue_path.clone()).or_insert(0) += 1;
+        }
+        let mut cue_failed: HashSet<PathBuf> = HashSet::new();
+
         for job in cue_jobs {
             let mut target_dir = batch_dir.clone();
             for seg in &job.target_dir_segments {
@@ -784,6 +1094,10 @@ fn ingest_collected_batch(
                 Ok(track_ids)
             })();
 
+            if let Some(rem) = cue_refs_remaining.get_mut(&job.cue_path) {
+                *rem = rem.saturating_sub(1);
+            }
+
             match split_res {
                 Ok(track_ids) => {
                     let any_imported = !track_ids.is_empty();
@@ -800,8 +1114,16 @@ fn ingest_collected_batch(
                             job.image_mtime,
                         ));
                     }
+                    if move_sources && any_imported {
+                        let _ = fs::remove_file(&job.image_path);
+                        let rem = cue_refs_remaining.get(&job.cue_path).copied().unwrap_or(0);
+                        if rem == 0 && !cue_failed.contains(&job.cue_path) {
+                            let _ = fs::remove_file(&job.cue_path);
+                        }
+                    }
                 }
                 Err(err) => {
+                    cue_failed.insert(job.cue_path.clone());
                     errors.push(IngestError {
                         source_path: job.cue_path.to_string_lossy().into_owned(),
                         message: err.to_string(),
