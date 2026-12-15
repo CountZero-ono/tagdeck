@@ -156,7 +156,7 @@ class _SidebarPaneState extends State<SidebarPane> {
                 c.viewSource == LibraryViewSource.duplicatesQuarantine)
               _SidebarItem(
                 icon: Icons.delete_sweep_outlined,
-                label: 'Duplicates Quarantine',
+                label: 'Quarantine',
                 count: status?.duplicatesQuarantineTracks.toInt(),
                 selected:
                     c.viewSource == LibraryViewSource.duplicatesQuarantine,

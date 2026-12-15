@@ -15,6 +15,7 @@ import 'package:tagdeck/widgets/cloud_tag_dialog.dart';
 import 'package:tagdeck/widgets/column_browser.dart';
 import 'package:tagdeck/widgets/cover_art_dialog.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
+import 'package:tagdeck/widgets/ingest_precheck_dialog.dart';
 import 'package:tagdeck/widgets/integrations_dialog.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 import 'package:tagdeck/widgets/sidebar_pane.dart';
@@ -136,6 +137,39 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     }
   }
 
+  Future<void> _ingestWithPrecheck(List<String> paths) async {
+    final c = widget.controller;
+    if (!c.hasOpenLibrary || paths.isEmpty) return;
+    final precheck = await c.inspectIngestCandidates(paths);
+    if (!mounted) return;
+    if (precheck != null &&
+        (precheck.duplicateMatches.isNotEmpty ||
+            precheck.matchingFolders.isNotEmpty)) {
+      final decision = await showDialog<IngestPrecheckDecision>(
+        context: context,
+        builder: (_) => IngestPrecheckDialog(
+          report: precheck,
+          initialMoveSources: c.importMoveFiles,
+        ),
+      );
+      if (!mounted ||
+          decision == null ||
+          decision.action == IngestPrecheckAction.cancel) {
+        return;
+      }
+      final skipPaths = decision.action == IngestPrecheckAction.skipExisting
+          ? precheck.duplicateMatches.map((m) => m.sourcePath).toList()
+          : const <String>[];
+      await c.ingestPathsToStaging(
+        paths,
+        moveSourcesOverride: decision.moveSources,
+        skipSourcePaths: skipPaths,
+      );
+      return;
+    }
+    await c.ingestPathsToStaging(paths);
+  }
+
   Future<void> _handlePathsDropped(List<String> paths) async {
     final c = widget.controller;
     if (!c.hasOpenLibrary) {
@@ -147,7 +181,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       }
       return;
     }
-    await c.ingestPathsToStaging(paths);
+    await _ingestWithPrecheck(paths);
   }
 
   Future<void> _pickAndImportToStaging() async {
@@ -155,7 +189,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       confirmButtonText: 'Import to Staging',
     );
     if (path != null && path.isNotEmpty) {
-      await widget.controller.ingestPathsToStaging(<String>[path]);
+      await _ingestWithPrecheck(<String>[path]);
     }
   }
 
@@ -514,6 +548,65 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     );
   }
 
+  bool _isTextFieldFocused() {
+    final focusCtx = FocusManager.instance.primaryFocus?.context;
+    if (focusCtx == null) return false;
+    if (focusCtx.widget is EditableText) return true;
+    return focusCtx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  Future<void> _handleDeleteSelectedTracks() async {
+    final c = widget.controller;
+    final selected = c.selectedTracks;
+    if (!c.hasOpenLibrary || selected.isEmpty) return;
+
+    final isPermanentZone =
+        c.viewSource == LibraryViewSource.staging ||
+        c.isViewingStagingPlaylist ||
+        c.viewSource == LibraryViewSource.duplicatesQuarantine;
+
+    if (!isPermanentZone) {
+      await _previewAndCommitQuarantineDuplicates();
+      return;
+    }
+
+    final ids = selected.map((t) => t.id.toInt()).toList();
+    final previewPaths =
+        selected.take(10).map((t) => '• ${t.relPath}').join('\n');
+    final moreLine = selected.length > 10
+        ? '\n… and ${selected.length - 10} more file(s)'
+        : '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Permanently Delete ${formatCount(ids.length)} File(s)?'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Text(
+              'These files will be permanently deleted from disk and cannot be undone:\n\n'
+              '$previewPaths$moreLine',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-permanent-delete-btn'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await c.permanentlyDeleteTracks(ids);
+    }
+  }
+
   Future<void> _confirmAndEmptyDuplicatesQuarantine() async {
     final c = widget.controller;
     final count = c.status?.duplicatesQuarantineTracks.toInt() ?? c.totalTrackCount;
@@ -655,6 +748,11 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               c.rescanLibrary,
           const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
               c.rescanLibrary,
+          const SingleActivator(LogicalKeyboardKey.delete): () {
+            if (!_isTextFieldFocused()) {
+              _handleDeleteSelectedTracks();
+            }
+          },
         };
 
         return CallbackShortcuts(
@@ -867,6 +965,20 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                     ? _openCoverArtDialog
                     : null,
             icon: const Icon(Icons.image_outlined, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-delete-btn'),
+            tooltip:
+                (c.viewSource == LibraryViewSource.staging ||
+                        c.isViewingStagingPlaylist ||
+                        c.viewSource ==
+                            LibraryViewSource.duplicatesQuarantine)
+                    ? 'Permanently Delete Selected (Del)'
+                    : 'Move Selected to Quarantine (Del)',
+            onPressed: c.hasOpenLibrary && c.selectedTracks.isNotEmpty
+                ? _handleDeleteSelectedTracks
+                : null,
+            icon: const Icon(Icons.delete_outline, size: 18),
           ),
           PopupMenuButton<String>(
             key: const ValueKey('toolbar-export-m3u8-btn'),
@@ -1120,8 +1232,9 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
             ),
           ),
           Tooltip(
-            message:
-                'Copy an album or folder into Staging Quarantine (auto-splits CUE + lossless images)',
+            message: c.importMoveFiles
+                ? 'Move an album or folder into Staging Quarantine (deletes source after verified transfer)'
+                : 'Copy an album or folder into Staging Quarantine (auto-splits CUE + lossless images)',
             child: OutlinedButton.icon(
               onPressed: c.isIngesting ? null : _pickAndImportToStaging,
               style: OutlinedButton.styleFrom(
@@ -1131,6 +1244,32 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               ),
               icon: const Icon(Icons.drive_folder_upload_outlined, size: 14),
               label: const Text('Import Folder...'),
+            ),
+          ),
+          Tooltip(
+            message:
+                'Choose whether manual drops/imports Copy or Move files into Staging Quarantine (Watch Folder always copies)',
+            child: SegmentedButton<bool>(
+              key: const ValueKey('staging-transfer-mode-toggle'),
+              segments: const <ButtonSegment<bool>>[
+                ButtonSegment<bool>(
+                  value: false,
+                  label: Text('Copy'),
+                ),
+                ButtonSegment<bool>(
+                  value: true,
+                  label: Text('Move'),
+                ),
+              ],
+              selected: <bool>{c.importMoveFiles},
+              onSelectionChanged: (sel) => c.setImportMoveFiles(sel.first),
+              style: ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: WidgetStateProperty.all(
+                  const TextStyle(fontSize: 11),
+                ),
+              ),
             ),
           ),
           Tooltip(
@@ -1215,7 +1354,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
         children: [
           Icon(Icons.delete_sweep_outlined, size: 16, color: p.amber),
           Text(
-            'Duplicates Quarantine ($root/.tagdeck_duplicates) • ${formatCount(c.totalTrackCount)} track(s)',
+            'Quarantine ($root/.tagdeck_duplicates) • ${formatCount(c.totalTrackCount)} track(s)',
             style: TextStyle(fontSize: 12, color: p.amber),
           ),
           Tooltip(
