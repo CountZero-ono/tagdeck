@@ -1,6 +1,7 @@
 pub mod acoustid;
 pub mod artwork;
 pub mod discogs;
+pub mod lyrics;
 pub mod musicbrainz;
 
 use std::collections::HashMap;
@@ -16,6 +17,7 @@ pub const DEFAULT_MUSICBRAINZ_BASE_URL: &str = "https://musicbrainz.org";
 pub const DEFAULT_COVER_ART_BASE_URL: &str = "https://coverartarchive.org";
 pub const DEFAULT_DISCOGS_BASE_URL: &str = "https://api.discogs.com";
 pub const DEFAULT_ACOUSTID_BASE_URL: &str = "https://api.acoustid.org";
+pub const DEFAULT_LRCLIB_BASE_URL: &str = "https://lrclib.net";
 pub const DEFAULT_USER_AGENT: &str = "TagDeck/1.0.0 (https://github.com/CountZero-ono/tagdeck)";
 pub const MAX_COVER_ART_BYTES: usize = 25 * 1024 * 1024;
 
@@ -42,6 +44,7 @@ pub struct CloudConfig {
     pub cover_art_base_url: String,
     pub discogs_base_url: String,
     pub acoustid_base_url: String,
+    pub lrclib_base_url: String,
     pub user_agent: String,
     pub min_request_spacing_ms: u64,
     pub discogs_token: Option<String>,
@@ -57,6 +60,7 @@ impl Default for CloudConfig {
             cover_art_base_url: DEFAULT_COVER_ART_BASE_URL.to_string(),
             discogs_base_url: DEFAULT_DISCOGS_BASE_URL.to_string(),
             acoustid_base_url: DEFAULT_ACOUSTID_BASE_URL.to_string(),
+            lrclib_base_url: DEFAULT_LRCLIB_BASE_URL.to_string(),
             user_agent: DEFAULT_USER_AGENT.to_string(),
             min_request_spacing_ms: 1100,
             discogs_token: None,

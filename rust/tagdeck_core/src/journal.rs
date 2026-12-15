@@ -15,7 +15,7 @@ use crate::path_engine::{
     DEFAULT_DUPLICATES_DIR,
 };
 use crate::scanner::stat_tuple;
-use crate::tagging::{write_track_patch, TagWriteOptions};
+use crate::tagging::{read_track_lyrics, write_track_patch, TagWriteOptions};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedTagOp {
@@ -24,6 +24,10 @@ pub struct PlannedTagOp {
     pub before: TrackMetadata,
     pub after: TrackMetadata,
     pub patch: TagPatch,
+    #[serde(default)]
+    pub before_lyrics: Option<String>,
+    #[serde(default)]
+    pub after_lyrics: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +124,10 @@ pub struct JournalBatchSummary {
 struct TagJournalPayload {
     rel_path: String,
     metadata: TrackMetadata,
+    #[serde(default)]
+    lyrics_touched: bool,
+    #[serde(default)]
+    lyrics: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -152,7 +160,14 @@ pub fn plan_tag_batch(
         }
 
         let after = patch.apply_to(&track.metadata);
-        if after == track.metadata {
+        let (before_lyrics, after_lyrics) = if matches!(patch.lyrics, FieldPatch::Keep) {
+            (None, None)
+        } else {
+            let before_l = read_track_lyrics(&abs_path).ok().flatten();
+            let after_l = patch.lyrics.apply(&before_l);
+            (before_l, after_l)
+        };
+        if after == track.metadata && before_lyrics == after_lyrics {
             warnings.push(format!("No-op tag edit skipped for '{}'", track.rel_path));
             continue;
         }
@@ -163,6 +178,8 @@ pub fn plan_tag_batch(
             before: track.metadata,
             after,
             patch: patch.clone(),
+            before_lyrics,
+            after_lyrics,
         })));
     }
 
@@ -208,7 +225,14 @@ pub fn plan_per_track_tag_batch(
         }
 
         let after = patch.apply_to(&track.metadata);
-        if after == track.metadata {
+        let (before_lyrics, after_lyrics) = if matches!(patch.lyrics, FieldPatch::Keep) {
+            (None, None)
+        } else {
+            let before_l = read_track_lyrics(&abs_path).ok().flatten();
+            let after_l = patch.lyrics.apply(&before_l);
+            (before_l, after_l)
+        };
+        if after == track.metadata && before_lyrics == after_lyrics {
             warnings.push(format!("No-op tag edit skipped for '{}'", track.rel_path));
             continue;
         }
@@ -219,6 +243,8 @@ pub fn plan_per_track_tag_batch(
             before: track.metadata,
             after,
             patch: patch.clone(),
+            before_lyrics,
+            after_lyrics,
         })));
     }
 
@@ -324,6 +350,8 @@ pub fn plan_clean_whitespace_batch(
             before: track.metadata,
             after,
             patch,
+            before_lyrics: None,
+            after_lyrics: None,
         })));
     }
 
@@ -921,6 +949,8 @@ pub fn plan_box_set_batch(
                 before: track.metadata,
                 after,
                 patch: disc_patch.clone(),
+                before_lyrics: None,
+                after_lyrics: None,
             })));
         }
     }
@@ -976,13 +1006,18 @@ pub fn commit_plan(
         for (seq, op) in plan.operations.iter().enumerate() {
             match op {
                 BatchOperation::Tag(t) => {
+                    let lyrics_touched = !matches!(t.patch.lyrics, FieldPatch::Keep);
                     let before_json = serde_json::to_string(&TagJournalPayload {
                         rel_path: t.rel_path.clone(),
                         metadata: t.before.clone(),
+                        lyrics_touched,
+                        lyrics: t.before_lyrics.clone(),
                     })?;
                     let after_json = serde_json::to_string(&TagJournalPayload {
                         rel_path: t.rel_path.clone(),
                         metadata: t.after.clone(),
+                        lyrics_touched,
+                        lyrics: t.after_lyrics.clone(),
                     })?;
                     stmt.execute(params![
                         &plan.id,
@@ -1191,8 +1226,11 @@ pub fn rollback_batch(
                     let before: TagJournalPayload = serde_json::from_str(&entry.before_json)?;
                     let after: TagJournalPayload = serde_json::from_str(&entry.after_json)?;
                     let abs_path = config.resolve_rel_path(&before.rel_path)?;
-                    let restore_patch =
+                    let mut restore_patch =
                         TagPatch::from_full_metadata(&before.metadata, Some(&after.metadata));
+                    if before.lyrics_touched {
+                        restore_patch.lyrics = FieldPatch::from_option(&before.lyrics);
+                    }
                     write_track_patch(&abs_path, &restore_patch, write_opts)?;
                     if let Some(tid) = entry.track_id {
                         let fs_meta = fs::metadata(&abs_path)?;

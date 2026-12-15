@@ -225,6 +225,7 @@ fn multifile_already_split_cue_falls_back_to_normal_copy_ingest() {
         None,
         &IngestOptions {
             ffmpeg_path: Some("/nonexistent/ffmpeg-missing".to_string()),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -267,6 +268,7 @@ fn missing_ffmpeg_rejects_cue_split_without_copying_unsplit_image() {
         None,
         &IngestOptions {
             ffmpeg_path: Some("/nonexistent/ffmpeg-missing".to_string()),
+            ..Default::default()
         },
     )
     .unwrap_err();

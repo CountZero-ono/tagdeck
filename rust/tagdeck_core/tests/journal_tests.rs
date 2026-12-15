@@ -615,3 +615,51 @@ fn permanent_delete_quarantine_removes_selected_only() {
     assert!(db.get_track_by_id(t1.id).unwrap().is_none());
     assert!(db.get_track_by_id(t2.id).unwrap().is_some());
 }
+
+#[test]
+fn lyrics_roundtrip_flac_and_mp3_with_undo() {
+    let dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(dir.path());
+    let mut db = LibraryDb::open(&dir.path().join("index.sqlite")).unwrap();
+
+    let flac_rel = "Artist/Album/01.flac";
+    let mp3_rel = "Artist/Album/02.mp3";
+    fs::create_dir_all(dir.path().join("Artist/Album")).unwrap();
+    fs::copy(fixture_path("padded.flac"), dir.path().join(flac_rel)).unwrap();
+    fs::copy(fixture_path("sample.mp3"), dir.path().join(mp3_rel)).unwrap();
+
+    scan_library(&mut db, &cfg, &ScanOptions::default(), None::<fn(ScanProgress)>).unwrap();
+    let t_flac = db.get_track_by_rel_path(flac_rel).unwrap().unwrap();
+    let t_mp3 = db.get_track_by_rel_path(mp3_rel).unwrap().unwrap();
+
+    let synced = "[00:01.00] First line\n[00:05.50] Second line";
+    let patch = TagPatch {
+        lyrics: FieldPatch::Set(synced.to_string()),
+        ..TagPatch::default()
+    };
+    let plan = plan_tag_batch(&db, &cfg, &[t_flac.id, t_mp3.id], &patch, "Apply lyrics").unwrap();
+    assert_eq!(plan.operations.len(), 2);
+
+    let commit = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(commit.applied, 2);
+
+    assert_eq!(
+        tagdeck_core::tagging::read_track_lyrics(&dir.path().join(flac_rel)).unwrap().as_deref(),
+        Some(synced)
+    );
+    assert_eq!(
+        tagdeck_core::tagging::read_track_lyrics(&dir.path().join(mp3_rel)).unwrap().as_deref(),
+        Some(synced)
+    );
+
+    let rb = rollback_batch(&mut db, &cfg, &plan.id, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rb.rolled_back, 2);
+    assert_eq!(
+        tagdeck_core::tagging::read_track_lyrics(&dir.path().join(flac_rel)).unwrap(),
+        None
+    );
+    assert_eq!(
+        tagdeck_core::tagging::read_track_lyrics(&dir.path().join(mp3_rel)).unwrap(),
+        None
+    );
+}

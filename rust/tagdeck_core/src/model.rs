@@ -162,6 +162,8 @@ pub struct TagPatch {
     pub comment: FieldPatch<String>,
     #[serde(default)]
     pub compilation: FieldPatch<bool>,
+    #[serde(default)]
+    pub lyrics: FieldPatch<String>,
     pub extra_set: BTreeMap<String, Vec<String>>,
     pub extra_remove: Vec<String>,
 }
@@ -273,6 +275,7 @@ impl TagPatch {
             catalog_number: FieldPatch::from_option(&target.catalog_number),
             comment: FieldPatch::from_option(&target.comment),
             compilation: FieldPatch::Set(target.compilation),
+            lyrics: FieldPatch::Keep,
             extra_set,
             extra_remove,
         }

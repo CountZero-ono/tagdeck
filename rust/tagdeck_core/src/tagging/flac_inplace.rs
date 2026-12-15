@@ -334,6 +334,31 @@ pub fn write_flac_patch_inplace(
     write_flac_blocks_with_padding(file, path, metadata_start, metadata_end, new_blocks, options)
 }
 
+pub fn read_flac_lyrics(path: &Path) -> Result<Option<String>> {
+    let mut file = File::open(path)?;
+    let (_, blocks, _) = read_flac_blocks(&mut file, path)?;
+    let mut fallback: Option<String> = None;
+
+    for block in blocks {
+        if block.block_type != BLOCK_VORBIS_COMMENT {
+            continue;
+        }
+        let (_, comments) = parse_vorbis_comment_block(&block.data, path)?;
+        for (k, v) in comments {
+            if v.trim().is_empty() {
+                continue;
+            }
+            if k.eq_ignore_ascii_case("LYRICS") {
+                return Ok(Some(v));
+            }
+            if k.eq_ignore_ascii_case("UNSYNCEDLYRICS") && fallback.is_none() {
+                fallback = Some(v);
+            }
+        }
+    }
+    Ok(fallback)
+}
+
 pub fn read_flac_front_cover(path: &Path) -> Result<Option<(String, Vec<u8>)>> {
     let mut file = File::open(path)?;
     let (_, blocks, _) = read_flac_blocks(&mut file, path)?;
@@ -861,6 +886,16 @@ fn apply_patch_to_vorbis_comments(
     apply_str_field(&mut comments, &["LABEL", "ORGANIZATION"], &patch.label);
     apply_str_field(&mut comments, &["CATALOGNUMBER"], &patch.catalog_number);
     apply_str_field(&mut comments, &["COMMENT", "DESCRIPTION"], &patch.comment);
+    match &patch.lyrics {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(val) => {
+            remove_vorbis_keys(&mut comments, &["LYRICS", "UNSYNCEDLYRICS"]);
+            comments.push(("LYRICS".to_string(), val.clone()));
+        }
+        FieldPatch::Clear => {
+            remove_vorbis_keys(&mut comments, &["LYRICS", "UNSYNCEDLYRICS"]);
+        }
+    }
     match patch.compilation {
         FieldPatch::Keep => {}
         FieldPatch::Set(true) => {

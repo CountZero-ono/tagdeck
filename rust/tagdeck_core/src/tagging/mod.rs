@@ -40,6 +40,14 @@ pub fn read_track(path: &Path) -> Result<(TrackMetadata, AudioProperties)> {
     lofty_io::read_track(path)
 }
 
+pub fn read_track_lyrics(path: &Path) -> Result<Option<String>> {
+    if is_flac_file(path) {
+        flac_inplace::read_flac_lyrics(path)
+    } else {
+        lofty_io::read_non_flac_lyrics(path)
+    }
+}
+
 pub fn write_track_patch(
     path: &Path,
     patch: &TagPatch,

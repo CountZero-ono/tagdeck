@@ -768,3 +768,95 @@ fn muse_audit_hardening_discogs_token_guard_and_mp3_multi_extra() {
         Some(&vec!["Martha Argerich; Claudio Abbado".to_string()])
     );
 }
+
+#[test]
+fn lrclib_get_synced_search_fallback_instrumental_and_404() {
+    use tagdeck_core::cloud::lyrics::{
+        fetch_lyrics_for_tracks, write_lrc_sidecar, LyricsMatchStatus,
+    };
+
+    let tmp = TempDir::new().unwrap();
+    let lib_root = tmp.path().join("lib");
+    fs::create_dir_all(&lib_root).unwrap();
+    copy_fixture("padded.flac", &lib_root.join("01.flac"));
+    copy_fixture("padded.flac", &lib_root.join("02.flac"));
+    copy_fixture("padded.flac", &lib_root.join("03.flac"));
+    copy_fixture("padded.flac", &lib_root.join("04.flac"));
+
+    let config = LibraryConfig::new(&lib_root);
+    let mut db = LibraryDb::open_in_memory().unwrap();
+
+    for (file, title, artist) in [
+        ("01.flac", "Exact Synced", "Miles"),
+        ("02.flac", "Search Fallback", "Coltrane"),
+        ("03.flac", "Pure Instrumental", "Bach"),
+        ("04.flac", "Missing Song", "Nobody"),
+    ] {
+        tagdeck_core::tagging::write_track_patch(
+            &lib_root.join(file),
+            &TagPatch {
+                title: FieldPatch::Set(title.to_string()),
+                artist: FieldPatch::Set(artist.to_string()),
+                album: FieldPatch::Set("Test Album".to_string()),
+                ..TagPatch::default()
+            },
+            &TagWriteOptions::default(),
+        )
+        .unwrap();
+    }
+
+    let id1 = seed_track(&mut db, &lib_root, "01.flac");
+    let id2 = seed_track(&mut db, &lib_root, "02.flac");
+    let id3 = seed_track(&mut db, &lib_root, "03.flac");
+    let id4 = seed_track(&mut db, &lib_root, "04.flac");
+
+    // 01: /api/get -> 200 synced
+    // 02: /api/get -> 404, /api/search -> 200 plain
+    // 03: /api/get -> 200 instrumental
+    // 04: /api/get -> 404, /api/search -> 200 []
+    let (mock_url, _reqs, handle) = spawn_mock_server(6, |path, _headers, _body| {
+        if path.starts_with("/api/get") && path.contains("Exact") {
+            MockResponse::json(
+                200,
+                r#"{"trackName":"Exact Synced","artistName":"Miles","albumName":"Test Album","duration":120.0,"instrumental":false,"plainLyrics":"Hello world","syncedLyrics":"[00:01.00] Hello world"}"#,
+            )
+        } else if path.starts_with("/api/get") && path.contains("Pure") {
+            MockResponse::json(
+                200,
+                r#"{"trackName":"Pure Instrumental","artistName":"Bach","albumName":"Test Album","duration":120.0,"instrumental":true,"plainLyrics":null,"syncedLyrics":null}"#,
+            )
+        } else if path.starts_with("/api/get") {
+            MockResponse::json(404, r#"{"message":"Not found"}"#)
+        } else if path.starts_with("/api/search") && path.contains("Search") {
+            MockResponse::json(
+                200,
+                r#"[{"trackName":"Search Fallback","artistName":"Coltrane","albumName":"Test Album","duration":120.0,"instrumental":false,"plainLyrics":"Fallback lyrics","syncedLyrics":null}]"#,
+            )
+        } else {
+            MockResponse::json(200, "[]")
+        }
+    });
+
+    let cloud_cfg = CloudConfig {
+        lrclib_base_url: mock_url,
+        min_request_spacing_ms: 0,
+        ..CloudConfig::default()
+    };
+
+    let results =
+        fetch_lyrics_for_tracks(&db, &config, &cloud_cfg, &[id1, id2, id3, id4]).unwrap();
+    handle.join().unwrap();
+
+    assert_eq!(results.len(), 4);
+    assert_eq!(results[0].status, LyricsMatchStatus::Synced);
+    assert_eq!(results[0].synced_lyrics.as_deref(), Some("[00:01.00] Hello world"));
+    assert_eq!(results[1].status, LyricsMatchStatus::Plain);
+    assert_eq!(results[1].plain_lyrics.as_deref(), Some("Fallback lyrics"));
+    assert_eq!(results[2].status, LyricsMatchStatus::Instrumental);
+    assert_eq!(results[3].status, LyricsMatchStatus::NotFound);
+
+    // Sidecar .lrc atomic write
+    let lrc_path = write_lrc_sidecar(&lib_root.join("01.flac"), "[00:01.00] Hello world").unwrap();
+    assert_eq!(lrc_path, lib_root.join("01.lrc"));
+    assert_eq!(fs::read_to_string(&lrc_path).unwrap(), "[00:01.00] Hello world");
+}

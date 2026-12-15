@@ -5,7 +5,7 @@ use std::path::Path;
 
 use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::file::{AudioFile, FileType, TaggedFileExt};
-use lofty::id3::v2::{ExtendedTextFrame, Frame, Id3v2Tag};
+use lofty::id3::v2::{ExtendedTextFrame, Frame, Id3v2Tag, UnsynchronizedTextFrame};
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4Codec, Mp4File};
 use lofty::mpeg::MpegFile;
 use lofty::ogg::tag::VorbisComments;
@@ -252,6 +252,7 @@ pub fn write_non_flac_patch(
             let (remainder, mut tag) = id3.split_tag();
             apply_patch_to_lofty_tag(&mut tag, patch);
             let mut merged = remainder.merge_tag(tag);
+            apply_id3_lyrics_patch(&mut merged, &patch.lyrics);
             sanitize_id3v2_for_write(&mut merged);
             mpeg.set_id3v2(merged);
 
@@ -371,6 +372,61 @@ pub fn write_non_flac_patch(
         padding_remaining: None,
         audio_offset: None,
     })
+}
+
+pub fn read_non_flac_lyrics(path: &Path) -> Result<Option<String>> {
+    let parse_opts = ParseOptions::new()
+        .read_properties(false)
+        .read_cover_art(false)
+        .parsing_mode(ParsingMode::Relaxed);
+
+    let tagged = Probe::open(path)
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?
+        .guess_file_type()
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+
+    if tagged.file_type() == Some(FileType::Mpeg) {
+        let mut file = File::open(path)?;
+        let mpeg = MpegFile::read_from(&mut file, parse_opts).map_err(|e| {
+            TagDeckError::AudioRead {
+                path: path.to_path_buf(),
+                message: e.to_string(),
+            }
+        })?;
+        if let Some(id3) = mpeg.id3v2() {
+            for frame in id3 {
+                if let Frame::UnsynchronizedText(u) = frame {
+                    if !u.content.trim().is_empty() {
+                        return Ok(Some(u.content.to_string()));
+                    }
+                }
+            }
+        }
+        return Ok(None);
+    }
+
+    let tagged = tagged
+        .options(parse_opts)
+        .read()
+        .map_err(|e| TagDeckError::AudioRead {
+            path: path.to_path_buf(),
+            message: e.to_string(),
+        })?;
+
+    if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+        if let Some(lyrics) = tag.get_string(ItemKey::Lyrics) {
+            if !lyrics.trim().is_empty() {
+                return Ok(Some(lyrics.to_string()));
+            }
+        }
+    }
+    Ok(None)
 }
 
 pub fn read_non_flac_front_cover(path: &Path) -> Result<Option<(String, Vec<u8>)>> {
@@ -786,6 +842,7 @@ fn apply_patch_to_lofty_tag(tag: &mut Tag, patch: &TagPatch) {
 
     apply_lofty_str(tag, ItemKey::CatalogNumber, &patch.catalog_number);
     apply_lofty_str(tag, ItemKey::Comment, &patch.comment);
+    apply_lofty_str(tag, ItemKey::Lyrics, &patch.lyrics);
     match patch.compilation {
         FieldPatch::Keep => {}
         FieldPatch::Set(true) => {
@@ -817,6 +874,32 @@ fn apply_lofty_u32(tag: &mut Tag, key: ItemKey, patch: &FieldPatch<u32>) {
         }
         FieldPatch::Clear => {
             tag.remove_key(key);
+        }
+    }
+}
+
+fn apply_id3_lyrics_patch(id3: &mut Id3v2Tag, lyrics: &FieldPatch<String>) {
+    match lyrics {
+        FieldPatch::Keep => {}
+        FieldPatch::Set(val) => {
+            let mut frames: Vec<Frame<'static>> = std::mem::take(id3).into_iter().collect();
+            frames.retain(|f| !matches!(f, Frame::UnsynchronizedText(_)));
+            for f in frames {
+                id3.insert(f);
+            }
+            id3.insert(Frame::UnsynchronizedText(UnsynchronizedTextFrame::new(
+                TextEncoding::UTF8,
+                *b"XXX",
+                Cow::Borrowed(""),
+                Cow::Owned(val.clone()),
+            )));
+        }
+        FieldPatch::Clear => {
+            let mut frames: Vec<Frame<'static>> = std::mem::take(id3).into_iter().collect();
+            frames.retain(|f| !matches!(f, Frame::UnsynchronizedText(_)));
+            for f in frames {
+                id3.insert(f);
+            }
         }
     }
 }
