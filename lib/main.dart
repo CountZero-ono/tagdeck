@@ -588,17 +588,19 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     return focusCtx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  bool _isTrackInPermanentDeleteZone(TrackRowDto t) {
+    return t.relPath.startsWith('.tagdeck_staging/') ||
+        t.relPath.startsWith('.tagdeck_duplicates/');
+  }
+
   Future<void> _handleDeleteSelectedTracks() async {
     final c = widget.controller;
     final selected = c.selectedTracks;
     if (!c.hasOpenLibrary || selected.isEmpty) return;
 
-    final isPermanentZone =
-        c.viewSource == LibraryViewSource.staging ||
-        c.isViewingStagingPlaylist ||
-        c.viewSource == LibraryViewSource.duplicatesQuarantine;
+    final allInPermanentZone = selected.every(_isTrackInPermanentDeleteZone);
 
-    if (!isPermanentZone) {
+    if (!allInPermanentZone) {
       await _previewAndCommitQuarantineDuplicates();
       return;
     }
@@ -1010,13 +1012,10 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
           ),
           IconButton(
             key: const ValueKey('toolbar-delete-btn'),
-            tooltip:
-                (c.viewSource == LibraryViewSource.staging ||
-                        c.isViewingStagingPlaylist ||
-                        c.viewSource ==
-                            LibraryViewSource.duplicatesQuarantine)
-                    ? 'Permanently Delete Selected (Del)'
-                    : 'Move Selected to Quarantine (Del)',
+            tooltip: c.selectedTracks.isNotEmpty &&
+                    c.selectedTracks.every(_isTrackInPermanentDeleteZone)
+                ? 'Permanently Delete Selected (Del)'
+                : 'Move Selected to Quarantine (Del)',
             onPressed: c.hasOpenLibrary && c.selectedTracks.isNotEmpty
                 ? _handleDeleteSelectedTracks
                 : null,
@@ -1293,6 +1292,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 'Choose whether manual drops/imports Copy or Move files into Staging Quarantine (Watch Folder always copies)',
             child: SegmentedButton<bool>(
               key: const ValueKey('staging-transfer-mode-toggle'),
+              showSelectedIcon: false,
               segments: const <ButtonSegment<bool>>[
                 ButtonSegment<bool>(
                   value: false,
@@ -1306,8 +1306,11 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               selected: <bool>{c.importMoveFiles},
               onSelectionChanged: (sel) => c.setImportMoveFiles(sel.first),
               style: ButtonStyle(
-                visualDensity: VisualDensity.compact,
+                visualDensity: const VisualDensity(horizontal: -3, vertical: -3),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: WidgetStateProperty.all(
+                  const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 textStyle: WidgetStateProperty.all(
                   const TextStyle(fontSize: 11),
                 ),
