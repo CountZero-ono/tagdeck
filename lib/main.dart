@@ -17,6 +17,7 @@ import 'package:tagdeck/widgets/cover_art_dialog.dart';
 import 'package:tagdeck/widgets/dry_run_preview_dialog.dart';
 import 'package:tagdeck/widgets/ingest_precheck_dialog.dart';
 import 'package:tagdeck/widgets/integrations_dialog.dart';
+import 'package:tagdeck/widgets/lyrics_dialog.dart';
 import 'package:tagdeck/widgets/pane_splitter.dart';
 import 'package:tagdeck/widgets/sidebar_pane.dart';
 import 'package:tagdeck/widgets/tag_inspector.dart';
@@ -255,6 +256,26 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
       context: context,
       builder: (_) => CoverArtDialog(controller: c, tracks: targetTracks),
     );
+  }
+
+  Future<void> _openLyricsDialog() async {
+    final c = widget.controller;
+    final targetTracks = _actionTargetTracks(c);
+    if (targetTracks.isEmpty || !mounted) return;
+    final res = await showDialog<LyricsApplyResult>(
+      context: context,
+      builder: (_) => LyricsDialog(controller: c, tracks: targetTracks),
+    );
+    if (res == null || res.patches.isEmpty || !mounted) return;
+    await _runPreviewAndCommit(
+      () => c.previewCloudMerge(
+        res.patches,
+        description: 'Apply online lyrics (${res.patches.length} track(s))',
+      ),
+    );
+    if (res.lrcSidecars.isNotEmpty) {
+      await c.writeTrackLrcSidecars(res.lrcSidecars);
+    }
   }
 
   Future<void> _openIntegrationsDialog() async {
@@ -965,6 +986,15 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                     ? _openCoverArtDialog
                     : null,
             icon: const Icon(Icons.image_outlined, size: 18),
+          ),
+          IconButton(
+            key: const ValueKey('toolbar-lyrics-btn'),
+            tooltip: 'Fetch Online Lyrics (LRCLIB)...',
+            onPressed:
+                c.hasOpenLibrary && _actionTargetTracks(c).isNotEmpty
+                    ? _openLyricsDialog
+                    : null,
+            icon: const Icon(Icons.lyrics_outlined, size: 18),
           ),
           IconButton(
             key: const ValueKey('toolbar-delete-btn'),
