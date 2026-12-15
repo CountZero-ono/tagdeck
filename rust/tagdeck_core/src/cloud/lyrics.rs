@@ -115,6 +115,7 @@ fn fetch_json_allow_404(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lookup_single_track(
     agent: &ureq::Agent,
     cloud_config: &CloudConfig,

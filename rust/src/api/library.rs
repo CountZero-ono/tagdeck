@@ -12,14 +12,22 @@ use tagdeck_core::{
             fetch_cover_art_candidates as core_fetch_cover_art_candidates,
             read_track_cover_art as core_read_track_cover_art,
         },
-        discogs, musicbrainz,
+        discogs,
+        lyrics::{
+            fetch_lyrics_for_tracks as core_fetch_lyrics_for_tracks,
+            write_lrc_sidecar as core_write_lrc_sidecar, LyricsMatchStatus,
+        },
+        musicbrainz,
     },
     commit_plan, detect_ffmpeg as core_detect_ffmpeg,
     empty_duplicates_quarantine as core_empty_duplicates_quarantine, export_tracks_to_m3u8,
     export_tracks_to_volumio_playlist,
     ingest_paths_to_staging_with_options as core_ingest_paths_to_staging_with_options,
+    inspect_ingest_candidates as core_inspect_ingest_candidates,
     list_journal_batches as core_list_journal_batches, lms_ping as core_lms_ping,
-    lms_trigger_rescan as core_lms_trigger_rescan, plan_auto_file_batch, plan_box_set_batch,
+    lms_trigger_rescan as core_lms_trigger_rescan,
+    permanently_delete_staged_or_quarantined_tracks as core_permanently_delete_tracks,
+    plan_auto_file_batch, plan_box_set_batch,
     plan_clean_whitespace_batch, plan_per_track_tag_batch, plan_quarantine_duplicates_batch,
     plan_restore_duplicates_batch, plan_tag_batch, rollback_batch,
     scan_library,
@@ -505,12 +513,17 @@ pub struct TagPatchDto {
     pub catalog_number: StringPatchDto,
     pub comment: StringPatchDto,
     pub compilation: BoolPatchDto,
+    pub lyrics: Option<StringPatchDto>,
 }
 
 impl TryFrom<TagPatchDto> for TagPatch {
     type Error = String;
 
     fn try_from(p: TagPatchDto) -> Result<Self, String> {
+        let lyrics = match p.lyrics {
+            Some(lp) => lp.try_into()?,
+            None => FieldPatch::Keep,
+        };
         Ok(Self {
             title: p.title.try_into()?,
             artist: p.artist.try_into()?,
@@ -535,10 +548,69 @@ impl TryFrom<TagPatchDto> for TagPatch {
             catalog_number: p.catalog_number.try_into()?,
             comment: p.comment.try_into()?,
             compilation: p.compilation.try_into()?,
+            lyrics,
             extra_set: BTreeMap::new(),
             extra_remove: Vec::new(),
         })
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct PermanentDeleteReportDto {
+    pub deleted_count: u64,
+    pub missing_on_disk: u64,
+    pub pruned_playlists: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct IngestDuplicateMatchDto {
+    pub source_path: String,
+    pub display_label: String,
+    pub matched_library_rel_path: String,
+    pub match_reason: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct IngestPrecheckReportDto {
+    pub total_candidates: u64,
+    pub new_candidates: u64,
+    pub duplicate_matches: Vec<IngestDuplicateMatchDto>,
+    pub matching_folders: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LyricsMatchStatusDto {
+    Synced,
+    Plain,
+    Instrumental,
+    NotFound,
+    Error,
+}
+
+#[derive(Debug, Clone)]
+pub struct LyricsLookupResultDto {
+    pub track_id: i64,
+    pub status: LyricsMatchStatusDto,
+    pub synced_lyrics: Option<String>,
+    pub plain_lyrics: Option<String>,
+    pub matched_artist: Option<String>,
+    pub matched_title: Option<String>,
+    pub matched_album: Option<String>,
+    pub existing_lyrics_present: bool,
+    pub error_message: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LrcSidecarWriteDto {
+    pub track_id: i64,
+    pub synced_lyrics: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct LrcSidecarReportDto {
+    pub written_count: u64,
+    pub failed_count: u64,
+    pub errors: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1337,10 +1409,18 @@ fn cache_and_build_preview(session: &mut AppSession, plan: BatchPlan) -> BatchPl
         match op {
             BatchOperation::Tag(t) => {
                 unique_tracks.insert(t.track_id);
+                let mut changes = compute_metadata_diff(&t.before, &t.after);
+                if t.before_lyrics != t.after_lyrics {
+                    changes.push(TagFieldDiffDto {
+                        field: "Lyrics".to_string(),
+                        before: summarize_lyrics_opt(t.before_lyrics.as_deref()),
+                        after: summarize_lyrics_opt(t.after_lyrics.as_deref()),
+                    });
+                }
                 diffs.push(PlannedTrackDiffDto {
                     track_id: t.track_id,
                     rel_path: t.rel_path.clone(),
-                    changes: compute_metadata_diff(&t.before, &t.after),
+                    changes,
                 });
             }
             BatchOperation::Move(m) => {
@@ -1446,11 +1526,10 @@ pub fn preview_trim_whitespace_batch(
     })
 }
 
-pub fn ingest_paths_to_staging(
+pub fn inspect_ingest_candidates(
     source_paths: Vec<String>,
-    playlist_name: Option<String>,
     ffmpeg_path: Option<String>,
-) -> Result<IngestReportDto, String> {
+) -> Result<IngestPrecheckReportDto, String> {
     with_session(|session| {
         let paths: Vec<PathBuf> = source_paths
             .into_iter()
@@ -1462,6 +1541,54 @@ pub fn ingest_paths_to_staging(
             ffmpeg_path: ffmpeg_path
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
+            ..Default::default()
+        };
+        let rep = core_inspect_ingest_candidates(&session.db, &session.config, &paths, &options)
+            .map_err(|e| e.to_string())?;
+        Ok(IngestPrecheckReportDto {
+            total_candidates: rep.total_candidates as u64,
+            new_candidates: rep.new_candidates as u64,
+            duplicate_matches: rep
+                .duplicate_matches
+                .into_iter()
+                .map(|m| IngestDuplicateMatchDto {
+                    source_path: m.source_path,
+                    display_label: m.display_label,
+                    matched_library_rel_path: m.matched_library_rel_path,
+                    match_reason: m.match_reason,
+                })
+                .collect(),
+            matching_folders: rep.matching_folders,
+        })
+    })
+}
+
+pub fn ingest_paths_to_staging(
+    source_paths: Vec<String>,
+    playlist_name: Option<String>,
+    ffmpeg_path: Option<String>,
+    move_sources: bool,
+    skip_source_paths: Vec<String>,
+) -> Result<IngestReportDto, String> {
+    with_session(|session| {
+        let paths: Vec<PathBuf> = source_paths
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        let skip_set: HashSet<PathBuf> = skip_source_paths
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .collect();
+        let options = IngestOptions {
+            ffmpeg_path: ffmpeg_path
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            move_sources,
+            skip_source_paths: skip_set,
         };
         let rep = core_ingest_paths_to_staging_with_options(
             &mut session.db,
@@ -1501,6 +1628,7 @@ pub fn scan_watch_folder(
             ffmpeg_path: ffmpeg_path
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
+            ..Default::default()
         };
         let rep = core_scan_watch_folder_with_options(
             &mut session.db,
@@ -1579,6 +1707,99 @@ pub fn empty_duplicates_quarantine() -> Result<u64, String> {
     with_session(|session| {
         core_empty_duplicates_quarantine(&mut session.db, &session.config)
             .map_err(|e| e.to_string())
+    })
+}
+
+pub fn permanently_delete_staged_or_quarantined_tracks(
+    track_ids: Vec<i64>,
+) -> Result<PermanentDeleteReportDto, String> {
+    with_session(|session| {
+        let rep = core_permanently_delete_tracks(&mut session.db, &session.config, &track_ids)
+            .map_err(|e| e.to_string())?;
+        Ok(PermanentDeleteReportDto {
+            deleted_count: rep.deleted_count,
+            missing_on_disk: rep.missing_on_disk,
+            pruned_playlists: rep.pruned_playlists,
+        })
+    })
+}
+
+pub fn fetch_track_lyrics(track_ids: Vec<i64>) -> Result<Vec<LyricsLookupResultDto>, String> {
+    with_session(|session| {
+        let cloud_cfg = CloudConfig::default();
+        let results = core_fetch_lyrics_for_tracks(
+            &session.db,
+            &session.config,
+            &cloud_cfg,
+            &track_ids,
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(results
+            .into_iter()
+            .map(|r| LyricsLookupResultDto {
+                track_id: r.track_id,
+                status: match r.status {
+                    LyricsMatchStatus::Synced => LyricsMatchStatusDto::Synced,
+                    LyricsMatchStatus::Plain => LyricsMatchStatusDto::Plain,
+                    LyricsMatchStatus::Instrumental => LyricsMatchStatusDto::Instrumental,
+                    LyricsMatchStatus::NotFound => LyricsMatchStatusDto::NotFound,
+                    LyricsMatchStatus::Error => LyricsMatchStatusDto::Error,
+                },
+                synced_lyrics: r.synced_lyrics,
+                plain_lyrics: r.plain_lyrics,
+                matched_artist: r.matched_artist,
+                matched_title: r.matched_title,
+                matched_album: r.matched_album,
+                existing_lyrics_present: r.existing_lyrics_present,
+                error_message: r.error_message,
+            })
+            .collect())
+    })
+}
+
+pub fn write_track_lrc_sidecars(
+    items: Vec<LrcSidecarWriteDto>,
+) -> Result<LrcSidecarReportDto, String> {
+    with_session(|session| {
+        let mut written_count = 0u64;
+        let mut failed_count = 0u64;
+        let mut errors = Vec::new();
+        for item in items {
+            let res: Result<(), String> = (|| {
+                let track = session
+                    .db
+                    .get_track_by_id(item.track_id)
+                    .map_err(|e| e.to_string())?
+                    .ok_or_else(|| format!("Track id {} not found", item.track_id))?;
+                let abs = session
+                    .config
+                    .resolve_rel_path(&track.rel_path)
+                    .map_err(|e| e.to_string())?;
+                core_write_lrc_sidecar(&abs, &item.synced_lyrics).map_err(|e| e.to_string())?;
+                Ok(())
+            })();
+            match res {
+                Ok(()) => written_count += 1,
+                Err(e) => {
+                    failed_count += 1;
+                    errors.push(e);
+                }
+            }
+        }
+        Ok(LrcSidecarReportDto {
+            written_count,
+            failed_count,
+            errors,
+        })
+    })
+}
+
+fn summarize_lyrics_opt(lyrics: Option<&str>) -> Option<String> {
+    lyrics.map(|text| {
+        let lines = text.lines().filter(|l| !l.trim().is_empty()).count();
+        let is_synced = text.lines().any(|l| l.trim_start().starts_with('['));
+        let kind = if is_synced { "Synced" } else { "Plain" };
+        format!("{kind} ({lines} lines)")
     })
 }
 
@@ -2171,6 +2392,7 @@ mod tests {
                 kind: PatchKindDto::Keep,
                 value: None,
             },
+            lyrics: None,
         }
     }
 
@@ -2280,6 +2502,8 @@ mod tests {
             vec![src.to_string_lossy().into_owned()],
             None,
             None,
+            false,
+            vec![],
         )
         .unwrap();
         assert_eq!(ing.imported_count, 1);

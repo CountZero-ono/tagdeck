@@ -75,6 +75,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LmsConfigDto dco_decode_box_autoadd_lms_config_dto(dynamic raw);
 
   @protected
+  StringPatchDto dco_decode_box_autoadd_string_patch_dto(dynamic raw);
+
+  @protected
   TagPatchDto dco_decode_box_autoadd_tag_patch_dto(dynamic raw);
 
   @protected
@@ -161,6 +164,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  IngestDuplicateMatchDto dco_decode_ingest_duplicate_match_dto(dynamic raw);
+
+  @protected
+  IngestPrecheckReportDto dco_decode_ingest_precheck_report_dto(dynamic raw);
+
+  @protected
   IngestReportDto dco_decode_ingest_report_dto(dynamic raw);
 
   @protected
@@ -203,7 +212,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ExtraTagEntryDto> dco_decode_list_extra_tag_entry_dto(dynamic raw);
 
   @protected
+  List<IngestDuplicateMatchDto> dco_decode_list_ingest_duplicate_match_dto(
+    dynamic raw,
+  );
+
+  @protected
   List<JournalBatchSummaryDto> dco_decode_list_journal_batch_summary_dto(
+    dynamic raw,
+  );
+
+  @protected
+  List<LrcSidecarWriteDto> dco_decode_list_lrc_sidecar_write_dto(dynamic raw);
+
+  @protected
+  List<LyricsLookupResultDto> dco_decode_list_lyrics_lookup_result_dto(
     dynamic raw,
   );
 
@@ -243,6 +265,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LmsServerStatusDto dco_decode_lms_server_status_dto(dynamic raw);
 
   @protected
+  LrcSidecarReportDto dco_decode_lrc_sidecar_report_dto(dynamic raw);
+
+  @protected
+  LrcSidecarWriteDto dco_decode_lrc_sidecar_write_dto(dynamic raw);
+
+  @protected
+  LyricsLookupResultDto dco_decode_lyrics_lookup_result_dto(dynamic raw);
+
+  @protected
+  LyricsMatchStatusDto dco_decode_lyrics_match_status_dto(dynamic raw);
+
+  @protected
   M3u8ExportReportDto dco_decode_m_3_u_8_export_report_dto(dynamic raw);
 
   @protected
@@ -261,6 +295,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  StringPatchDto? dco_decode_opt_box_autoadd_string_patch_dto(dynamic raw);
 
   @protected
   TrackCoverArtDto? dco_decode_opt_box_autoadd_track_cover_art_dto(dynamic raw);
@@ -282,6 +319,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PerTrackTagPatchDto dco_decode_per_track_tag_patch_dto(dynamic raw);
+
+  @protected
+  PermanentDeleteReportDto dco_decode_permanent_delete_report_dto(dynamic raw);
 
   @protected
   PlannedMoveDiffDto dco_decode_planned_move_diff_dto(dynamic raw);
@@ -420,6 +460,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  StringPatchDto sse_decode_box_autoadd_string_patch_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   TagPatchDto sse_decode_box_autoadd_tag_patch_dto(
     SseDeserializer deserializer,
   );
@@ -536,6 +581,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  IngestDuplicateMatchDto sse_decode_ingest_duplicate_match_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  IngestPrecheckReportDto sse_decode_ingest_precheck_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   IngestReportDto sse_decode_ingest_report_dto(SseDeserializer deserializer);
 
   @protected
@@ -588,7 +643,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<IngestDuplicateMatchDto> sse_decode_list_ingest_duplicate_match_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<JournalBatchSummaryDto> sse_decode_list_journal_batch_summary_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<LrcSidecarWriteDto> sse_decode_list_lrc_sidecar_write_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<LyricsLookupResultDto> sse_decode_list_lyrics_lookup_result_dto(
     SseDeserializer deserializer,
   );
 
@@ -636,6 +706,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LrcSidecarReportDto sse_decode_lrc_sidecar_report_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LrcSidecarWriteDto sse_decode_lrc_sidecar_write_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LyricsLookupResultDto sse_decode_lyrics_lookup_result_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LyricsMatchStatusDto sse_decode_lyrics_match_status_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   M3u8ExportReportDto sse_decode_m_3_u_8_export_report_dto(
     SseDeserializer deserializer,
   );
@@ -656,6 +746,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  StringPatchDto? sse_decode_opt_box_autoadd_string_patch_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   TrackCoverArtDto? sse_decode_opt_box_autoadd_track_cover_art_dto(
@@ -679,6 +774,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PerTrackTagPatchDto sse_decode_per_track_tag_patch_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PermanentDeleteReportDto sse_decode_permanent_delete_report_dto(
     SseDeserializer deserializer,
   );
 
@@ -839,6 +939,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_string_patch_dto(
+    StringPatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_tag_patch_dto(
     TagPatchDto self,
     SseSerializer serializer,
@@ -992,6 +1098,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_ingest_duplicate_match_dto(
+    IngestDuplicateMatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ingest_precheck_report_dto(
+    IngestPrecheckReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_ingest_report_dto(
     IngestReportDto self,
     SseSerializer serializer,
@@ -1058,8 +1176,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_ingest_duplicate_match_dto(
+    List<IngestDuplicateMatchDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_journal_batch_summary_dto(
     List<JournalBatchSummaryDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_lrc_sidecar_write_dto(
+    List<LrcSidecarWriteDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_lyrics_lookup_result_dto(
+    List<LyricsLookupResultDto> self,
     SseSerializer serializer,
   );
 
@@ -1127,6 +1263,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_lrc_sidecar_report_dto(
+    LrcSidecarReportDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lrc_sidecar_write_dto(
+    LrcSidecarWriteDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lyrics_lookup_result_dto(
+    LyricsLookupResultDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lyrics_match_status_dto(
+    LyricsMatchStatusDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_m_3_u_8_export_report_dto(
     M3u8ExportReportDto self,
     SseSerializer serializer,
@@ -1150,6 +1310,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_string_patch_dto(
+    StringPatchDto? self,
     SseSerializer serializer,
   );
 
@@ -1180,6 +1346,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_per_track_tag_patch_dto(
     PerTrackTagPatchDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_permanent_delete_report_dto(
+    PermanentDeleteReportDto self,
     SseSerializer serializer,
   );
 

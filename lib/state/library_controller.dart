@@ -119,6 +119,7 @@ class LibraryController extends ChangeNotifier {
       fpcalcPath = prefs.fpcalcPath;
       ffmpegPath = prefs.ffmpegPath;
       keepLibraryOrganized = prefs.keepLibraryOrganized;
+      importMoveFiles = prefs.importMoveFiles;
       defaultCoverArtMode = prefs.defaultCoverArtMode;
       backend.setKeepLibraryOrganized(enabled: keepLibraryOrganized);
       _resetPanes(prefs.browserDimensions, widths: prefs.browserPaneWidths);
@@ -177,6 +178,7 @@ class LibraryController extends ChangeNotifier {
   String? fpcalcPath;
   String? ffmpegPath;
   bool keepLibraryOrganized = false;
+  bool importMoveFiles = false;
   CoverArtModeDto defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile;
   TrackCoverArtDto? selectedTrackCoverArt;
   int? _loadedCoverArtTrackId;
@@ -295,6 +297,7 @@ class LibraryController extends ChangeNotifier {
         fpcalcPath: fpcalcPath,
         ffmpegPath: ffmpegPath,
         keepLibraryOrganized: keepLibraryOrganized,
+        importMoveFiles: importMoveFiles,
         defaultCoverArtMode: defaultCoverArtMode,
       ),
     );
@@ -991,14 +994,43 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
+  void setImportMoveFiles(bool move) {
+    if (importMoveFiles == move) return;
+    importMoveFiles = move;
+    savePrefs();
+    notifyListeners();
+  }
+
+  Future<IngestPrecheckReportDto?> inspectIngestCandidates(
+    List<String> paths,
+  ) async {
+    if (status == null || paths.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.inspectIngestCandidates(
+        sourcePaths: paths,
+        ffmpegPath: ffmpegPath,
+      );
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<IngestReportDto?> ingestPathsToStaging(
     List<String> paths, {
     String? playlistName,
+    bool? moveSourcesOverride,
+    List<String> skipSourcePaths = const <String>[],
   }) async {
     if (status == null || isIngesting || paths.isEmpty) return null;
+    final useMove = moveSourcesOverride ?? importMoveFiles;
     isIngesting = true;
     errorMessage = null;
-    statusBanner = 'Copying to Staging quarantine...';
+    statusBanner = useMove
+        ? 'Moving to Staging quarantine...'
+        : 'Copying to Staging quarantine...';
     notifyListeners();
 
     try {
@@ -1006,6 +1038,8 @@ class LibraryController extends ChangeNotifier {
         sourcePaths: paths,
         playlistName: playlistName,
         ffmpegPath: ffmpegPath,
+        moveSources: useMove,
+        skipSourcePaths: skipSourcePaths,
       );
       status = await backend.getLibraryStatus();
       playlists = await backend.listPlaylists();
@@ -1016,12 +1050,19 @@ class LibraryController extends ChangeNotifier {
       }
 
       if (report.playlistId != null) {
+        final verb = useMove ? 'Moved' : 'Staged';
+        final skippedSuffix = report.skippedCount > BigInt.zero
+            ? ' (${formatCount(report.skippedCount.toInt())} skipped)'
+            : '';
         statusBanner =
-            'Staged ${formatCount(report.importedCount.toInt())} track(s) in "${report.playlistName ?? 'Untitled Playlist'}"';
+            '$verb ${formatCount(report.importedCount.toInt())} track(s) in "${report.playlistName ?? 'Untitled Playlist'}"$skippedSuffix';
         await setViewSource(
           LibraryViewSource.playlist,
           playlistId: report.playlistId,
         );
+      } else if (report.skippedCount > BigInt.zero) {
+        statusBanner =
+            'Skipped ${formatCount(report.skippedCount.toInt())} duplicate track(s); nothing new to stage.';
       } else {
         statusBanner = 'No supported audio files found to stage.';
       }
@@ -1166,10 +1207,73 @@ class LibraryController extends ChangeNotifier {
     try {
       final removed = await backend.emptyDuplicatesQuarantine();
       statusBanner =
-          'Permanently deleted ${formatCount(removed)} quarantined duplicate(s)';
+          'Permanently deleted ${formatCount(removed)} quarantined track(s)';
       status = await backend.getLibraryStatus();
       await refreshAll(fromPane: 0);
       return removed;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<PermanentDeleteReportDto?> permanentlyDeleteTracks(
+    List<int> trackIds,
+  ) async {
+    if (trackIds.isEmpty) return null;
+    errorMessage = null;
+    try {
+      final report = await backend.permanentlyDeleteStagedOrQuarantinedTracks(
+        trackIds: trackIds,
+      );
+      statusBanner =
+          'Permanently deleted ${formatCount(report.deletedCount.toInt())} file(s)';
+      status = await backend.getLibraryStatus();
+      playlists = await backend.listPlaylists();
+      if (viewSource == LibraryViewSource.playlist &&
+          activePlaylistIds.isNotEmpty &&
+          activePlaylistIds.every(
+            (id) => !playlists.any((p) => p.id == id),
+          )) {
+        viewSource = LibraryViewSource.staging;
+        activePlaylistId = null;
+        activePlaylistIds.clear();
+      }
+      await refreshAll(fromPane: 0);
+      return report;
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<List<LyricsLookupResultDto>?> fetchTrackLyrics(
+    List<int> trackIds,
+  ) async {
+    if (trackIds.isEmpty) return null;
+    errorMessage = null;
+    try {
+      return await backend.fetchTrackLyrics(trackIds: trackIds);
+    } catch (e) {
+      errorMessage = e.toString();
+      notifyListeners();
+      return null;
+    }
+  }
+
+  Future<LrcSidecarReportDto?> writeTrackLrcSidecars(
+    List<LrcSidecarWriteDto> items,
+  ) async {
+    if (items.isEmpty) return null;
+    errorMessage = null;
+    try {
+      final rep = await backend.writeTrackLrcSidecars(items: items);
+      if (rep.failedCount > BigInt.zero && rep.errors.isNotEmpty) {
+        errorMessage = rep.errors.first;
+      }
+      return rep;
     } catch (e) {
       errorMessage = e.toString();
       notifyListeners();

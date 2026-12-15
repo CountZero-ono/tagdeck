@@ -28,15 +28,22 @@ export 'package:tagdeck/src/rust/api/library.dart'
         FpcalcStatusDto,
         HygieneIssueKindDto,
         HygieneSummaryDto,
+        IngestDuplicateMatchDto,
+        IngestPrecheckReportDto,
         IngestReportDto,
         IntPatchDto,
         JournalBatchSummaryDto,
         LibraryStatusDto,
         LmsConfigDto,
         LmsServerStatusDto,
+        LrcSidecarReportDto,
+        LrcSidecarWriteDto,
+        LyricsLookupResultDto,
+        LyricsMatchStatusDto,
         M3u8ExportReportDto,
         PatchKindDto,
         PerTrackTagPatchDto,
+        PermanentDeleteReportDto,
         PlannedMoveDiffDto,
         PlannedTrackDiffDto,
         PlaylistDto,
@@ -133,10 +140,17 @@ abstract class TagDeckBackend {
     required int playlistId,
   });
 
+  Future<frb.IngestPrecheckReportDto> inspectIngestCandidates({
+    required List<String> sourcePaths,
+    String? ffmpegPath,
+  });
+
   Future<frb.IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
     String? ffmpegPath,
+    bool moveSources = false,
+    List<String> skipSourcePaths = const <String>[],
   });
 
   Future<frb.IngestReportDto> scanWatchFolder({
@@ -160,6 +174,17 @@ abstract class TagDeckBackend {
   });
 
   Future<int> emptyDuplicatesQuarantine();
+
+  Future<frb.PermanentDeleteReportDto>
+  permanentlyDeleteStagedOrQuarantinedTracks({required List<int> trackIds});
+
+  Future<List<frb.LyricsLookupResultDto>> fetchTrackLyrics({
+    required List<int> trackIds,
+  });
+
+  Future<frb.LrcSidecarReportDto> writeTrackLrcSidecars({
+    required List<frb.LrcSidecarWriteDto> items,
+  });
 
   Future<void> setKeepLibraryOrganized({required bool enabled});
 
@@ -375,15 +400,29 @@ class FrbTagDeckBackend implements TagDeckBackend {
       frb.deletePlaylist(playlistId: playlistId);
 
   @override
+  Future<frb.IngestPrecheckReportDto> inspectIngestCandidates({
+    required List<String> sourcePaths,
+    String? ffmpegPath,
+  }) =>
+      frb.inspectIngestCandidates(
+        sourcePaths: sourcePaths,
+        ffmpegPath: ffmpegPath,
+      );
+
+  @override
   Future<frb.IngestReportDto> ingestPathsToStaging({
     required List<String> sourcePaths,
     String? playlistName,
     String? ffmpegPath,
+    bool moveSources = false,
+    List<String> skipSourcePaths = const <String>[],
   }) =>
       frb.ingestPathsToStaging(
         sourcePaths: sourcePaths,
         playlistName: playlistName,
         ffmpegPath: ffmpegPath,
+        moveSources: moveSources,
+        skipSourcePaths: skipSourcePaths,
       );
 
   @override
@@ -429,6 +468,25 @@ class FrbTagDeckBackend implements TagDeckBackend {
   @override
   Future<int> emptyDuplicatesQuarantine() async =>
       (await frb.emptyDuplicatesQuarantine()).toInt();
+
+  @override
+  Future<frb.PermanentDeleteReportDto>
+  permanentlyDeleteStagedOrQuarantinedTracks({required List<int> trackIds}) =>
+      frb.permanentlyDeleteStagedOrQuarantinedTracks(
+        trackIds: Int64List.fromList(trackIds),
+      );
+
+  @override
+  Future<List<frb.LyricsLookupResultDto>> fetchTrackLyrics({
+    required List<int> trackIds,
+  }) =>
+      frb.fetchTrackLyrics(trackIds: Int64List.fromList(trackIds));
+
+  @override
+  Future<frb.LrcSidecarReportDto> writeTrackLrcSidecars({
+    required List<frb.LrcSidecarWriteDto> items,
+  }) =>
+      frb.writeTrackLrcSidecars(items: items);
 
   @override
   Future<void> setKeepLibraryOrganized({required bool enabled}) =>

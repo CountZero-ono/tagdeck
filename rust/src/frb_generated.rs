@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1489454006;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -67744226;
 
 // Section: executor
 
@@ -624,6 +624,39 @@ fn wire__crate__api__library__fetch_cover_art_candidates_impl(
         },
     )
 }
+fn wire__crate__api__library__fetch_track_lyrics_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "fetch_track_lyrics",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::fetch_track_lyrics(api_track_ids)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__spike__generate_dummy_tracks_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -807,6 +840,8 @@ fn wire__crate__api__library__ingest_paths_to_staging_impl(
             let api_source_paths = <Vec<String>>::sse_decode(&mut deserializer);
             let api_playlist_name = <Option<String>>::sse_decode(&mut deserializer);
             let api_ffmpeg_path = <Option<String>>::sse_decode(&mut deserializer);
+            let api_move_sources = <bool>::sse_decode(&mut deserializer);
+            let api_skip_source_paths = <Vec<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -814,6 +849,8 @@ fn wire__crate__api__library__ingest_paths_to_staging_impl(
                         api_source_paths,
                         api_playlist_name,
                         api_ffmpeg_path,
+                        api_move_sources,
+                        api_skip_source_paths,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -882,6 +919,43 @@ fn wire__crate__api__spike__inspect_dropped_path_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::spike::inspect_dropped_path(api_path))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__inspect_ingest_candidates_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "inspect_ingest_candidates",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_source_paths = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_ffmpeg_path = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::inspect_ingest_candidates(
+                        api_source_paths,
+                        api_ffmpeg_path,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1054,6 +1128,42 @@ fn wire__crate__api__library__open_library_impl(
                         api_db_path,
                         api_server_library_root,
                     )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__library__permanently_delete_staged_or_quarantined_tracks_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "permanently_delete_staged_or_quarantined_tracks",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_track_ids = <Vec<i64>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::library::permanently_delete_staged_or_quarantined_tracks(
+                            api_track_ids,
+                        )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -1770,6 +1880,40 @@ fn wire__crate__api__library__volumio_trigger_rescan_impl(
         },
     )
 }
+fn wire__crate__api__library__write_track_lrc_sidecars_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "write_track_lrc_sidecars",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_items =
+                <Vec<crate::api::library::LrcSidecarWriteDto>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::library::write_track_lrc_sidecars(api_items)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -2273,6 +2417,39 @@ impl SseDecode for i64 {
     }
 }
 
+impl SseDecode for crate::api::library::IngestDuplicateMatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_sourcePath = <String>::sse_decode(deserializer);
+        let mut var_displayLabel = <String>::sse_decode(deserializer);
+        let mut var_matchedLibraryRelPath = <String>::sse_decode(deserializer);
+        let mut var_matchReason = <String>::sse_decode(deserializer);
+        return crate::api::library::IngestDuplicateMatchDto {
+            source_path: var_sourcePath,
+            display_label: var_displayLabel,
+            matched_library_rel_path: var_matchedLibraryRelPath,
+            match_reason: var_matchReason,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::IngestPrecheckReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_totalCandidates = <u64>::sse_decode(deserializer);
+        let mut var_newCandidates = <u64>::sse_decode(deserializer);
+        let mut var_duplicateMatches =
+            <Vec<crate::api::library::IngestDuplicateMatchDto>>::sse_decode(deserializer);
+        let mut var_matchingFolders = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::library::IngestPrecheckReportDto {
+            total_candidates: var_totalCandidates,
+            new_candidates: var_newCandidates,
+            duplicate_matches: var_duplicateMatches,
+            matching_folders: var_matchingFolders,
+        };
+    }
+}
+
 impl SseDecode for crate::api::library::IngestReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2457,6 +2634,20 @@ impl SseDecode for Vec<crate::api::library::ExtraTagEntryDto> {
     }
 }
 
+impl SseDecode for Vec<crate::api::library::IngestDuplicateMatchDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::IngestDuplicateMatchDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::library::JournalBatchSummaryDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2464,6 +2655,34 @@ impl SseDecode for Vec<crate::api::library::JournalBatchSummaryDto> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::library::JournalBatchSummaryDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::LrcSidecarWriteDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::LrcSidecarWriteDto>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::library::LyricsLookupResultDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::library::LyricsLookupResultDto>::sse_decode(
                 deserializer,
             ));
         }
@@ -2619,6 +2838,73 @@ impl SseDecode for crate::api::library::LmsServerStatusDto {
     }
 }
 
+impl SseDecode for crate::api::library::LrcSidecarReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_writtenCount = <u64>::sse_decode(deserializer);
+        let mut var_failedCount = <u64>::sse_decode(deserializer);
+        let mut var_errors = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::library::LrcSidecarReportDto {
+            written_count: var_writtenCount,
+            failed_count: var_failedCount,
+            errors: var_errors,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::LrcSidecarWriteDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_trackId = <i64>::sse_decode(deserializer);
+        let mut var_syncedLyrics = <String>::sse_decode(deserializer);
+        return crate::api::library::LrcSidecarWriteDto {
+            track_id: var_trackId,
+            synced_lyrics: var_syncedLyrics,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::LyricsLookupResultDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_trackId = <i64>::sse_decode(deserializer);
+        let mut var_status = <crate::api::library::LyricsMatchStatusDto>::sse_decode(deserializer);
+        let mut var_syncedLyrics = <Option<String>>::sse_decode(deserializer);
+        let mut var_plainLyrics = <Option<String>>::sse_decode(deserializer);
+        let mut var_matchedArtist = <Option<String>>::sse_decode(deserializer);
+        let mut var_matchedTitle = <Option<String>>::sse_decode(deserializer);
+        let mut var_matchedAlbum = <Option<String>>::sse_decode(deserializer);
+        let mut var_existingLyricsPresent = <bool>::sse_decode(deserializer);
+        let mut var_errorMessage = <Option<String>>::sse_decode(deserializer);
+        return crate::api::library::LyricsLookupResultDto {
+            track_id: var_trackId,
+            status: var_status,
+            synced_lyrics: var_syncedLyrics,
+            plain_lyrics: var_plainLyrics,
+            matched_artist: var_matchedArtist,
+            matched_title: var_matchedTitle,
+            matched_album: var_matchedAlbum,
+            existing_lyrics_present: var_existingLyricsPresent,
+            error_message: var_errorMessage,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::LyricsMatchStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::library::LyricsMatchStatusDto::Synced,
+            1 => crate::api::library::LyricsMatchStatusDto::Plain,
+            2 => crate::api::library::LyricsMatchStatusDto::Instrumental,
+            3 => crate::api::library::LyricsMatchStatusDto::NotFound,
+            4 => crate::api::library::LyricsMatchStatusDto::Error,
+            _ => unreachable!("Invalid variant for LyricsMatchStatusDto: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::library::M3u8ExportReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2684,6 +2970,19 @@ impl SseDecode for Option<i64> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<i64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::library::StringPatchDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::library::StringPatchDto>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -2771,6 +3070,20 @@ impl SseDecode for crate::api::library::PerTrackTagPatchDto {
             track_id: var_trackId,
             patch: var_patch,
             extra_set: var_extraSet,
+        };
+    }
+}
+
+impl SseDecode for crate::api::library::PermanentDeleteReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_deletedCount = <u64>::sse_decode(deserializer);
+        let mut var_missingOnDisk = <u64>::sse_decode(deserializer);
+        let mut var_prunedPlaylists = <u64>::sse_decode(deserializer);
+        return crate::api::library::PermanentDeleteReportDto {
+            deleted_count: var_deletedCount,
+            missing_on_disk: var_missingOnDisk,
+            pruned_playlists: var_prunedPlaylists,
         };
     }
 }
@@ -2965,6 +3278,8 @@ impl SseDecode for crate::api::library::TagPatchDto {
         let mut var_catalogNumber = <crate::api::library::StringPatchDto>::sse_decode(deserializer);
         let mut var_comment = <crate::api::library::StringPatchDto>::sse_decode(deserializer);
         let mut var_compilation = <crate::api::library::BoolPatchDto>::sse_decode(deserializer);
+        let mut var_lyrics =
+            <Option<crate::api::library::StringPatchDto>>::sse_decode(deserializer);
         return crate::api::library::TagPatchDto {
             title: var_title,
             artist: var_artist,
@@ -2989,6 +3304,7 @@ impl SseDecode for crate::api::library::TagPatchDto {
             catalog_number: var_catalogNumber,
             comment: var_comment,
             compilation: var_compilation,
+            lyrics: var_lyrics,
         };
     }
 }
@@ -3312,101 +3628,120 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        17 => {
+        17 => wire__crate__api__library__fetch_track_lyrics_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
             wire__crate__api__spike__generate_dummy_tracks_impl(port, ptr, rust_vec_len, data_len)
         }
-        18 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__library__ingest_paths_to_staging_impl(
+        19 => wire__crate__api__library__get_library_status_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__library__get_tracks_by_ids_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__library__ingest_paths_to_staging_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
-        25 => {
+        24 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__spike__inspect_dropped_path_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__library__inspect_ingest_candidates_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        27 => {
             wire__crate__api__library__list_journal_batches_impl(port, ptr, rust_vec_len, data_len)
         }
-        26 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__library__preview_auto_file_batch_impl(
+        28 => wire__crate__api__library__list_playlists_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__library__lms_ping_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__library__lms_trigger_rescan_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__library__open_library_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__library__permanently_delete_staged_or_quarantined_tracks_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        32 => {
+        34 => wire__crate__api__library__preview_auto_file_batch_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        35 => {
             wire__crate__api__library__preview_box_set_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        33 => wire__crate__api__library__preview_cloud_merge_batch_impl(
+        36 => wire__crate__api__library__preview_cloud_merge_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => wire__crate__api__library__preview_quarantine_duplicates_batch_impl(
+        37 => wire__crate__api__library__preview_quarantine_duplicates_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__library__preview_restore_duplicates_batch_impl(
+        38 => wire__crate__api__library__preview_restore_duplicates_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
+        39 => wire__crate__api__library__preview_tag_batch_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__library__preview_trim_whitespace_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        38 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
-        39 => {
+        41 => wire__crate__api__library__query_browser_pane_impl(port, ptr, rust_vec_len, data_len),
+        42 => {
             wire__crate__api__library__query_hygiene_summary_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
-        41 => {
+        43 => wire__crate__api__library__query_tracks_page_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__library__read_track_cover_art_impl(port, ptr, rust_vec_len, data_len)
         }
-        42 => wire__crate__api__library__rollback_journal_batch_impl(
+        45 => wire__crate__api__library__rollback_journal_batch_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__library__scan_library_incremental_impl(
+        46 => wire__crate__api__library__scan_library_incremental_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__library__scan_progress_dto_default_impl(
+        47 => wire__crate__api__library__scan_progress_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__library__set_keep_library_organized_impl(
+        48 => wire__crate__api__library__scan_watch_folder_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__library__set_keep_library_organized_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__library__set_server_library_root_impl(
+        50 => wire__crate__api__library__set_server_library_root_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__library__volumio_ping_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__library__volumio_trigger_rescan_impl(
+        51 => wire__crate__api__library__volumio_ping_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__library__volumio_trigger_rescan_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        53 => wire__crate__api__library__write_track_lrc_sidecars_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3424,9 +3759,9 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        19 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__library__get_scan_progress_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__spike__ping_rust_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4026,6 +4361,52 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::HygieneSummaryDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::IngestDuplicateMatchDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.source_path.into_into_dart().into_dart(),
+            self.display_label.into_into_dart().into_dart(),
+            self.matched_library_rel_path.into_into_dart().into_dart(),
+            self.match_reason.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::IngestDuplicateMatchDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::IngestDuplicateMatchDto>
+    for crate::api::library::IngestDuplicateMatchDto
+{
+    fn into_into_dart(self) -> crate::api::library::IngestDuplicateMatchDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::IngestPrecheckReportDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.total_candidates.into_into_dart().into_dart(),
+            self.new_candidates.into_into_dart().into_dart(),
+            self.duplicate_matches.into_into_dart().into_dart(),
+            self.matching_folders.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::IngestPrecheckReportDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::IngestPrecheckReportDto>
+    for crate::api::library::IngestPrecheckReportDto
+{
+    fn into_into_dart(self) -> crate::api::library::IngestPrecheckReportDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::library::IngestReportDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4171,6 +4552,101 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::LmsServerStatusDto>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::LrcSidecarReportDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.written_count.into_into_dart().into_dart(),
+            self.failed_count.into_into_dart().into_dart(),
+            self.errors.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::LrcSidecarReportDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::LrcSidecarReportDto>
+    for crate::api::library::LrcSidecarReportDto
+{
+    fn into_into_dart(self) -> crate::api::library::LrcSidecarReportDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::LrcSidecarWriteDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.track_id.into_into_dart().into_dart(),
+            self.synced_lyrics.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::LrcSidecarWriteDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::LrcSidecarWriteDto>
+    for crate::api::library::LrcSidecarWriteDto
+{
+    fn into_into_dart(self) -> crate::api::library::LrcSidecarWriteDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::LyricsLookupResultDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.track_id.into_into_dart().into_dart(),
+            self.status.into_into_dart().into_dart(),
+            self.synced_lyrics.into_into_dart().into_dart(),
+            self.plain_lyrics.into_into_dart().into_dart(),
+            self.matched_artist.into_into_dart().into_dart(),
+            self.matched_title.into_into_dart().into_dart(),
+            self.matched_album.into_into_dart().into_dart(),
+            self.existing_lyrics_present.into_into_dart().into_dart(),
+            self.error_message.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::LyricsLookupResultDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::LyricsLookupResultDto>
+    for crate::api::library::LyricsLookupResultDto
+{
+    fn into_into_dart(self) -> crate::api::library::LyricsLookupResultDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::LyricsMatchStatusDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Synced => 0.into_dart(),
+            Self::Plain => 1.into_dart(),
+            Self::Instrumental => 2.into_dart(),
+            Self::NotFound => 3.into_dart(),
+            Self::Error => 4.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::LyricsMatchStatusDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::LyricsMatchStatusDto>
+    for crate::api::library::LyricsMatchStatusDto
+{
+    fn into_into_dart(self) -> crate::api::library::LyricsMatchStatusDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::library::M3u8ExportReportDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -4233,6 +4709,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::library::PerTrackTagPatchDto>
     for crate::api::library::PerTrackTagPatchDto
 {
     fn into_into_dart(self) -> crate::api::library::PerTrackTagPatchDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::library::PermanentDeleteReportDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.deleted_count.into_into_dart().into_dart(),
+            self.missing_on_disk.into_into_dart().into_dart(),
+            self.pruned_playlists.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::library::PermanentDeleteReportDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::library::PermanentDeleteReportDto>
+    for crate::api::library::PermanentDeleteReportDto
+{
+    fn into_into_dart(self) -> crate::api::library::PermanentDeleteReportDto {
         self
     }
 }
@@ -4477,6 +4975,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::library::TagPatchDto {
             self.catalog_number.into_into_dart().into_dart(),
             self.comment.into_into_dart().into_dart(),
             self.compilation.into_into_dart().into_dart(),
+            self.lyrics.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5117,6 +5616,29 @@ impl SseEncode for i64 {
     }
 }
 
+impl SseEncode for crate::api::library::IngestDuplicateMatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.source_path, serializer);
+        <String>::sse_encode(self.display_label, serializer);
+        <String>::sse_encode(self.matched_library_rel_path, serializer);
+        <String>::sse_encode(self.match_reason, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::IngestPrecheckReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.total_candidates, serializer);
+        <u64>::sse_encode(self.new_candidates, serializer);
+        <Vec<crate::api::library::IngestDuplicateMatchDto>>::sse_encode(
+            self.duplicate_matches,
+            serializer,
+        );
+        <Vec<String>>::sse_encode(self.matching_folders, serializer);
+    }
+}
+
 impl SseEncode for crate::api::library::IngestReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5242,12 +5764,42 @@ impl SseEncode for Vec<crate::api::library::ExtraTagEntryDto> {
     }
 }
 
+impl SseEncode for Vec<crate::api::library::IngestDuplicateMatchDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::IngestDuplicateMatchDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::library::JournalBatchSummaryDto> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::library::JournalBatchSummaryDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::LrcSidecarWriteDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::LrcSidecarWriteDto>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::library::LyricsLookupResultDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::library::LyricsLookupResultDto>::sse_encode(item, serializer);
         }
     }
 }
@@ -5362,6 +5914,57 @@ impl SseEncode for crate::api::library::LmsServerStatusDto {
     }
 }
 
+impl SseEncode for crate::api::library::LrcSidecarReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.written_count, serializer);
+        <u64>::sse_encode(self.failed_count, serializer);
+        <Vec<String>>::sse_encode(self.errors, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::LrcSidecarWriteDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.track_id, serializer);
+        <String>::sse_encode(self.synced_lyrics, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::LyricsLookupResultDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(self.track_id, serializer);
+        <crate::api::library::LyricsMatchStatusDto>::sse_encode(self.status, serializer);
+        <Option<String>>::sse_encode(self.synced_lyrics, serializer);
+        <Option<String>>::sse_encode(self.plain_lyrics, serializer);
+        <Option<String>>::sse_encode(self.matched_artist, serializer);
+        <Option<String>>::sse_encode(self.matched_title, serializer);
+        <Option<String>>::sse_encode(self.matched_album, serializer);
+        <bool>::sse_encode(self.existing_lyrics_present, serializer);
+        <Option<String>>::sse_encode(self.error_message, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::LyricsMatchStatusDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::library::LyricsMatchStatusDto::Synced => 0,
+                crate::api::library::LyricsMatchStatusDto::Plain => 1,
+                crate::api::library::LyricsMatchStatusDto::Instrumental => 2,
+                crate::api::library::LyricsMatchStatusDto::NotFound => 3,
+                crate::api::library::LyricsMatchStatusDto::Error => 4,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::library::M3u8ExportReportDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -5417,6 +6020,16 @@ impl SseEncode for Option<i64> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <i64>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::library::StringPatchDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::library::StringPatchDto>::sse_encode(value, serializer);
         }
     }
 }
@@ -5494,6 +6107,15 @@ impl SseEncode for crate::api::library::PerTrackTagPatchDto {
         <i64>::sse_encode(self.track_id, serializer);
         <crate::api::library::TagPatchDto>::sse_encode(self.patch, serializer);
         <Vec<crate::api::library::ExtraTagEntryDto>>::sse_encode(self.extra_set, serializer);
+    }
+}
+
+impl SseEncode for crate::api::library::PermanentDeleteReportDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u64>::sse_encode(self.deleted_count, serializer);
+        <u64>::sse_encode(self.missing_on_disk, serializer);
+        <u64>::sse_encode(self.pruned_playlists, serializer);
     }
 }
 
@@ -5631,6 +6253,7 @@ impl SseEncode for crate::api::library::TagPatchDto {
         <crate::api::library::StringPatchDto>::sse_encode(self.catalog_number, serializer);
         <crate::api::library::StringPatchDto>::sse_encode(self.comment, serializer);
         <crate::api::library::BoolPatchDto>::sse_encode(self.compilation, serializer);
+        <Option<crate::api::library::StringPatchDto>>::sse_encode(self.lyrics, serializer);
     }
 }
 

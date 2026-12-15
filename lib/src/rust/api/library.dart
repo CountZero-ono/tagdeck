@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `with_session`
+// These functions are ignored because they are not marked as `pub`: `build_library_status`, `cache_and_build_preview`, `compute_metadata_diff`, `push_diff`, `scan_progress_mutex`, `session_mutex`, `summarize_lyrics_opt`, `with_session`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `AppSession`, `ScanActiveGuard`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`, `try_from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`, `try_from`, `try_from`, `try_from`, `try_from`, `try_from`
 
 Future<void> setKeepLibraryOrganized({required bool enabled}) => RustLib
     .instance
@@ -86,14 +86,26 @@ Future<BatchPlanPreviewDto> previewTrimWhitespaceBatch({
   description: description,
 );
 
+Future<IngestPrecheckReportDto> inspectIngestCandidates({
+  required List<String> sourcePaths,
+  String? ffmpegPath,
+}) => RustLib.instance.api.crateApiLibraryInspectIngestCandidates(
+  sourcePaths: sourcePaths,
+  ffmpegPath: ffmpegPath,
+);
+
 Future<IngestReportDto> ingestPathsToStaging({
   required List<String> sourcePaths,
   String? playlistName,
   String? ffmpegPath,
+  required bool moveSources,
+  required List<String> skipSourcePaths,
 }) => RustLib.instance.api.crateApiLibraryIngestPathsToStaging(
   sourcePaths: sourcePaths,
   playlistName: playlistName,
   ffmpegPath: ffmpegPath,
+  moveSources: moveSources,
+  skipSourcePaths: skipSourcePaths,
 );
 
 Future<IngestReportDto> scanWatchFolder({
@@ -130,6 +142,21 @@ Future<BatchPlanPreviewDto> previewRestoreDuplicatesBatch({
 
 Future<BigInt> emptyDuplicatesQuarantine() =>
     RustLib.instance.api.crateApiLibraryEmptyDuplicatesQuarantine();
+
+Future<PermanentDeleteReportDto> permanentlyDeleteStagedOrQuarantinedTracks({
+  required Int64List trackIds,
+}) => RustLib.instance.api
+    .crateApiLibraryPermanentlyDeleteStagedOrQuarantinedTracks(
+      trackIds: trackIds,
+    );
+
+Future<List<LyricsLookupResultDto>> fetchTrackLyrics({
+  required Int64List trackIds,
+}) => RustLib.instance.api.crateApiLibraryFetchTrackLyrics(trackIds: trackIds);
+
+Future<LrcSidecarReportDto> writeTrackLrcSidecars({
+  required List<LrcSidecarWriteDto> items,
+}) => RustLib.instance.api.crateApiLibraryWriteTrackLrcSidecars(items: items);
 
 Future<BatchPlanPreviewDto> previewBoxSetBatch({
   required BoxSetBatchRequestDto request,
@@ -1071,6 +1098,68 @@ class HygieneSummaryDto {
           missingYear == other.missingYear;
 }
 
+class IngestDuplicateMatchDto {
+  final String sourcePath;
+  final String displayLabel;
+  final String matchedLibraryRelPath;
+  final String matchReason;
+
+  const IngestDuplicateMatchDto({
+    required this.sourcePath,
+    required this.displayLabel,
+    required this.matchedLibraryRelPath,
+    required this.matchReason,
+  });
+
+  @override
+  int get hashCode =>
+      sourcePath.hashCode ^
+      displayLabel.hashCode ^
+      matchedLibraryRelPath.hashCode ^
+      matchReason.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IngestDuplicateMatchDto &&
+          runtimeType == other.runtimeType &&
+          sourcePath == other.sourcePath &&
+          displayLabel == other.displayLabel &&
+          matchedLibraryRelPath == other.matchedLibraryRelPath &&
+          matchReason == other.matchReason;
+}
+
+class IngestPrecheckReportDto {
+  final BigInt totalCandidates;
+  final BigInt newCandidates;
+  final List<IngestDuplicateMatchDto> duplicateMatches;
+  final List<String> matchingFolders;
+
+  const IngestPrecheckReportDto({
+    required this.totalCandidates,
+    required this.newCandidates,
+    required this.duplicateMatches,
+    required this.matchingFolders,
+  });
+
+  @override
+  int get hashCode =>
+      totalCandidates.hashCode ^
+      newCandidates.hashCode ^
+      duplicateMatches.hashCode ^
+      matchingFolders.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is IngestPrecheckReportDto &&
+          runtimeType == other.runtimeType &&
+          totalCandidates == other.totalCandidates &&
+          newCandidates == other.newCandidates &&
+          duplicateMatches == other.duplicateMatches &&
+          matchingFolders == other.matchingFolders;
+}
+
 class IngestReportDto {
   final PlatformInt64? playlistId;
   final String? playlistName;
@@ -1265,6 +1354,102 @@ class LmsServerStatusDto {
           rescanning == other.rescanning;
 }
 
+class LrcSidecarReportDto {
+  final BigInt writtenCount;
+  final BigInt failedCount;
+  final List<String> errors;
+
+  const LrcSidecarReportDto({
+    required this.writtenCount,
+    required this.failedCount,
+    required this.errors,
+  });
+
+  @override
+  int get hashCode =>
+      writtenCount.hashCode ^ failedCount.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LrcSidecarReportDto &&
+          runtimeType == other.runtimeType &&
+          writtenCount == other.writtenCount &&
+          failedCount == other.failedCount &&
+          errors == other.errors;
+}
+
+class LrcSidecarWriteDto {
+  final PlatformInt64 trackId;
+  final String syncedLyrics;
+
+  const LrcSidecarWriteDto({required this.trackId, required this.syncedLyrics});
+
+  @override
+  int get hashCode => trackId.hashCode ^ syncedLyrics.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LrcSidecarWriteDto &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          syncedLyrics == other.syncedLyrics;
+}
+
+class LyricsLookupResultDto {
+  final PlatformInt64 trackId;
+  final LyricsMatchStatusDto status;
+  final String? syncedLyrics;
+  final String? plainLyrics;
+  final String? matchedArtist;
+  final String? matchedTitle;
+  final String? matchedAlbum;
+  final bool existingLyricsPresent;
+  final String? errorMessage;
+
+  const LyricsLookupResultDto({
+    required this.trackId,
+    required this.status,
+    this.syncedLyrics,
+    this.plainLyrics,
+    this.matchedArtist,
+    this.matchedTitle,
+    this.matchedAlbum,
+    required this.existingLyricsPresent,
+    this.errorMessage,
+  });
+
+  @override
+  int get hashCode =>
+      trackId.hashCode ^
+      status.hashCode ^
+      syncedLyrics.hashCode ^
+      plainLyrics.hashCode ^
+      matchedArtist.hashCode ^
+      matchedTitle.hashCode ^
+      matchedAlbum.hashCode ^
+      existingLyricsPresent.hashCode ^
+      errorMessage.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LyricsLookupResultDto &&
+          runtimeType == other.runtimeType &&
+          trackId == other.trackId &&
+          status == other.status &&
+          syncedLyrics == other.syncedLyrics &&
+          plainLyrics == other.plainLyrics &&
+          matchedArtist == other.matchedArtist &&
+          matchedTitle == other.matchedTitle &&
+          matchedAlbum == other.matchedAlbum &&
+          existingLyricsPresent == other.existingLyricsPresent &&
+          errorMessage == other.errorMessage;
+}
+
+enum LyricsMatchStatusDto { synced, plain, instrumental, notFound, error }
+
 class M3u8ExportReportDto {
   final String outputPath;
   final BigInt trackCount;
@@ -1314,6 +1499,31 @@ class PerTrackTagPatchDto {
           trackId == other.trackId &&
           patch == other.patch &&
           extraSet == other.extraSet;
+}
+
+class PermanentDeleteReportDto {
+  final BigInt deletedCount;
+  final BigInt missingOnDisk;
+  final BigInt prunedPlaylists;
+
+  const PermanentDeleteReportDto({
+    required this.deletedCount,
+    required this.missingOnDisk,
+    required this.prunedPlaylists,
+  });
+
+  @override
+  int get hashCode =>
+      deletedCount.hashCode ^ missingOnDisk.hashCode ^ prunedPlaylists.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PermanentDeleteReportDto &&
+          runtimeType == other.runtimeType &&
+          deletedCount == other.deletedCount &&
+          missingOnDisk == other.missingOnDisk &&
+          prunedPlaylists == other.prunedPlaylists;
 }
 
 class PlannedMoveDiffDto {
@@ -1572,6 +1782,7 @@ class TagPatchDto {
   final StringPatchDto catalogNumber;
   final StringPatchDto comment;
   final BoolPatchDto compilation;
+  final StringPatchDto? lyrics;
 
   const TagPatchDto({
     required this.title,
@@ -1597,6 +1808,7 @@ class TagPatchDto {
     required this.catalogNumber,
     required this.comment,
     required this.compilation,
+    this.lyrics,
   });
 
   @override
@@ -1623,7 +1835,8 @@ class TagPatchDto {
       label.hashCode ^
       catalogNumber.hashCode ^
       comment.hashCode ^
-      compilation.hashCode;
+      compilation.hashCode ^
+      lyrics.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1652,7 +1865,8 @@ class TagPatchDto {
           label == other.label &&
           catalogNumber == other.catalogNumber &&
           comment == other.comment &&
-          compilation == other.compilation;
+          compilation == other.compilation &&
+          lyrics == other.lyrics;
 }
 
 class TrackCoverArtDto {

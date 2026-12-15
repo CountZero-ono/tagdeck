@@ -40,6 +40,7 @@ class UiPrefs {
     this.fpcalcPath,
     this.ffmpegPath,
     this.keepLibraryOrganized = false,
+    this.importMoveFiles = false,
     this.defaultCoverArtMode = CoverArtModeDto.sidecarFrontFile,
   }) : browserDimensions =
            browserDimensions ??
@@ -85,6 +86,7 @@ class UiPrefs {
   final String? fpcalcPath;
   final String? ffmpegPath;
   final bool keepLibraryOrganized;
+  final bool importMoveFiles;
   final CoverArtModeDto defaultCoverArtMode;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -114,6 +116,7 @@ class UiPrefs {
     'fpcalcPath': fpcalcPath,
     'ffmpegPath': ffmpegPath,
     'keepLibraryOrganized': keepLibraryOrganized,
+    'importMoveFiles': importMoveFiles,
     'defaultCoverArtMode': defaultCoverArtMode.name,
   };
 
@@ -219,6 +222,7 @@ class UiPrefs {
       fpcalcPath: optStr('fpcalcPath'),
       ffmpegPath: optStr('ffmpegPath'),
       keepLibraryOrganized: boolOr('keepLibraryOrganized', false),
+      importMoveFiles: boolOr('importMoveFiles', false),
       defaultCoverArtMode: defaultCoverArtMode,
     );
   }

@@ -217,6 +217,8 @@ class _Phase4FakeBackend implements TagDeckBackend {
     required List<String> sourcePaths,
     String? playlistName,
     String? ffmpegPath,
+    bool moveSources = false,
+    List<String> skipSourcePaths = const <String>[],
   }) =>
       throw UnimplementedError();
 
@@ -250,6 +252,44 @@ class _Phase4FakeBackend implements TagDeckBackend {
 
   @override
   Future<int> emptyDuplicatesQuarantine() async => 0;
+
+  @override
+  Future<PermanentDeleteReportDto> permanentlyDeleteStagedOrQuarantinedTracks({
+    required List<int> trackIds,
+  }) async =>
+      PermanentDeleteReportDto(
+        deletedCount: BigInt.from(trackIds.length),
+        missingOnDisk: BigInt.zero,
+        prunedPlaylists: BigInt.zero,
+      );
+
+  @override
+  Future<IngestPrecheckReportDto> inspectIngestCandidates({
+    required List<String> sourcePaths,
+    String? ffmpegPath,
+  }) async =>
+      IngestPrecheckReportDto(
+        totalCandidates: BigInt.zero,
+        newCandidates: BigInt.zero,
+        duplicateMatches: const <IngestDuplicateMatchDto>[],
+        matchingFolders: const <String>[],
+      );
+
+  @override
+  Future<List<LyricsLookupResultDto>> fetchTrackLyrics({
+    required List<int> trackIds,
+  }) async =>
+      const <LyricsLookupResultDto>[];
+
+  @override
+  Future<LrcSidecarReportDto> writeTrackLrcSidecars({
+    required List<LrcSidecarWriteDto> items,
+  }) async =>
+      LrcSidecarReportDto(
+        writtenCount: BigInt.zero,
+        failedCount: BigInt.zero,
+        errors: const <String>[],
+      );
 
   @override
   Future<void> setKeepLibraryOrganized({required bool enabled}) async {}

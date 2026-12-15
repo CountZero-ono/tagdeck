@@ -96,7 +96,6 @@ pub fn reject_overlapping_root(source: &Path, library_root: &Path) -> Result<()>
 
 fn norm_key(s: Option<&str>) -> String {
     s.unwrap_or("")
-        .trim()
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
@@ -978,7 +977,7 @@ fn prune_empty_source_dirs(source_paths: &[PathBuf]) {
         }
     }
     // Deepest-first so child directories are removed before their parents.
-    dirs.sort_by(|a, b| b.components().count().cmp(&a.components().count()));
+    dirs.sort_by_key(|a| std::cmp::Reverse(a.components().count()));
     for dir in dirs {
         let _ = fs::remove_dir(&dir);
     }
