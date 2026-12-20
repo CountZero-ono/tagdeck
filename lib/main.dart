@@ -222,7 +222,10 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
     if (targetTracks.isEmpty || !mounted) return;
     final req = await showDialog<BoxSetBatchRequestDto>(
       context: context,
-      builder: (_) => BoxSetWizardDialog(tracks: targetTracks),
+      builder: (_) => BoxSetWizardDialog(
+        tracks: targetTracks,
+        libraryController: c,
+      ),
     );
     if (req != null) {
       await _runPreviewAndCommit(() => c.previewBoxSet(req));

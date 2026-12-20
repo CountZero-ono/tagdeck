@@ -1,7 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/inspector_model.dart';
 import 'package:tagdeck/state/library_controller.dart';
+import 'package:tagdeck/state/tagdeck_backend.dart';
 import 'package:tagdeck/theme/tagdeck_theme.dart';
+import 'package:tagdeck/widgets/tag_autocomplete_field.dart';
+
+BrowserDimensionDto? _autocompleteDimensionFor(TagFieldKey key) => switch (key) {
+      TagFieldKey.artist => BrowserDimensionDto.artist,
+      TagFieldKey.albumArtist => BrowserDimensionDto.albumArtist,
+      TagFieldKey.album => BrowserDimensionDto.album,
+      TagFieldKey.composer => BrowserDimensionDto.composer,
+      TagFieldKey.conductor => BrowserDimensionDto.conductor,
+      TagFieldKey.orchestra => BrowserDimensionDto.orchestra,
+      TagFieldKey.performer => BrowserDimensionDto.performer,
+      TagFieldKey.work => BrowserDimensionDto.work,
+      TagFieldKey.genre => BrowserDimensionDto.genre,
+      TagFieldKey.grouping => BrowserDimensionDto.grouping,
+      TagFieldKey.label => BrowserDimensionDto.label,
+      TagFieldKey.catalogNumber => BrowserDimensionDto.catalogNumber,
+      TagFieldKey.discSubtitle => BrowserDimensionDto.discSubtitle,
+      _ => null,
+    };
 
 class TagInspector extends StatefulWidget {
   const TagInspector({
@@ -505,12 +524,9 @@ class _TagInspectorState extends State<TagInspector> {
             ],
           ),
           const SizedBox(height: 3),
-          TextField(
-            key: ValueKey('inspector-${key.name}'),
-            controller: _controllers[key],
-            maxLines: maxLines,
-            style: TextStyle(fontSize: 12, color: p.textPrimary),
-            decoration: InputDecoration(
+          () {
+            final acDim = _autocompleteDimensionFor(key);
+            final inputDecoration = InputDecoration(
               hintText: hintText,
               hintStyle: TextStyle(
                 fontSize: 12,
@@ -542,13 +558,36 @@ class _TagInspectorState extends State<TagInspector> {
                 borderRadius: BorderRadius.circular(5),
                 borderSide: BorderSide(color: p.danger),
               ),
-            ),
-            onChanged: (value) {
+            );
+            void handleChanged(String value) {
               setState(() {
                 draft.setField(key, value);
               });
-            },
-          ),
+            }
+
+            if (acDim != null && maxLines == 1) {
+              return TagAutocompleteField(
+                fieldKey: ValueKey('inspector-${key.name}'),
+                controller: _controllers[key]!,
+                style: TextStyle(fontSize: 12, color: p.textPrimary),
+                decoration: inputDecoration,
+                multiValueSemicolon: key == TagFieldKey.artist,
+                suggestionsProvider: () =>
+                    widget.controller.cachedAutocompleteSuggestions(acDim),
+                onFocusPrefetch: () =>
+                    widget.controller.prefetchAutocomplete(acDim),
+                onChanged: handleChanged,
+              );
+            }
+            return TextField(
+              key: ValueKey('inspector-${key.name}'),
+              controller: _controllers[key],
+              maxLines: maxLines,
+              style: TextStyle(fontSize: 12, color: p.textPrimary),
+              decoration: inputDecoration,
+              onChanged: handleChanged,
+            );
+          }(),
         ],
       ),
     );

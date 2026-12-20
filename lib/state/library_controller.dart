@@ -204,6 +204,53 @@ class LibraryController extends ChangeNotifier {
   List<Set<String>> paneSelections = <Set<String>>[];
   List<List<BrowserBucketDto>> paneBuckets = <List<BrowserBucketDto>>[];
 
+  // Swinsian/iTunes-style autocomplete cache per dimension
+  final Map<BrowserDimensionDto, List<String>> _autocompleteCache =
+      <BrowserDimensionDto, List<String>>{};
+  final Set<BrowserDimensionDto> _autocompleteInFlight =
+      <BrowserDimensionDto>{};
+
+  void clearAutocompleteCache() {
+    _autocompleteCache.clear();
+    _autocompleteInFlight.clear();
+  }
+
+  List<String> cachedAutocompleteSuggestions(BrowserDimensionDto dim) {
+    return _autocompleteCache[dim] ?? const <String>[];
+  }
+
+  Future<List<String>> prefetchAutocomplete(BrowserDimensionDto dim) async {
+    final existing = _autocompleteCache[dim];
+    if (existing != null) return existing;
+    if (status == null || _autocompleteInFlight.contains(dim)) {
+      return const <String>[];
+    }
+    _autocompleteInFlight.add(dim);
+    try {
+      final buckets = await backend.queryBrowserPane(
+        target: dim,
+        upstreamFilters: const <BrowserFilterDto>[],
+        includeStaging: true,
+      );
+      final seen = <String>{};
+      final values = <String>[];
+      for (final b in buckets) {
+        final v = b.value.trim();
+        if (v.isEmpty || v == '\x01COMPILATIONS') continue;
+        if (seen.add(v)) {
+          values.add(v);
+        }
+      }
+      _autocompleteCache[dim] = values;
+      notifyListeners();
+      return values;
+    } catch (_) {
+      return const <String>[];
+    } finally {
+      _autocompleteInFlight.remove(dim);
+    }
+  }
+
   // Inspector & Journal state
   bool showInspector = true;
   String? lastCommittedBatchId;
@@ -381,6 +428,7 @@ class LibraryController extends ChangeNotifier {
         dbPath: dbPath,
         serverLibraryRoot: effectiveServerRoot,
       );
+      clearAutocompleteCache();
       lastLibraryRoot = localLibraryRoot;
       if (serverLibraryRoot != null) {
         this.serverLibraryRoot = serverLibraryRoot;
@@ -419,6 +467,7 @@ class LibraryController extends ChangeNotifier {
         dbPath: dbPath,
         serverLibraryRoot: effectiveServerRoot,
       );
+      clearAutocompleteCache();
       lastLibraryRoot = localLibraryRoot;
       if (serverLibraryRoot != null) {
         this.serverLibraryRoot = serverLibraryRoot;
@@ -474,6 +523,7 @@ class LibraryController extends ChangeNotifier {
 
     try {
       final report = await backend.scanLibraryIncremental(includeStaging: true);
+      clearAutocompleteCache();
       lastScanReport = report;
       status = await backend.getLibraryStatus();
       hygieneSummary = await backend.queryHygieneSummary(includeStaging: true);
@@ -1298,6 +1348,7 @@ class LibraryController extends ChangeNotifier {
     errorMessage = null;
     try {
       final report = await backend.commitTagBatch(planId: planId);
+      clearAutocompleteCache();
       lastCommittedBatchId = report.batchId;
       status = await backend.getLibraryStatus();
       playlists = await backend.listPlaylists();
@@ -1338,6 +1389,7 @@ class LibraryController extends ChangeNotifier {
     errorMessage = null;
     try {
       final report = await backend.rollbackJournalBatch(batchId: batchId);
+      clearAutocompleteCache();
       if (lastCommittedBatchId == batchId) {
         lastCommittedBatchId = null;
       }

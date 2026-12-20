@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/box_set_model.dart';
+import 'package:tagdeck/state/library_controller.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
 import 'package:tagdeck/theme/tagdeck_theme.dart';
+import 'package:tagdeck/widgets/tag_autocomplete_field.dart';
 
 class BoxSetWizardDialog extends StatefulWidget {
   const BoxSetWizardDialog({
     super.key,
     required this.tracks,
+    this.libraryController,
   });
 
   final List<TrackRowDto> tracks;
+  final LibraryController? libraryController;
 
   @override
   State<BoxSetWizardDialog> createState() => _BoxSetWizardDialogState();
@@ -179,6 +183,8 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Box Title (ALBUM) *',
                             hint: 'e.g. Karajan: Complete DG Recordings',
                             controller: _boxTitleCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension: BrowserDimensionDto.album,
                             onChanged: (_) => setState(() {}),
                           ),
                         ),
@@ -188,6 +194,8 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Grouping',
                             hint: 'Keep existing',
                             controller: _groupingCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension: BrowserDimensionDto.grouping,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -211,6 +219,9 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Album Artist',
                             hint: 'Keep existing',
                             controller: _albumArtistCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension:
+                                BrowserDimensionDto.albumArtist,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -219,6 +230,8 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Composer',
                             hint: 'Keep existing',
                             controller: _composerCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension: BrowserDimensionDto.composer,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -227,6 +240,9 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Conductor',
                             hint: 'Keep existing',
                             controller: _conductorCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension:
+                                BrowserDimensionDto.conductor,
                           ),
                         ),
                       ],
@@ -239,6 +255,9 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Orchestra / Ensemble',
                             hint: 'Keep existing',
                             controller: _orchestraCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension:
+                                BrowserDimensionDto.orchestra,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -247,6 +266,8 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Genre',
                             hint: 'Keep existing',
                             controller: _genreCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension: BrowserDimensionDto.genre,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -255,6 +276,8 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Label',
                             hint: 'Keep existing',
                             controller: _labelCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension: BrowserDimensionDto.label,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -264,6 +287,9 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                             label: 'Catalog #',
                             hint: 'Keep',
                             controller: _catalogCtrl,
+                            libraryController: widget.libraryController,
+                            autocompleteDimension:
+                                BrowserDimensionDto.catalogNumber,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -490,6 +516,8 @@ class _BoxField extends StatelessWidget {
     required this.controller,
     this.keyboardType,
     this.onChanged,
+    this.libraryController,
+    this.autocompleteDimension,
   });
 
   final Key? fieldKey;
@@ -498,10 +526,30 @@ class _BoxField extends StatelessWidget {
   final TextEditingController controller;
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
+  final LibraryController? libraryController;
+  final BrowserDimensionDto? autocompleteDimension;
 
   @override
   Widget build(BuildContext context) {
     final p = TagDeckPalette.of(context);
+    final decoration = InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 11.5, color: p.textFaint),
+      isDense: true,
+      filled: true,
+      fillColor: p.bgInput,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 7,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(4),
+        borderSide: BorderSide(color: p.borderStrong),
+      ),
+    );
+    final lib = libraryController;
+    final dim = autocompleteDimension;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -510,28 +558,26 @@ class _BoxField extends StatelessWidget {
           style: TextStyle(fontSize: 11, color: p.textMuted),
         ),
         const SizedBox(height: 3),
-        TextField(
-          key: fieldKey,
-          controller: controller,
-          keyboardType: keyboardType,
-          onChanged: onChanged,
-          style: TextStyle(fontSize: 12, color: p.textPrimary),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: TextStyle(fontSize: 11.5, color: p.textFaint),
-            isDense: true,
-            filled: true,
-            fillColor: p.bgInput,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 7,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(4),
-              borderSide: BorderSide(color: p.borderStrong),
-            ),
+        if (lib != null && dim != null)
+          TagAutocompleteField(
+            fieldKey: fieldKey,
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            style: TextStyle(fontSize: 12, color: p.textPrimary),
+            decoration: decoration,
+            suggestionsProvider: () => lib.cachedAutocompleteSuggestions(dim),
+            onFocusPrefetch: () => lib.prefetchAutocomplete(dim),
+          )
+        else
+          TextField(
+            key: fieldKey,
+            controller: controller,
+            keyboardType: keyboardType,
+            onChanged: onChanged,
+            style: TextStyle(fontSize: 12, color: p.textPrimary),
+            decoration: decoration,
           ),
-        ),
       ],
     );
   }
