@@ -546,4 +546,139 @@ void main() {
     expect(backend.lastBoxSetRequest?.discs.length, 2);
     expect(backend.lastCommittedPlanId, 'boxset-plan-1');
   });
+
+  test('stripBoxTitlePrefix and deriveSubtitlesFromAlbums strip repeated box prefix', () {
+    expect(
+      stripBoxTitlePrefix(
+        'The Complete Sony Recordings - Johann Sebastian Bach: Brandenburg Concertos',
+        'The Complete Sony Recordings',
+      ),
+      'Johann Sebastian Bach: Brandenburg Concertos',
+    );
+    expect(
+      stripBoxTitlePrefix(
+        'The Complete Sony Recordings',
+        'The Complete Sony Recordings',
+      ),
+      '',
+    );
+    expect(
+      stripBoxTitlePrefix(
+        'Brandenburg Concertos',
+        'The Complete Sony Recordings',
+      ),
+      'Brandenburg Concertos',
+    );
+
+    final tracks = <TrackRowDto>[
+      TrackRowDto(
+        id: 1,
+        relPath: 'Bach/The Complete Sony Recordings - Bach/01.flac',
+        inStaging: false,
+        format: 'FLAC',
+        durationMs: BigInt.from(200000),
+        fileSize: BigInt.from(10000000),
+        title: 'Allegro',
+        artist: 'Tafelmusik',
+        album: 'The Complete Sony Recordings - J.S. Bach: Brandenburg Concertos',
+        discNumber: 1,
+        trackNumber: 1,
+        compilation: false,
+        hasArtwork: false,
+        artworkCount: 0,
+      ),
+      TrackRowDto(
+        id: 2,
+        relPath: 'Handel/The Complete Sony Recordings - Handel/01.flac',
+        inStaging: false,
+        format: 'FLAC',
+        durationMs: BigInt.from(210000),
+        fileSize: BigInt.from(11000000),
+        title: 'Overture',
+        artist: 'Tafelmusik',
+        album: 'The Complete Sony Recordings - Handel: Water Music',
+        discNumber: 2,
+        trackNumber: 1,
+        compilation: false,
+        hasArtwork: false,
+        artworkCount: 0,
+      ),
+    ];
+
+    final draft = BoxSetDraft.fromTracks(tracks);
+    draft.boxTitle = 'The Complete Sony Recordings';
+    draft.deriveSubtitlesFromAlbums();
+
+    expect(draft.discs[0].subtitle, 'J.S. Bach: Brandenburg Concertos');
+    expect(draft.discs[1].subtitle, 'Handel: Water Music');
+  });
+
+  test('BoxSetDraft groups by folder when a disc has discNumber 0 and strips trailing CD markers', () {
+    TrackRowDto makeTrack(int id, String folder, int? discNum, String title) {
+      return TrackRowDto(
+        id: id,
+        relPath: 'Dexter Gordon/$folder/01 $title.flac',
+        inStaging: false,
+        format: 'FLAC',
+        durationMs: BigInt.from(240000),
+        fileSize: BigInt.from(15000000),
+        title: title,
+        artist: 'Dexter Gordon',
+        albumArtist: 'Dexter Gordon',
+        album: 'Milestones of a Jazz Legend',
+        discNumber: discNum,
+        trackNumber: 1,
+        compilation: false,
+        hasArtwork: false,
+        artworkCount: 0,
+      );
+    }
+
+    final tracks = <TrackRowDto>[
+      makeTrack(1, 'Milestones of a Jazz Legend CD01', 1, 'Dexter Riff'),
+      makeTrack(2, 'Milestones of a Jazz Legend CD02', 2, 'Daddy Plays'),
+      makeTrack(3, 'Milestones of a Jazz Legend CD03', 0, 'Zero Disc Track'),
+      makeTrack(4, 'Milestones of a Jazz Legend CD04', 4, 'Cheese Cake'),
+    ];
+
+    final draft = BoxSetDraft.fromTracks(tracks);
+
+    expect(draft.discs.length, 4);
+    expect(draft.discs.map((d) => d.discNumber).toList(), [1, 2, 3, 4]);
+    expect(draft.discs[2].tracks.single.id, 3);
+    expect(draft.discs[0].tracks.length, 1);
+    for (final d in draft.discs) {
+      expect(d.subtitle, isEmpty);
+    }
+    expect(stripDiscFolderPrefix('CD01'), '');
+    expect(stripDiscFolderPrefix('Milestones of a Jazz Legend CD06'), 'Milestones of a Jazz Legend');
+    expect(stripDiscFolderPrefix('Kind of Blue (Disc 2)'), 'Kind of Blue');
+  });
+
+  testWidgets('BoxSetWizardDialog Clear Subtitles button clears all disc subtitles', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final rows = _Phase3FakeBackend().tracks;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BoxSetWizardDialog(tracks: rows)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sub1 = find.byKey(const ValueKey('boxset-disc-subtitle-1'));
+    final sub2 = find.byKey(const ValueKey('boxset-disc-subtitle-2'));
+    expect(tester.widget<TextField>(sub1).controller?.text, 'Symphony No. 2');
+    expect(tester.widget<TextField>(sub2).controller?.text, 'Das Lied');
+
+    await tester.tap(find.byKey(const ValueKey('boxset-clear-subtitles-btn')));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(sub1).controller?.text, '');
+    expect(tester.widget<TextField>(sub2).controller?.text, '');
+  });
 }

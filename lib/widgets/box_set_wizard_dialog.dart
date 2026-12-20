@@ -101,6 +101,15 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
     setState(() {});
   }
 
+  void _clearSubtitles() {
+    _syncDraftFromControllers();
+    for (var i = 0; i < _draft.discs.length; i++) {
+      _draft.discs[i].subtitle = '';
+      _discSubCtrls[i].text = '';
+    }
+    setState(() {});
+  }
+
   void _submit() {
     _syncDraftFromControllers();
     final err = _draft.validate();
@@ -295,6 +304,14 @@ class _BoxSetWizardDialogState extends State<BoxSetWizardDialog> {
                           onPressed: _applyAlbumSubtitles,
                           child: const Text(
                             'Subtitles from Albums',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                        TextButton(
+                          key: const ValueKey('boxset-clear-subtitles-btn'),
+                          onPressed: _clearSubtitles,
+                          child: const Text(
+                            'Clear Subtitles',
                             style: TextStyle(fontSize: 11.5),
                           ),
                         ),

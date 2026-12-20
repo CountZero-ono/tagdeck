@@ -581,3 +581,116 @@ fn precheck_flags_flac_replacing_mp3_as_quality_upgrade_with_track_id() {
     assert!(m.incoming_spec.starts_with("FLAC"));
     assert!(m.existing_spec.starts_with("MP3"));
 }
+
+#[test]
+fn box_set_batch_with_auto_organize_moves_filed_tracks_and_keeps_staged_tracks_in_staging() {
+    let lib_dir = TempDir::new().unwrap();
+    let cfg = LibraryConfig::new(lib_dir.path());
+    let mut db = LibraryDb::open(&lib_dir.path().join("index.sqlite")).unwrap();
+
+    // Two scattered filed discs in separate composer folders
+    seed_external(
+        &lib_dir.path().join("Bach/The Complete Sony Recordings - Bach"),
+        "01.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Tafelmusik".to_string()),
+            album_artist: FieldPatch::Set("Tafelmusik".to_string()),
+            album: FieldPatch::Set("The Complete Sony Recordings - Bach".to_string()),
+            title: FieldPatch::Set("Allegro".to_string()),
+            track_number: FieldPatch::Set(1),
+            disc_number: FieldPatch::Set(1),
+            ..TagPatch::default()
+        },
+    );
+    seed_external(
+        &lib_dir.path().join("Handel/The Complete Sony Recordings - Handel"),
+        "01.flac",
+        "padded.flac",
+        TagPatch {
+            artist: FieldPatch::Set("Tafelmusik".to_string()),
+            album_artist: FieldPatch::Set("Tafelmusik".to_string()),
+            album: FieldPatch::Set("The Complete Sony Recordings - Handel".to_string()),
+            title: FieldPatch::Set("Overture".to_string()),
+            track_number: FieldPatch::Set(1),
+            disc_number: FieldPatch::Set(2),
+            ..TagPatch::default()
+        },
+    );
+    tagdeck_core::scanner::scan_library(
+        &mut db,
+        &cfg,
+        &tagdeck_core::scanner::ScanOptions::default(),
+        None::<fn(tagdeck_core::scanner::ScanProgress)>,
+    )
+    .unwrap();
+
+    let t1 = db
+        .get_track_by_rel_path("Bach/The Complete Sony Recordings - Bach/01.flac")
+        .unwrap()
+        .unwrap();
+    let t2 = db
+        .get_track_by_rel_path("Handel/The Complete Sony Recordings - Handel/01.flac")
+        .unwrap()
+        .unwrap();
+
+    let mut plan = plan_box_set_batch(
+        &db,
+        &cfg,
+        &BoxSetBatchSpec {
+            box_title: "The Complete Sony Recordings".to_string(),
+            grouping: None,
+            album_artist: Some("Tafelmusik Baroque Orchestra".to_string()),
+            composer: None,
+            conductor: None,
+            orchestra: None,
+            genre: None,
+            label: Some("Sony Classical".to_string()),
+            catalog_number: None,
+            year: None,
+            total_discs: 2,
+            discs: vec![
+                BoxSetDiscSpec {
+                    disc_number: 1,
+                    disc_subtitle: Some("Bach".to_string()),
+                    track_ids: vec![t1.id],
+                    set_total_tracks: true,
+                },
+                BoxSetDiscSpec {
+                    disc_number: 2,
+                    disc_subtitle: Some("Handel".to_string()),
+                    track_ids: vec![t2.id],
+                    set_total_tracks: true,
+                },
+            ],
+            description: "Box Set + Auto-Organize".to_string(),
+        },
+    )
+    .unwrap();
+
+    tagdeck_core::append_auto_organize_moves(&db, &cfg, &mut plan, &SanitizeOptions::default())
+        .unwrap();
+
+    let move_count = plan
+        .operations
+        .iter()
+        .filter(|op| matches!(op, BatchOperation::Move(_)))
+        .count();
+    assert_eq!(move_count, 2, "both filed discs should be auto-organized");
+
+    let rep = commit_plan(&mut db, &cfg, &plan, &TagWriteOptions::default()).unwrap();
+    assert_eq!(rep.applied, 4);
+
+    let after1 = db.get_track_by_id(t1.id).unwrap().unwrap();
+    let after2 = db.get_track_by_id(t2.id).unwrap().unwrap();
+    assert_eq!(
+        after1.rel_path,
+        "Tafelmusik Baroque Orchestra/The Complete Sony Recordings/1-01 - Allegro.flac"
+    );
+    assert_eq!(
+        after2.rel_path,
+        "Tafelmusik Baroque Orchestra/The Complete Sony Recordings/2-01 - Overture.flac"
+    );
+    assert!(cfg.resolve_rel_path(&after1.rel_path).unwrap().exists());
+    assert!(cfg.resolve_rel_path(&after2.rel_path).unwrap().exists());
+}

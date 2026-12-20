@@ -53,20 +53,50 @@ String _commonBatchFolderName(List<TrackRowDto> tracks) {
   return parents.length == 1 ? parents.first : '';
 }
 
+/// Strips a leading `Box Title - ` (or `:`, `/`, `|`) prefix from a disc
+/// album/folder name so `DISCSUBTITLE` does not repeat the Box Title.
+String stripBoxTitlePrefix(String raw, String boxTitle) {
+  final trimmed = raw.trim();
+  final prefix = boxTitle.trim();
+  if (trimmed.isEmpty || prefix.isEmpty) return trimmed;
+  if (!trimmed.toLowerCase().startsWith(prefix.toLowerCase())) return trimmed;
+  final rest = trimmed.substring(prefix.length).trimLeft();
+  if (rest.isEmpty) return '';
+  final match = RegExp(r'^[-–—:/|]+\s*').firstMatch(rest);
+  if (match == null) return trimmed;
+  return rest.substring(match.end).trim();
+}
+
 /// Strips leading disc prefixes (`CD 01 - `, `Disc 2: `, `Disk 3 — `, `D1 - `)
+/// and trailing disc suffixes (` CD01`, ` - Disc 2`, ` (CD 1)`)
 /// so folder names convert cleanly into `DISCSUBTITLE`.
 String stripDiscFolderPrefix(String folderName) {
   final trimmed = folderName.trim();
   if (trimmed.isEmpty) return '';
-  final stripped = trimmed.replaceFirst(
-    RegExp(
-      r'^(?:(?:cd|disc|disk)\s*0*\d+|d0*\d+)\s*(?:[-–—:_]+\s*|\s+)',
-      caseSensitive: false,
-    ),
-    '',
-  );
-  final clean = stripped.trim();
-  return clean.isEmpty ? trimmed : clean;
+  // Pure disc-only folder name like "CD01" or "Disc 2" carries no subtitle.
+  if (RegExp(
+    r'^(?:(?:cd|disc|disk)\s*0*\d+|d0*\d+)$',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return '';
+  }
+  final clean = trimmed
+      .replaceFirst(
+        RegExp(
+          r'^(?:(?:cd|disc|disk)\s*0*\d+|d0*\d+)\s*(?:[-–—:_]+\s*|\s+)',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .replaceFirst(
+        RegExp(
+          r'(?:\s*[-–—:_]\s*|\s+)[\(\[]?(?:(?:cd|disc|disk)\s*0*\d+|d0*\d+)[\)\]]?$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .trim();
+  return clean;
 }
 
 class BoxSetDiscDraft {
@@ -162,12 +192,21 @@ class BoxSetDraft {
         .whereType<int>()
         .where((n) => n > 0)
         .toSet();
+    final hasMissingDiscNum = sortedTracks.any(
+      (t) => t.discNumber == null || t.discNumber! <= 0,
+    );
     final distinctFolders =
         sortedTracks.map((t) => parentFolderName(t.relPath)).toSet();
 
+    final uniformAlbum = uniformStr((t) => t.album);
+    final boxTitle = (uniformAlbum != null && uniformAlbum.isNotEmpty)
+        ? uniformAlbum
+        : _commonBatchFolderName(sortedTracks);
+
     final discs = <BoxSetDiscDraft>[];
 
-    if (distinctDiscNums.length > 1) {
+    if (distinctDiscNums.length > 1 &&
+        !(hasMissingDiscNum && distinctFolders.length > 1)) {
       final byDisc = <int, List<TrackRowDto>>{};
       for (final t in sortedTracks) {
         final d = (t.discNumber != null && t.discNumber! > 0) ? t.discNumber! : 1;
@@ -183,6 +222,7 @@ class BoxSetDraft {
             subtitle: _initialDiscSubtitle(
               group,
               folder,
+              boxTitle: boxTitle,
               multipleFolders: distinctFolders.length > 1,
             ),
             tracks: group,
@@ -206,6 +246,7 @@ class BoxSetDraft {
             subtitle: _initialDiscSubtitle(
               group,
               f,
+              boxTitle: boxTitle,
               multipleFolders: true,
             ),
             tracks: group,
@@ -225,6 +266,7 @@ class BoxSetDraft {
           subtitle: _initialDiscSubtitle(
             sortedTracks,
             folder,
+            boxTitle: boxTitle,
             multipleFolders: false,
           ),
           tracks: sortedTracks,
@@ -232,11 +274,6 @@ class BoxSetDraft {
         ),
       );
     }
-
-    final uniformAlbum = uniformStr((t) => t.album);
-    final boxTitle = (uniformAlbum != null && uniformAlbum.isNotEmpty)
-        ? uniformAlbum
-        : _commonBatchFolderName(sortedTracks);
 
     return BoxSetDraft(
       boxTitle: boxTitle,
@@ -257,14 +294,19 @@ class BoxSetDraft {
   static String _initialDiscSubtitle(
     List<TrackRowDto> group,
     String sourceFolder, {
+    required String boxTitle,
     required bool multipleFolders,
   }) {
     final existingSub = _uniformDiscValue(group, (t) => t.discSubtitle);
     if (existingSub != null) return existingSub;
     if (multipleFolders && sourceFolder.isNotEmpty) {
-      return stripDiscFolderPrefix(sourceFolder);
+      return stripBoxTitlePrefix(
+        stripDiscFolderPrefix(sourceFolder),
+        boxTitle,
+      );
     }
-    return _uniformDiscValue(group, (t) => t.album) ?? '';
+    final album = _uniformDiscValue(group, (t) => t.album);
+    return album == null ? '' : stripBoxTitlePrefix(album, boxTitle);
   }
 
   static String? _uniformDiscValue(
@@ -287,7 +329,10 @@ class BoxSetDraft {
   void deriveSubtitlesFromFolders() {
     for (final d in discs) {
       if (d.sourceFolder.isNotEmpty) {
-        d.subtitle = stripDiscFolderPrefix(d.sourceFolder);
+        d.subtitle = stripBoxTitlePrefix(
+          stripDiscFolderPrefix(d.sourceFolder),
+          boxTitle,
+        );
       }
     }
   }
@@ -296,7 +341,7 @@ class BoxSetDraft {
     for (final d in discs) {
       final album = _uniformDiscValue(d.tracks, (t) => t.album);
       if (album != null) {
-        d.subtitle = album;
+        d.subtitle = stripBoxTitlePrefix(album, boxTitle);
       }
     }
   }

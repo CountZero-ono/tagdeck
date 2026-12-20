@@ -1839,8 +1839,17 @@ pub fn preview_box_set_batch(
                 .collect(),
             description: request.description,
         };
-        let plan =
+        let mut plan =
             plan_box_set_batch(&session.db, &session.config, &spec).map_err(|e| e.to_string())?;
+        if KEEP_LIBRARY_ORGANIZED.load(Ordering::Relaxed) {
+            append_auto_organize_moves(
+                &session.db,
+                &session.config,
+                &mut plan,
+                &SanitizeOptions::default(),
+            )
+            .map_err(|e| e.to_string())?;
+        }
         Ok(cache_and_build_preview(session, plan))
     })
 }
