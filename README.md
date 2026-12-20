@@ -89,7 +89,7 @@ flutter build linux --release   # or macos / windows
 Linux AppImage:
 
 ```bash
-DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.2.0
+DOWNLOAD_APPIMAGETOOL=1 packaging/linux/build_appimage.sh --version 1.3.0
 ```
 
 </details>
