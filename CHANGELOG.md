@@ -2,6 +2,31 @@
 
 All notable changes to TagDeck are documented in this file.
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- **Swinsian-Style Type-Ahead Autocomplete:**
+  - Added diacritic-tolerant, prefix-first, semicolon-aware autocomplete (`TagAutocompleteField`) backed by per-dimension cached browser values, wired across all 13 text fields in the Tag Inspector and Box Set Wizard.
+  - Cache automatically refreshes on library open, scan, commit, and rollback.
+- **Quarantine-First Delete & Permanent Delete:**
+  - Added a toolbar **Delete** button and `Delete` key shortcut: main-library tracks move safely to `.tagdeck_duplicates/` via Dry-Run Preview & Undo Journal (sidebar relabeled **Quarantine**), while tracks already inside Staging Quarantine or Quarantine confirm then permanently delete via path-safe cleanup.
+- **Import Duplicate Pre-Check, Safe Move Mode & MP3 → FLAC Upgrade Detection:**
+  - Pre-flight duplicate check dialog (`Cancel` / `Skip Existing` / `Import Anyway`) with per-import `Copy | Move` toggle and persistent Staging banner toggle (`UiPrefs.importMoveFiles`, cross-filesystem copy + size verification before source removal; Watch Folder stays copy-only).
+  - Detects lossless upgrades (e.g., MP3 → FLAC/ALAC/WAV/AIFF) with incoming vs. existing audio specs and supports safe replacement during ingest.
+- **Online LRCLIB Lyrics & `.lrc` Sidecar Export:**
+  - Added on-demand lyrics reading/writing (`LYRICS` Vorbis, ID3v2 `USLT`, MP4 `©lyr`) with compact Dry-Run Preview diffs and Undo rollback without bloating SQLite.
+  - Added **Fetch Lyrics...** dialog backed by LRCLIB (`/api/get` with `/api/search` fallback, fill-empty-only by default) and atomic `.lrc` sidecar export.
+- **Box Set Wizard Enhancements:**
+  - Wired **Keep Library Folder Organized** (`append_auto_organize_moves`) into Box Set previews so already-filed box sets consolidate in the same atomic Dry-Run + Undo batch while staged tracks remain in Staging.
+  - Added one-click **Clear Subtitles** button to the Box Set Wizard.
+- **Global Scrollbar Theme:**
+  - Added sleek, adaptive Dark/Light scrollbars and consistent gutters across the Track Table, Column Browser, and dialogs.
+
+### Fixed
+- **Delete Key Inside Text Fields:** Replaced the `CallbackShortcuts` binding with a modifier-guarded `Focus` key handler so pressing `Delete` inside a focused text box edits text instead of triggering track deletion.
+- **Delete vs. Quarantine Zone Detection:** Decide permanent delete vs. quarantine from each selected track's `relPath` (`.tagdeck_staging/` or `.tagdeck_duplicates/`) rather than the active sidebar tab, and tightened the Staging `Copy | Move` segmented toggle.
+- **Box Set Disc Grouping & Subtitle Prefixes:** Fall back to natural folder grouping when multi-folder selections contain missing or `0` disc numbers, compute `boxTitle` before subtitle derivation, and strip repeated `Box Title - ` prefixes and trailing `CD01` / `Disc 1` / `(CD 1)` markers from default disc subtitles.
+
 ## [1.2.3] - 2026-12-13
 
 ### Added
