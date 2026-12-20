@@ -783,16 +783,27 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
               c.rescanLibrary,
           const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
               c.rescanLibrary,
-          const SingleActivator(LogicalKeyboardKey.delete): () {
-            if (!_isTextFieldFocused()) {
-              _handleDeleteSelectedTracks();
-            }
-          },
         };
 
         return CallbackShortcuts(
           bindings: shortcutBindings,
-          child: Scaffold(
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.delete &&
+                  !HardwareKeyboard.instance.isControlPressed &&
+                  !HardwareKeyboard.instance.isAltPressed &&
+                  !HardwareKeyboard.instance.isMetaPressed &&
+                  !HardwareKeyboard.instance.isShiftPressed &&
+                  !_isTextFieldFocused()) {
+                _handleDeleteSelectedTracks();
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: Scaffold(
             body: Column(
               children: [
                 _buildTopToolbar(p, c),
@@ -840,6 +851,7 @@ class _TagDeckWorkspaceState extends State<TagDeckWorkspace> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

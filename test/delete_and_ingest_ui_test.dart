@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tagdeck/state/tagdeck_backend.dart';
@@ -152,6 +153,59 @@ void main() {
 
       expect(result, isNotNull);
       expect(result!.action, IngestPrecheckAction.cancel);
+    },
+  );
+
+  testWidgets(
+    'Delete key edits text inside focused TextField instead of being swallowed by workspace Focus handler',
+    (WidgetTester tester) async {
+      var workspaceDeleteTriggered = false;
+      final ctrl = TextEditingController(text: 'Hello World');
+      addTearDown(ctrl.dispose);
+
+      bool isTextFieldFocused() {
+        final focus = FocusManager.instance.primaryFocus;
+        final ctx = focus?.context;
+        if (ctx == null) return false;
+        if (ctx.widget is EditableText) return true;
+        return ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+      }
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TagDeckTheme.dark(),
+          home: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.delete &&
+                  !isTextFieldFocused()) {
+                workspaceDeleteTriggered = true;
+                return KeyEventResult.handled;
+              }
+              return KeyEventResult.ignored;
+            },
+            child: Scaffold(
+              body: TextField(
+                key: const ValueKey('test-field'),
+                controller: ctrl,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('test-field')));
+      await tester.pumpAndSettle();
+      ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 6);
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+
+      expect(workspaceDeleteTriggered, isFalse);
+      expect(ctrl.text, 'World');
     },
   );
 }
